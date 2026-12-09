@@ -13,5 +13,8 @@
     "@xmldom/xmldom": "^0.9.12",
     "vitest": "^3.2.4"
   },
-  "license": "UNLICENSED"
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@netlify/blobs": "^11.1.12"
+  }
 }

@@ -53,6 +53,7 @@ function bundle() {
 // One global namespace, declared explicitly so the core never depends on
 // what "this" means inside an Acrobat / PDF-XChange folder-level script.
 var KOLSLAW = (typeof KOLSLAW !== "undefined" && KOLSLAW) || {};
+KOLSLAW.VERSION = "${version}";
 `;
   for (const f of FILES) {
     out += `\n/* ==== ${f} ==== */\n`;

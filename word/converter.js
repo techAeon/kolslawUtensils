@@ -2,6 +2,7 @@ import * as claims from "./claims.js?v=240";
 import {checkStatuses,summarize} from "./statuses.js?v=240";
 import {readReview,setStatus,jump} from "./navigation.js?v=240";
 import {draftDocument} from "./docx.js?v=240";
+import {installFeedback} from "./feedback.js?v=240";
 const word=window.KolslawWord, el=id=>document.getElementById(id);
 let busy=false, reading=false, timer, signature="";
 function status(text,error=false){el("status").className=error?"error":"";el("status").textContent=text;}
@@ -64,6 +65,7 @@ async function push() {
   status("Opened the claims "+(mode==="clean"?"without statuses":"with updated statuses")+" in a new Word document.");
 }
 Office.onReady(info=>{
+  installFeedback({tool:"TC Converter",version:"2.4"});
   if(info.host!==Office.HostType.Word){el("scope").textContent="Open the TC Converter from the Word ribbon.";return;}
   el("push").onclick=()=>act(push);
   el("heading").value=word.heading(pushMode());
