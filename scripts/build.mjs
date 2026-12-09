@@ -8,6 +8,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(root, "dist");
 
 const PRODUCTION_ORIGIN = "https://utensils.kolslaw.com";
+const DEFAULT_DESCRIPTION = "Convert tracked changes and prepare, compare, and review claim sets.";
 
 // Production keeps each module's own ID. The Suite keeps the ID of the kolslaw.com build,
 // so moving to utensils.kolslaw.com replaces the installed add-in instead of adding a second one.
@@ -38,7 +39,8 @@ export function renderManifest(template, module, {origin, preview}) {
     if (missing.length) throw new Error(module.key + " lists unknown controls: " + missing.join(", "));
   }
   return xml.replaceAll("{{ORIGIN}}", origin).replaceAll("{{ID}}", preview ? module.previewId : module.id)
-    .replaceAll("{{NAME}}", module.name).replaceAll("{{GROUP}}", module.group);
+    .replaceAll("{{NAME}}", module.name).replaceAll("{{GROUP}}", module.group)
+    .replaceAll("{{DESCRIPTION}}", module.description || DEFAULT_DESCRIPTION);
 }
 
 function build() {

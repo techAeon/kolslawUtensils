@@ -11,7 +11,7 @@
   <DefaultLocale>en-US</DefaultLocale>
 
   <DisplayName DefaultValue="{{NAME}}" />
-  <Description DefaultValue="Convert tracked changes and prepare, compare, and review claim sets." />
+  <Description DefaultValue="{{DESCRIPTION}}" />
 
   <IconUrl DefaultValue="{{ORIGIN}}/word/icon-32.png" />
   <HighResolutionIconUrl DefaultValue="{{ORIGIN}}/word/icon-80.png" />
@@ -186,6 +186,24 @@
                   </Action>
                 </Control>
 
+                <!-- Snippet Inserter pane: insert team snippets with placeholders -->
+                <Control xsi:type="Button" id="SnippetsPaneV3">
+                  <Label resid="Snippets.Label" />
+                  <Supertip>
+                    <Title resid="Snippets.Label" />
+                    <Description resid="Snippets.Tooltip" />
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon.Snippets.16" />
+                    <bt:Image size="32" resid="Icon.Snippets.32" />
+                    <bt:Image size="80" resid="Icon.Snippets.80" />
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <TaskpaneId>KolslawSnippetsPane</TaskpaneId>
+                    <SourceLocation resid="Snippets.Url" />
+                  </Action>
+                </Control>
+
                 <!-- Task pane -->
                 <Control xsi:type="Button" id="ClaimToolsV2">
                   <Label resid="Tools.Label" />
@@ -241,11 +259,15 @@
         <bt:Image id="Icon.Copy.16" DefaultValue="{{ORIGIN}}/word/icon-copy-16.png" />
         <bt:Image id="Icon.Copy.32" DefaultValue="{{ORIGIN}}/word/icon-copy-32.png" />
         <bt:Image id="Icon.Copy.80" DefaultValue="{{ORIGIN}}/word/icon-copy-80.png" />
+        <bt:Image id="Icon.Snippets.16" DefaultValue="{{ORIGIN}}/word/icon-snippets-16.png" />
+        <bt:Image id="Icon.Snippets.32" DefaultValue="{{ORIGIN}}/word/icon-snippets-32.png" />
+        <bt:Image id="Icon.Snippets.80" DefaultValue="{{ORIGIN}}/word/icon-snippets-80.png" />
       </bt:Images>
 
       <bt:Urls>
         <bt:Url id="Commands.Url" DefaultValue="{{ORIGIN}}/word/commands.html?v=240" />
         <bt:Url id="Converter.Url" DefaultValue="{{ORIGIN}}/word/converter.html?v=240" />
+        <bt:Url id="Snippets.Url" DefaultValue="{{ORIGIN}}/word/snippets.html?v=240" />
         <bt:Url id="Tools.Url" DefaultValue="{{ORIGIN}}/word/tools.html?v=240" />
       </bt:Urls>
 
@@ -260,6 +282,7 @@
         <bt:String id="CheckStatuses.Label" DefaultValue="Check Statuses" />
         <bt:String id="ClaimStatus.Label" DefaultValue="Claim Status" />
         <bt:String id="ConverterPane.Label" DefaultValue="Clean Preview" />
+        <bt:String id="Snippets.Label" DefaultValue="Snippets" />
       </bt:ShortStrings>
 
       <bt:LongStrings>
@@ -271,6 +294,7 @@
         <bt:String id="CopyMarkdown.Tooltip" DefaultValue="Copy the selection or all claims as Markdown. Additions are bold and deletions are struck through, from tracked changes or USPTO markup." />
         <bt:String id="CheckStatuses.Tooltip" DefaultValue="Check that every claim is listed once, in order, and that each status label matches its markup (37 CFR 1.121(c))." />
         <bt:String id="ClaimStatus.Tooltip" DefaultValue="Write the claim status paragraph (for example, claims 1–5 and 7 are amended). Fills the ClaimStatus placeholder if the document has one, otherwise copies it. Edit the wording in Settings." />
+        <bt:String id="Snippets.Tooltip" DefaultValue="Insert snippets from your own Word files or your team's library, with formatting kept and placeholders filled in." />
         <bt:String id="ConverterPane.Tooltip" DefaultValue="Preview the clean claim set and push a clean or allowed claim set to a new document." />
       </bt:LongStrings>
     </Resources>

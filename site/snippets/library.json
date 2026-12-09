@@ -1,0 +1,58 @@
+{
+  "format": "kolslaw-snippets/1",
+  "name": "Kolslaw sample library",
+  "updated": "2026-12-09",
+  "snippets": [
+    {
+      "id": "signature/signature-block",
+      "title": "Signature block",
+      "category": "Signature",
+      "file": "Signature/Signature%20block.docx",
+      "hash": "59317464f1b5c84b",
+      "version": 1,
+      "updated": "2026-12-09",
+      "preview": "Respectfully submitted,\n\n/{{Signature}}/\n{{Attorney}}\nRegistration No. {{RegNo}}\nDate: {{Date}}"
+    },
+    {
+      "id": "remarks/closing",
+      "title": "Closing and interview invitation",
+      "category": "Remarks",
+      "version": 1,
+      "updated": "2026-12-09",
+      "text": "In view of the foregoing amendments and remarks, Applicant respectfully submits that the pending claims are in condition for allowance, and a notice to that effect is earnestly solicited.\n\nIf the Examiner believes that a telephone interview would advance prosecution of this application, the Examiner is invited to contact the undersigned at {{Phone}}."
+    },
+    {
+      "id": "remarks/status-of-claims",
+      "title": "Status of the claims heading",
+      "category": "Remarks",
+      "description": "Heading plus the ClaimStatus placeholder, which the Claim Status button fills.",
+      "version": 1,
+      "updated": "2026-12-09",
+      "text": "**Status of the Claims**\n\n{{ClaimStatus}}"
+    },
+    {
+      "id": "remarks/support",
+      "title": "Support for the amendments",
+      "category": "Remarks",
+      "version": 1,
+      "updated": "2026-12-09",
+      "text": "Support for the amendments can be found in the specification as originally filed, at least at {{SupportCitation}}. No new matter has been added."
+    },
+    {
+      "id": "remarks/interview-thanks",
+      "title": "Thanks for the interview",
+      "category": "Remarks",
+      "version": 1,
+      "updated": "2026-12-09",
+      "text": "Applicant thanks Examiner {{Examiner}} for the courtesy of the interview conducted on {{InterviewDate}}. The substance of the interview is summarized below."
+    },
+    {
+      "id": "fees/deposit-account",
+      "title": "Fee authorization (deposit account)",
+      "category": "Fees",
+      "version": 1,
+      "updated": "2026-12-09",
+      "text": "The Director is hereby authorized to charge any fees that may be required in connection with this paper, or to credit any overpayment, to Deposit Account No. {{DepositAccount}}."
+    }
+  ]
+}
