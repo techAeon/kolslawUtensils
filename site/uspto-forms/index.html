@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>USPTO Form Status Checker &mdash; Kolslaw Utensils</title>
+  <meta name="description" content="A free Acrobat and PDF-XChange plugin that checks whether a USPTO form is a revision USPTO currently lists.">
+  <meta name="theme-color" content="#2d5a1b">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="container">
+      <a href="/" class="logo-wrap">
+        <img src="/assets/img/kolslaw_mark.svg" alt="Kolslaw olive branch mark" class="logo-icon">
+        <span class="wordmark">KOLSLAW<span class="wordmark-sub">UTENSILS</span></span>
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="/#tools">Tools</a>
+        <a href="/install/">Install</a>
+        <a href="https://kolslaw.com/" class="nav-out">Kolslaw</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+
+<section class="page-header">
+  <div class="container">
+    <p class="hero-eyebrow">Install &middot; Acrobat and PDF-XChange</p>
+    <h1>USPTO Form <em>Status Checker.</em></h1>
+    <p class="lead">A free plugin for Adobe Acrobat and PDF-XChange Editor that tells you whether the USPTO form you have open is a revision USPTO currently lists.</p>
+    <div class="download-row" style="margin-top:2rem">
+      <a class="btn btn-primary" href="/uspto-forms/kolslaw-uspto-form-checker.js" download>Download the plugin</a>
+      <a class="btn btn-outline" href="/uspto-forms/install.ps1" download>Download the installer</a>
+    </div>
+  </div>
+</section>
+<section class="section">
+  <div class="container">
+    <div class="prose" style="padding:0">
+      <div class="notice">Informational only. The checker does not file anything and does not guarantee form validity. Always confirm the current form on uspto.gov before filing.</div>
+      <h2>Install on Windows</h2>
+      <ol>
+        <li>Download <strong>kolslaw-uspto-form-checker.js</strong> and <strong>install.ps1</strong> above into the same folder.</li>
+        <li>In that folder, run <strong>powershell -ExecutionPolicy Bypass -File install.ps1</strong>. It installs for your Windows user in Acrobat and PDF-XChange Editor.</li>
+        <li>Restart your PDF app and look for the <strong>USPTO Form Check</strong> button.</li>
+      </ol>
+      <h2>How to read the result</h2>
+      <p>An old revision date does not make a form outdated. The checker reports <strong>Outdated</strong> only when your revision is not one USPTO lists for that form and USPTO lists a newer one. Anything ambiguous is reported as <strong>Unknown</strong>, on purpose.</p>
+      <p>USPTO keeps a second forms page for applications filed before September 16, 2012, which lists older revisions of many of the same forms. A form counts as current if it matches either page, and the result says which page it matched.</p>
+      <h2>Remove it</h2>
+      <p>Run the installer again with <strong>-Uninstall</strong>.</p>
+    </div>
+  </div>
+</section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-inner">
+        <a href="https://kolslaw.com/" class="footer-brand" style="text-decoration:none">
+          <img src="/assets/img/kolslaw_mark.svg" alt="" class="footer-logo">
+          <span class="footer-name">KOLSLAW, P.C.</span>
+        </a>
+        <nav class="footer-nav" aria-label="Footer navigation">
+          <a href="/">All Utensils</a>
+          <a href="/install/">Install</a>
+          <a href="https://kolslaw.com/">kolslaw.com</a>
+          <a href="https://kolslaw.com/contact/">Contact</a>
+          <a href="https://kolslaw.com/legal/">Legal</a>
+        </nav>
+        <p class="footer-micro">
+          &copy; 2026 Kolslaw, P.C. Kolslaw Utensils are free drafting aids provided as is,
+          without warranty, and are not legal advice. Review every result before you file.
+          Attorney advertising. No attorney-client relationship is formed by use of this site
+          or its tools.
+        </p>
+      </div>
+    </div>
+  </footer>
+
+</body>
+</html>

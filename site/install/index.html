@@ -1,23 +1,50 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex">
-  <title>Kolslaw Utensils for Word</title>
-  <meta name="description" content="Install the hosted Word prototype to convert patent-claim revisions and review claim sets.">
+  <title>Install Kolslaw Utensils for Word &mdash; Kolslaw Utensils</title>
+  <meta name="description" content="Install the hosted Word add-in to convert patent-claim revisions and review claim sets.">
+  <meta name="theme-color" content="#2d5a1b">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/site.css">
 </head>
 <body>
----
-<section class="utensils-hero">
+
+  <header class="site-header">
+    <div class="container">
+      <a href="/" class="logo-wrap">
+        <img src="/assets/img/kolslaw_mark.svg" alt="Kolslaw olive branch mark" class="logo-icon">
+        <span class="wordmark">KOLSLAW<span class="wordmark-sub">UTENSILS</span></span>
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="/#tools">Tools</a>
+        <a href="/install/" aria-current="page">Install</a>
+        <a href="https://kolslaw.com/" class="nav-out">Kolslaw</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+
+<section class="page-header">
   <div class="container">
-    <h1>Kolslaw Utensils <em>for Word</em></h1>
+    <p class="hero-eyebrow">Install &middot; Microsoft Word</p>
+    <h1>Kolslaw Utensils <em>for Word.</em></h1>
     <p class="lead">Convert tracked changes to amendment markup, prepare marked amendments, and review changes claim by claim.</p>
-    <p><a class="btn btn-primary" href="/manifest.xml?v=240" download="Kolslaw-Utensils-v2.3.xml">Download the Word manifest · v2.3</a></p>
+    <div class="download-row" style="margin-top:2rem">
+      <a class="btn btn-primary" href="/manifest.xml?v=240" download="Kolslaw-Utensils-v2.3.xml">Download the Word manifest</a>
+      <span class="download-meta">Version 2.3 &middot; XML &middot; Word desktop and web</span>
+    </div>
   </div>
 </section>
-<section class="section"><div class="container"><div class="prose">
+<section class="section">
+  <div class="container">
+    <div class="prose" style="padding:0">
   <h2>Install the prototype in Word</h2>
   <ol>
     <li>Download the XML manifest above and open a blank document in Word.</li>
@@ -46,7 +73,35 @@
   <p><strong>Duplicate document</strong> opens an editable copy of the entire file. <strong>EP → US draft</strong> is a separate, broader conversion that also removes reference numerals and can add “non-transitory” to medium claims.</p>
   <h2>If your organization hides the upload option</h2>
   <p>Your Microsoft 365 administrator can upload the same manifest under <strong>Settings → Integrated apps</strong> and assign it to your account.</p>
-</div></div></section>
-<footer class="maker"><div class="container"><p>Kolslaw Utensils · free tools for patent practitioners · <a href="/">All Utensils</a></p></div></footer>
+    </div>
+  </div>
+</section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-inner">
+        <a href="https://kolslaw.com/" class="footer-brand" style="text-decoration:none">
+          <img src="/assets/img/kolslaw_mark.svg" alt="" class="footer-logo">
+          <span class="footer-name">KOLSLAW, P.C.</span>
+        </a>
+        <nav class="footer-nav" aria-label="Footer navigation">
+          <a href="/">All Utensils</a>
+          <a href="/install/">Install</a>
+          <a href="https://kolslaw.com/">kolslaw.com</a>
+          <a href="https://kolslaw.com/contact/">Contact</a>
+          <a href="https://kolslaw.com/legal/">Legal</a>
+        </nav>
+        <p class="footer-micro">
+          &copy; 2026 Kolslaw, P.C. Kolslaw Utensils are free drafting aids provided as is,
+          without warranty, and are not legal advice. Review every result before you file.
+          Attorney advertising. No attorney-client relationship is formed by use of this site
+          or its tools.
+        </p>
+      </div>
+    </div>
+  </footer>
+
 </body>
 </html>
