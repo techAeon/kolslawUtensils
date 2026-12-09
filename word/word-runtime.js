@@ -101,7 +101,9 @@
   }
   async function copyMarkdown(deadline) {
     const {markdownInput}=await import("./claims.js?v=240");
-    const text=markdownInput(await claimInput());
+    await copyText(markdownInput(await claimInput()),deadline);
+  }
+  async function copyText(text,deadline,title="") {
     try {
       await navigator.clipboard.writeText(text);
       return;
@@ -109,7 +111,62 @@
     if (!Office.context.requirements.isSetSupported("DialogApi","1.2"))
       throw Error("Word blocked clipboard access. Enable clipboard access or try Copy Markdown in Word for the web.");
     // Send claim text only to our own waiting window. Never put it in a URL.
-    await promptWord({copy:"1"},deadline,text);
+    await promptWord(title?{copy:"1",title}:{copy:"1"},deadline,text);
+  }
+
+  // Claim status paragraph. The template is kept per Word profile.
+  const templateKey = () => (Office.context.partitionKey || "word") + ":kolslaw:v2:statusTemplate";
+  const STATUS_TAG = "kolslaw-claim-status", STATUS_PLACEHOLDER = "{{ClaimStatus}}";
+  function statusTemplate(fallback) {
+    try {
+      const saved = localStorage.getItem(templateKey());
+      if (saved != null && saved.trim()) return saved;
+    } catch (_) { /* Private or managed profile. */ }
+    return fallback;
+  }
+  function saveStatusTemplate(value) {
+    try {
+      if (value == null) localStorage.removeItem(templateKey());
+      else localStorage.setItem(templateKey(), String(value));
+      return value == null ? "Restored the default template." : "Saved for this Word profile.";
+    } catch (_) { throw Error("Word blocked saving this preference. Your profile storage is unavailable."); }
+  }
+  // Fill every tagged content control and turn each {{ClaimStatus}} into one, so
+  // running the command again updates the same paragraph. Tracking is paused.
+  function fillClaimStatus(html) {
+    return Word.run(async ctx => {
+      const doc = ctx.document, controls = doc.body.contentControls.getByTag(STATUS_TAG);
+      const hits = doc.body.search(STATUS_PLACEHOLDER, {matchCase:false,matchWildcards:false});
+      controls.load("items"); hits.load("items"); doc.load("changeTrackingMode");
+      await ctx.sync();
+      const count = controls.items.length + hits.items.length;
+      if (!count) return 0;
+      const previous = doc.changeTrackingMode;
+      if (previous !== "Off") doc.changeTrackingMode = "Off";
+      for (const hit of hits.items) {
+        const cc = hit.insertContentControl();
+        cc.tag = STATUS_TAG; cc.title = "Claim status";
+        controls.items.push(cc);
+      }
+      for (const cc of controls.items) cc.insertHtml(html, "Replace");
+      if (previous !== "Off") doc.changeTrackingMode = previous;
+      await ctx.sync();
+      return count;
+    });
+  }
+  async function claimStatus(deadline) {
+    const [{rows,collect},cs,{checkStatuses}] = await Promise.all([
+      import("./claims.js?v=240"),import("./claim-status.js?v=240"),import("./statuses.js?v=240")]);
+    const all = collect(rows(await claimInput(true),true),{review:true});
+    if (!all.length) throw Error("No numbered claims were found under a claims heading.");
+    const markdown = cs.render(statusTemplate(cs.DEFAULT_TEMPLATE), all);
+    if (!markdown) throw Error("The claim status template produced no text. Check it in Settings.");
+    const issues = checkStatuses(all).length;
+    const warn = issues ? " Check Statuses found "+issues+(issues===1?" issue":" issues")+", so check the paragraph." : "";
+    const filled = await fillClaimStatus(cs.toHtml(markdown));
+    if (filled) return notice("Filled the claim status paragraph in "+(filled===1?"1 place.":filled+" places.")+warn, deadline, "Claim Status");
+    await copyText(cs.toPlain(markdown), deadline, "Claim Status");
+    if (warn) await notice("Copied the claim status paragraph."+warn, deadline, "Claim Status");
   }
   async function statusReport() {
     const [{rows,collect},{statusReport:report}]=await Promise.all([import("./claims.js?v=240"),import("./statuses.js?v=240")]);
@@ -334,5 +391,5 @@
     } finally { await officeCall(cb => file.closeAsync(cb)); }
     return bytes;
   }
-  window.KolslawWord = {style, heading, saveHeading, statusReport, saveStyle, listLabels, applyProposal, copyMarkdown, convert, direction, chooseDirection, notice, claimInput, readInput, openBytes, documentBytes};
+  window.KolslawWord = {style, heading, saveHeading, statusTemplate, saveStatusTemplate, claimStatus, statusReport, saveStyle, listLabels, applyProposal, copyMarkdown, convert, direction, chooseDirection, notice, claimInput, readInput, openBytes, documentBytes};
 })();
