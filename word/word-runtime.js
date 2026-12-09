@@ -35,6 +35,24 @@
     }
   }
 
+  // Default headings for Push to new document, kept per Word profile.
+  const headingDefaults = {updated:"Listing of the Claims", clean:"Allowed Claims"};
+  const headingKey = mode => (Office.context.partitionKey || "word") + ":kolslaw:v2:heading:" + mode;
+  function heading(mode) {
+    try {
+      const saved = localStorage.getItem(headingKey(mode));
+      if (saved != null) return saved;
+    } catch (_) { /* Private or managed profile. */ }
+    return headingDefaults[mode] ?? "";
+  }
+  function saveHeading(mode, value) {
+    if (!(mode in headingDefaults)) throw Error("Unknown heading.");
+    try {
+      localStorage.setItem(headingKey(mode), String(value).trim());
+      return "Saved for this Word profile.";
+    } catch (_) { throw Error("Word blocked saving this preference. Your profile storage is unavailable."); }
+  }
+
   // The Office command runtime has a five-minute limit. Close and resolve before it,
   // even when displayDialogAsync never calls back or the window is left unattended.
   function promptWord(params, deadline, clipboardText) {
@@ -316,5 +334,5 @@
     } finally { await officeCall(cb => file.closeAsync(cb)); }
     return bytes;
   }
-  window.KolslawWord = {style, statusReport, saveStyle, listLabels, applyProposal, copyMarkdown, convert, direction, chooseDirection, notice, claimInput, readInput, openBytes, documentBytes};
+  window.KolslawWord = {style, heading, saveHeading, statusReport, saveStyle, listLabels, applyProposal, copyMarkdown, convert, direction, chooseDirection, notice, claimInput, readInput, openBytes, documentBytes};
 })();

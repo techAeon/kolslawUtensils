@@ -78,6 +78,18 @@ export function cleanSet(claims,allowed) {
     return claimLine(c,status,c.text);
   });
 }
+// Status a claim carries into the next claim listing once this amendment is entered.
+const nextStatus={"Currently Amended":"Previously Presented","New":"Previously Presented"};
+// Push to a new document. "updated": statuses advanced for the next listing.
+// "clean": no statuses, except cancelled claims, which keep their number and status.
+export function pushSet(claims,mode) {
+  return claims.map(c=>{
+    if(cancelled(c.status)) return c.number+". ("+(c.rawStatus||c.status)+")";
+    if(mode==="clean") return claimLine(c,"",c.text);
+    const status=nextStatus[c.status] || (c.status && c.rawStatus) || c.status || "Original";
+    return claimLine(c,status,c.text);
+  });
+}
 export function summary(claims) {
   return claims.filter(c=>c.edits.length).map(c=>"Claim "+c.number+"\n"+c.edits.map(e=>(e.type==="ins"?"Added":"Deleted")+"   "+e.text).join("\n")).join("\n\n") || "No marked changes found in these claims.";
 }

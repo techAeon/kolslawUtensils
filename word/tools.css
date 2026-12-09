@@ -137,5 +137,13 @@ h1 small{font-size:11px;color:var(--muted);font-weight:500;letter-spacing:0}
 .actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
 .actions button{padding:5px 9px;font-size:12px;font-weight:600}
 .preview.clean{margin:0;max-height:none;min-height:120px;font-size:14px}
-.push{margin-top:10px}
-.push button{min-height:40px}
+.pushbox{display:flex;flex-direction:column;gap:8px;padding-top:12px}
+.pushbox .wide{margin:0;min-height:40px}
+.pushopts{display:flex;flex-direction:column;gap:5px}
+.pushopts legend{position:static;clip-path:none;width:auto;height:auto;font-weight:600;font-size:12px;margin-bottom:2px}
+.opt{display:flex;gap:8px;align-items:flex-start;font-weight:500;margin:0;cursor:pointer}
+.opt input{width:15px;height:15px;margin:2px 0 0;padding:0;accent-color:var(--green);flex:none}
+.opt small{display:block;color:var(--muted);font-weight:400;font-size:12px}
+.pushbox label[for=heading]{margin:4px 0 0;font-size:12px}
+.pushbox input[type=text]{margin:0}
+.optional{font-weight:400;color:var(--muted)}

@@ -26,6 +26,15 @@
           <span class="example">claim <s>3</s><u>2</u> · <s>sensor</s><u>detector</u></span></span>
         </label>
       </fieldset>
+      <fieldset id="headings" disabled>
+        <legend>Push to new document headings</legend>
+        <h2 style="margin-top:16px">Default headings for Push to new document</h2>
+        <label for="head-updated">With statuses updated</label>
+        <input id="head-updated" data-mode="updated" type="text" autocomplete="off">
+        <label for="head-clean" style="margin-top:10px">Without statuses</label>
+        <input id="head-clean" data-mode="clean" type="text" autocomplete="off">
+        <p class="hint">Leave a heading empty to push without one.</p>
+      </fieldset>
       <p id="status" role="status">Connecting to Word…</p>
     </section>
 
@@ -39,6 +48,16 @@
       read();
       field.disabled=false;
       status.textContent="";
+      const heads=document.getElementById("headings");
+      for(const input of heads.querySelectorAll("input")) {
+        input.value=word.heading(input.dataset.mode);
+        input.onchange=()=>{
+          status.className="";
+          try { status.textContent=word.saveHeading(input.dataset.mode,input.value); }
+          catch (error) { input.value=word.heading(input.dataset.mode); status.textContent=error.message; status.className="error"; }
+        };
+      }
+      heads.disabled=false;
       field.onchange=async e=>{
         field.disabled=true;
         status.className="";

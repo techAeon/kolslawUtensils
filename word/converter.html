@@ -24,10 +24,17 @@
       <h2 id="previewTitle">Clean claim set preview</h2>
       <div class="preview clean" id="clean" tabindex="0" aria-live="polite"></div>
     </section>
-    <div class="grid push">
-      <button class="primary" data-push="allowed">Push allowed set</button>
-      <button class="primary" data-push="clean">Push clean set</button>
-    </div>
-    <p class="hint">Push opens the claims in a new Word document and leaves this one unchanged. The allowed set labels every active claim (Allowed). The ribbon converts, copies all claims as Markdown and checks statuses. <a class="nav" href="settings.html?v=240&amp;from=converter">Deletion style</a></p>
+    <section class="pushbox" aria-label="Push to new document">
+      <button class="primary wide" id="push">Push to new document</button>
+      <fieldset class="pushopts"><legend>Statuses in the new document</legend>
+        <label class="opt"><input type="radio" name="pushMode" value="updated" checked>
+          <span>With statuses updated<small>Currently Amended and New become Previously Presented. Other statuses stay.</small></span></label>
+        <label class="opt"><input type="radio" name="pushMode" value="clean">
+          <span>Without statuses<small>Only cancelled claims keep their status.</small></span></label>
+      </fieldset>
+      <label for="heading">Heading <span class="optional">(optional)</span></label>
+      <input id="heading" type="text" autocomplete="off" spellcheck="true">
+    </section>
+    <p class="hint">Push opens the claims in a new Word document and leaves this one unchanged. The ribbon converts, copies all claims as Markdown and checks statuses. <a class="nav" href="settings.html?v=240&amp;from=converter">Settings</a></p>
   </fieldset>
 </main></body></html>
