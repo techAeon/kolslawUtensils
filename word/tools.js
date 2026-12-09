@@ -3,6 +3,7 @@ import * as review from "./review.js?v=240";
 import {readReview,reviewScope,collapseSelection,jump} from "./navigation.js?v=240";
 import {draftDocument} from "./docx.js?v=240";
 import * as amendments from "./amendments.js?v=240";
+import {installFeedback} from "./feedback.js?v=240";
 const word=window.KolslawWord, el=id=>document.getElementById(id);
 const tabs=[...document.querySelectorAll("[data-tab]")];
 const titles={summary:"Change summary",basis:"Antecedent basis",dependencies:"Dependencies & numbering",statuses:"Status identifiers",grammar:"Grammar & wording",tree:"Claim tree"};
@@ -289,6 +290,7 @@ async function draft(op) {
   await word.openBytes(draftDocument(lines));status("Opened the draft in a new Word document.");
 }
 Office.onReady(info=>{
+  installFeedback({tool:"Claim Tools",version:"2.3"});
   if(info.host!==Office.HostType.Word){el("scope").textContent="Open Claim Tools from the Word ribbon.";return;}
   for(const [i,b] of tabs.entries()){
     b.onclick=()=>{tab=b.dataset.tab;status("");render();};
