@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Report a problem &mdash; Kolslaw Utensils</title>
+  <meta name="description" content="Report a bug or send feedback about a Kolslaw Utensil.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#2d5a1b">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="container">
+      <a href="/" class="logo-wrap">
+        <img src="/assets/img/kolslaw_mark.svg" alt="Kolslaw olive branch mark" class="logo-icon">
+        <span class="wordmark">KOLSLAW<span class="wordmark-sub">UTENSILS</span></span>
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="/#tools">Tools</a>
+        <a href="/install/">Install</a>
+        <a href="https://kolslaw.com/" class="nav-out">Kolslaw</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+
+<section class="page-header">
+  <div class="container">
+    <p class="hero-eyebrow">Feedback</p>
+    <h1>Report a problem <em>or share an idea.</em></h1>
+    <p class="lead">Reports come straight to the developer. Nothing from your document is sent. Only what you type below and the diagnostics you can see.</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <form id="feedback" class="feedback-form" novalidate data-email="feedback@kolslaw.com">
+      <fieldset class="feedback-kind"><legend>What is it?</legend>
+        <label><input type="radio" name="kind" value="bug" checked> Something went wrong</label>
+        <label><input type="radio" name="kind" value="idea"> An idea or request</label>
+        <label><input type="radio" name="kind" value="other"> Something else</label>
+      </fieldset>
+
+      <label for="message">What happened, or what would help?</label>
+      <textarea id="message" name="message" rows="6" maxlength="4000" required
+        placeholder="For example: I clicked Push to new document and nothing opened."></textarea>
+
+      <details id="snippetBox">
+        <summary>Add an example <span class="optional">(optional)</span></summary>
+        <p class="feedback-warning"><strong>Do not paste client-confidential material.</strong>
+          Use made-up or published claim text only. Whatever you paste here is sent as you see it.</p>
+        <label for="snippet" class="visually-hidden">Example text</label>
+        <textarea id="snippet" name="snippet" rows="5" maxlength="2000"></textarea>
+      </details>
+
+      <label for="email">Your email <span class="optional">(optional, only if you want a reply)</span></label>
+      <input id="email" name="email" type="email" maxlength="200" autocomplete="email">
+
+      <div class="feedback-diagnostics" id="diagBox" hidden>
+        <label><input type="checkbox" id="includeDiag" checked> Include these diagnostics</label>
+        <pre id="diagnostics"></pre>
+        <p class="hint">Tool and app versions, your platform and, if there was one, the error and where in our code it happened.</p>
+      </div>
+
+      <div class="hp" aria-hidden="true"><label for="website">Leave this empty</label>
+        <input id="website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+
+      <div class="download-row">
+        <button class="btn btn-primary" type="submit" id="send">Send report</button>
+        <a class="btn btn-outline" id="mailto" href="mailto:feedback@kolslaw.com">Email instead</a>
+      </div>
+      <p id="result" role="status" aria-live="polite"></p>
+    </form>
+  </div>
+</section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-inner">
+        <a href="https://kolslaw.com/" class="footer-brand" style="text-decoration:none">
+          <img src="/assets/img/kolslaw_mark.svg" alt="" class="footer-logo">
+          <span class="footer-name">KOLSLAW, P.C.</span>
+        </a>
+        <nav class="footer-nav" aria-label="Footer navigation">
+          <a href="/">All Utensils</a>
+          <a href="/install/">Install</a>
+          <a href="https://kolslaw.com/">kolslaw.com</a>
+          <a href="https://kolslaw.com/contact/">Contact</a>
+          <a href="https://kolslaw.com/legal/">Legal</a>
+        </nav>
+        <p class="footer-micro">
+          &copy; 2026 Kolslaw, P.C. Kolslaw Utensils are free drafting aids provided as is,
+          without warranty, and are not legal advice. Review every result before you file.
+          Attorney advertising. No attorney-client relationship is formed by use of this site
+          or its tools.
+        </p>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="/feedback/feedback.js"></script>
+</body>
+</html>
