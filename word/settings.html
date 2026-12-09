@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <base href="/word/">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Settings · Kolslaw</title>
+  <link rel="stylesheet" href="tools.css?v=230">
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <script src="word-runtime.js?v=230"></script>
+</head>
+<body>
+  <main>
+    <a class="nav back" href="tools.html?v=230">← Back</a>
+    <h1>Settings</h1>
+    <p>Choose how deletions appear when you convert to USPTO markup. Additions are always underlined.</p>
+    <section>
+      <fieldset id="styles" disabled>
+        <legend>USPTO deletion style</legend>
+        <label class="choice"><input type="radio" name="style" value="mixed">
+          <span>With brackets<small>Use double brackets for 1–4 characters and strike through longer deletions.</small>
+          <span class="example">claim [[3]]<u>2</u> · <s>sensor</s><u>detector</u></span></span>
+        </label>
+        <label class="choice"><input type="radio" name="style" value="strike">
+          <span>Without brackets<small>Strike through all deletions, including a single character.</small>
+          <span class="example">claim <s>3</s><u>2</u> · <s>sensor</s><u>detector</u></span></span>
+        </label>
+      </fieldset>
+      <p id="status" role="status">Connecting to Word…</p>
+    </section>
+
+  </main>
+  <script>
+    Office.onReady(info=>{
+      const word=window.KolslawWord, field=document.getElementById("styles"), status=document.getElementById("status");
+      if(info.host!==Office.HostType.Word) { status.textContent="Open Settings from Word.";return; }
+      function read() { field.querySelector('input[value="'+word.style()+'"]').checked=true; }
+      read();
+      field.disabled=false;
+      status.textContent="";
+      field.onchange=async e=>{
+        field.disabled=true;
+        status.className="";
+        status.textContent="Saving…";
+        try { status.textContent=await word.saveStyle(e.target.value); }
+        catch (error) { read(); status.textContent=error.message; status.className="error"; }
+        finally { field.disabled=false; field.querySelector("input:checked").focus(); }
+      };
+    });
+  </script>
+</body>
+</html>

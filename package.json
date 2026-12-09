@@ -1,21 +1,16 @@
 {
-  "name": "@kolslaw/shared-core",
-  "version": "0.1.0",
-  "description": "Shared patent parsing engine for Kolslaw Utensils",
+  "name": "kolslaw-utensils",
+  "version": "2.3.0",
+  "private": true,
+  "description": "Free Word add-ins for patent practitioners, by Kolslaw.",
   "type": "module",
-  "main": "patent-parser.js",
-  "exports": {
-    ".": "./patent-parser.js",
-    "./office-helpers": "./office-helpers.js"
-  },
   "scripts": {
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage"
+    "test": "node --test \"tests/*.test.cjs\" \"tests/*.test.mjs\" && vitest run",
+    "build": "node scripts/build.mjs",
+    "dev": "npm run build && npx http-server dist -p 5500 --cors"
   },
   "devDependencies": {
-    "vitest": "^1.0.0"
+    "vitest": "^3.2.4"
   },
-  "keywords": ["patent", "uspto", "office-addin", "claim-parsing"],
   "license": "UNLICENSED"
 }

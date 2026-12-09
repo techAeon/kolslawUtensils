@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OfficeApp
+  xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0"
+  xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides"
+  xsi:type="TaskPaneApp">
+  <Id>{{ID}}</Id>
+  <Version>2.3.0.0</Version>
+  <ProviderName>Kolslaw</ProviderName>
+  <DefaultLocale>en-US</DefaultLocale>
+
+  <DisplayName DefaultValue="{{NAME}}" />
+  <Description DefaultValue="Convert tracked changes and prepare, compare, and review claim sets." />
+
+  <IconUrl DefaultValue="{{ORIGIN}}/word/icon-32.png" />
+  <HighResolutionIconUrl DefaultValue="{{ORIGIN}}/word/icon-80.png" />
+  <SupportUrl DefaultValue="{{ORIGIN}}/install/" />
+
+  <AppDomains>
+    <AppDomain>{{ORIGIN}}</AppDomain>
+  </AppDomains>
+
+  <Hosts>
+    <Host Name="Document" />
+  </Hosts>
+
+  <Requirements>
+    <Sets>
+      <Set Name="WordApi" MinVersion="1.4" />
+    </Sets>
+  </Requirements>
+
+  <DefaultSettings>
+    <SourceLocation DefaultValue="{{ORIGIN}}/word/tools.html?v=230" />
+  </DefaultSettings>
+
+  <Permissions>ReadWriteDocument</Permissions>
+
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
+    <Hosts>
+      <Host xsi:type="Document">
+        <DesktopFormFactor>
+
+          <FunctionFile resid="Commands.Url" />
+
+          <ExtensionPoint xsi:type="PrimaryCommandSurface">
+            <OfficeTab id="TabHome">
+              <Group id="KolslawGroup23">
+                <Label resid="Group.Label" />
+                <Icon>
+                  <bt:Image size="16" resid="Icon.Brand.16" />
+                  <bt:Image size="32" resid="Icon.Brand.32" />
+                  <bt:Image size="80" resid="Icon.Brand.80" />
+                </Icon>
+
+                <!-- 1. Primary Smart Toggle -->
+                <Control xsi:type="Button" id="ConvertChangesV2">
+                  <Label resid="SmartToggle.Label" />
+                  <Supertip>
+                    <Title resid="SmartToggle.Label" />
+                    <Description resid="SmartToggle.Tooltip" />
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon.Convert.16" />
+                    <bt:Image size="32" resid="Icon.Convert.32" />
+                    <bt:Image size="80" resid="Icon.Convert.80" />
+                  </Icon>
+                  <Action xsi:type="ExecuteFunction">
+                    <FunctionName>smartToggle</FunctionName>
+                  </Action>
+                </Control>
+
+                <!-- 2. Explicit Direction Menu -->
+                <Control xsi:type="Menu" id="ConvertMenu23">
+                  <Label resid="ConvertMenu.Label" />
+                  <Supertip>
+                    <Title resid="ConvertMenu.Label" />
+                    <Description resid="ConvertMenu.Tooltip" />
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon.Options.16" />
+                    <bt:Image size="32" resid="Icon.Options.32" />
+                    <bt:Image size="80" resid="Icon.Options.80" />
+                  </Icon>
+                  <Items>
+                    <Item id="ToTcItem">
+                      <Label resid="ToTc.Label" />
+                      <Supertip>
+                        <Title resid="ToTc.Label" />
+                        <Description resid="ToTc.Tooltip" />
+                      </Supertip>
+                      <Icon>
+                        <bt:Image size="16" resid="Icon.Tc.16" />
+                        <bt:Image size="32" resid="Icon.Tc.32" />
+                        <bt:Image size="80" resid="Icon.Tc.80" />
+                      </Icon>
+                      <Action xsi:type="ExecuteFunction">
+                        <FunctionName>toTrackedChanges</FunctionName>
+                      </Action>
+                    </Item>
+                    <Item id="ToUsptoItem">
+                      <Label resid="ToUspto.Label" />
+                      <Supertip>
+                        <Title resid="ToUspto.Label" />
+                        <Description resid="ToUspto.Tooltip" />
+                      </Supertip>
+                      <Icon>
+                        <bt:Image size="16" resid="Icon.Uspto.16" />
+                        <bt:Image size="32" resid="Icon.Uspto.32" />
+                        <bt:Image size="80" resid="Icon.Uspto.80" />
+                      </Icon>
+                      <Action xsi:type="ExecuteFunction">
+                        <FunctionName>toUspto</FunctionName>
+                      </Action>
+                    </Item>
+                  </Items>
+                </Control>
+
+                <!-- Copy marked claims to the clipboard -->
+                <Control xsi:type="Button" id="CopyMarkdownV2">
+                  <Label resid="CopyMarkdown.Label" />
+                  <Supertip>
+                    <Title resid="CopyMarkdown.Label" />
+                    <Description resid="CopyMarkdown.Tooltip" />
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon.Copy.16" />
+                    <bt:Image size="32" resid="Icon.Copy.32" />
+                    <bt:Image size="80" resid="Icon.Copy.80" />
+                  </Icon>
+                  <Action xsi:type="ExecuteFunction">
+                    <FunctionName>copyMarkdown</FunctionName>
+                  </Action>
+                </Control>
+
+                <!-- Task pane -->
+                <Control xsi:type="Button" id="ClaimToolsV2">
+                  <Label resid="Tools.Label" />
+                  <Supertip>
+                    <Title resid="Tools.Label" />
+                    <Description resid="Tools.Tooltip" />
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon.Tools.16" />
+                    <bt:Image size="32" resid="Icon.Tools.32" />
+                    <bt:Image size="80" resid="Icon.Tools.80" />
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <SourceLocation resid="Tools.Url" />
+                  </Action>
+                </Control>
+
+              </Group>
+            </OfficeTab>
+          </ExtensionPoint>
+
+        </DesktopFormFactor>
+      </Host>
+    </Hosts>
+
+    <Resources>
+      <bt:Images>
+        <!-- Brand / Group icon -->
+        <bt:Image id="Icon.Brand.16" DefaultValue="{{ORIGIN}}/word/icon-16.png" />
+        <bt:Image id="Icon.Brand.32" DefaultValue="{{ORIGIN}}/word/icon-32.png" />
+        <bt:Image id="Icon.Brand.80" DefaultValue="{{ORIGIN}}/word/icon-80.png" />
+
+        <!-- Swap / Convert icon -->
+        <bt:Image id="Icon.Convert.16" DefaultValue="{{ORIGIN}}/word/icon-convert-16.png" />
+        <bt:Image id="Icon.Convert.32" DefaultValue="{{ORIGIN}}/word/icon-convert-32.png" />
+        <bt:Image id="Icon.Convert.80" DefaultValue="{{ORIGIN}}/word/icon-convert-80.png" />
+
+        <!-- Options / Direction icon -->
+        <bt:Image id="Icon.Options.16" DefaultValue="{{ORIGIN}}/word/icon-options-16.png" />
+        <bt:Image id="Icon.Options.32" DefaultValue="{{ORIGIN}}/word/icon-options-32.png" />
+        <bt:Image id="Icon.Options.80" DefaultValue="{{ORIGIN}}/word/icon-options-80.png" />
+
+        <!-- Claim Tools / Pane icon -->
+        <bt:Image id="Icon.Tools.16" DefaultValue="{{ORIGIN}}/word/icon-tools-16.png" />
+        <bt:Image id="Icon.Tools.32" DefaultValue="{{ORIGIN}}/word/icon-tools-32.png" />
+        <bt:Image id="Icon.Tools.80" DefaultValue="{{ORIGIN}}/word/icon-tools-80.png" />
+        <bt:Image id="Icon.Tc.16" DefaultValue="{{ORIGIN}}/word/icon-tc-16.png" />
+        <bt:Image id="Icon.Tc.32" DefaultValue="{{ORIGIN}}/word/icon-tc-32.png" />
+        <bt:Image id="Icon.Tc.80" DefaultValue="{{ORIGIN}}/word/icon-tc-80.png" />
+        <bt:Image id="Icon.Uspto.16" DefaultValue="{{ORIGIN}}/word/icon-uspto-16.png" />
+        <bt:Image id="Icon.Uspto.32" DefaultValue="{{ORIGIN}}/word/icon-uspto-32.png" />
+        <bt:Image id="Icon.Uspto.80" DefaultValue="{{ORIGIN}}/word/icon-uspto-80.png" />
+        <bt:Image id="Icon.Copy.16" DefaultValue="{{ORIGIN}}/word/icon-copy-16.png" />
+        <bt:Image id="Icon.Copy.32" DefaultValue="{{ORIGIN}}/word/icon-copy-32.png" />
+        <bt:Image id="Icon.Copy.80" DefaultValue="{{ORIGIN}}/word/icon-copy-80.png" />
+      </bt:Images>
+
+      <bt:Urls>
+        <bt:Url id="Commands.Url" DefaultValue="{{ORIGIN}}/word/commands.html?v=230" />
+        <bt:Url id="Tools.Url" DefaultValue="{{ORIGIN}}/word/tools.html?v=230" />
+      </bt:Urls>
+
+      <bt:ShortStrings>
+        <bt:String id="Group.Label" DefaultValue="{{GROUP}}" />
+        <bt:String id="SmartToggle.Label" DefaultValue="Convert Changes" />
+        <bt:String id="ConvertMenu.Label" DefaultValue="Options" />
+        <bt:String id="ToUspto.Label" DefaultValue="→ USPTO" />
+        <bt:String id="ToTc.Label" DefaultValue="→ Tracked Changes" />
+        <bt:String id="Tools.Label" DefaultValue="Claim Tools" />
+        <bt:String id="CopyMarkdown.Label" DefaultValue="Copy Markdown" />
+      </bt:ShortStrings>
+
+      <bt:LongStrings>
+        <bt:String id="SmartToggle.Tooltip" DefaultValue="Convert the selection or the document body automatically. Choose the target format if both are present." />
+        <bt:String id="ConvertMenu.Tooltip" DefaultValue="Explicitly convert to USPTO markup or Word tracked changes (TC)." />
+        <bt:String id="ToUspto.Tooltip" DefaultValue="Convert to USPTO markup using the deletion style selected in Claim Tools → Settings." />
+        <bt:String id="ToTc.Tooltip" DefaultValue="Convert USPTO markup to Word tracked changes (TC) and keep existing revisions." />
+        <bt:String id="Tools.Tooltip" DefaultValue="Review claims, inspect antecedent basis, or generate clean claim documents." />
+        <bt:String id="CopyMarkdown.Tooltip" DefaultValue="Copy the selection or all claims as Markdown. Includes tracked changes and USPTO markup." />
+      </bt:LongStrings>
+    </Resources>
+  </VersionOverrides>
+</OfficeApp>
