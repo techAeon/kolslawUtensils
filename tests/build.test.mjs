@@ -46,3 +46,11 @@ test("Previews use preview IDs and must be HTTPS Netlify URLs", () => {
   assert.throws(() => target({CONTEXT: "deploy-preview", DEPLOY_PRIME_URL: "http://example.com"}), /HTTPS/);
   assert.equal(target({CONTEXT: "production"}).origin, "https://utensils.kolslaw.com");
 });
+
+test("Add-in pages resolve their files under /word/, not the old kolslaw.com path", () => {
+  for (const page of ["tools", "settings", "dialog", "commands"]) {
+    const html = readFileSync(new URL(`../word/${page}.html`, import.meta.url), "utf8");
+    assert.match(html, /<base href="\/word\/">/, page);
+    assert.doesNotMatch(html, /assets\/word-addin/, page);
+  }
+});
