@@ -1,7 +1,7 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const dir="../word/";
-const modules=Promise.all(["claims","review","navigation"].map(f=>import(dir+f+".js?v=230")));
+const modules=Promise.all(["claims","review","navigation"].map(f=>import(dir+f+".js?v=240")));
 const row=(text,...edits)=>({parts:[{text,type:""},...edits],label:""});
 const added=text=>({type:"ins",text}), deleted=text=>({type:"del",text});
 test("Status review finds omissions, unrecognized labels and markup mismatches",async()=>{
@@ -81,7 +81,7 @@ test("Live count, continuation preview and jumps stay inside the intended claim"
   await nav.jump(3);assert.deepEqual(hits,["phrase",4]);
 });
 test("Amender previews alternatives, excludes canceled parents, respects scope, and validates before apply",async()=>{
-  const a=await import(dir+"amendments.js?v=230");
+  const a=await import(dir+"amendments.js?v=240");
   global.window={KolslawCore:{segments:p=>p.runs}};
   function source(change="valve") {
     const data=["1. (Original) A "+change+".","2. (Cancelled)","3. (Original) The valve of claim 1.",
@@ -110,7 +110,7 @@ test("References to the claims are excluded without suppressing real antecedent 
   assert.deepEqual(review.basis(set).map(f=>f.phrase),["the sensor","the connector"]);
 });
 test("A single inactive parent needs an explicit choice earlier than that parent",async()=>{
-  const a=await import(dir+"amendments.js?v=230");
+  const a=await import(dir+"amendments.js?v=240");
   global.window={KolslawCore:{segments:p=>p.runs}};
   const data=["1. (Original) A valve.","2. (Original) The valve of claim 1.",
     "3. (Cancelled)","4. (Original) The valve of claim 1.","5. (Original) The valve of claim 3, wherein a stem rotates.",
@@ -130,7 +130,7 @@ test("A single inactive parent needs an explicit choice earlier than that parent
 });
 test("Grammar flags medium preambles, leaves qualified terms and incidental mentions alone",async()=>{
   const [claims,review]=await modules;
-  const a=await import(dir+"amendments.js?v=230");
+  const a=await import(dir+"amendments.js?v=240");
   global.window={KolslawCore:{segments:p=>p.runs}};
   const data=["1. (Original) A computer-readable storage medium storing instructions.",
     "2. (Original) A non-transitory machine readable medium storing instructions.",

@@ -5,13 +5,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Settings · Kolslaw</title>
-  <link rel="stylesheet" href="tools.css?v=230">
+  <link rel="stylesheet" href="tools.css?v=240">
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <script src="word-runtime.js?v=230"></script>
+  <script src="word-runtime.js?v=240"></script>
 </head>
 <body>
   <main>
-    <a class="nav back" href="tools.html?v=230">← Back</a>
+    <a class="nav back" id="back" href="tools.html?v=240">← Back</a>
     <h1>Settings</h1>
     <p>Choose how deletions appear when you convert to USPTO markup. Additions are always underlined.</p>
     <section>
@@ -31,6 +31,7 @@
 
   </main>
   <script>
+    if(new URLSearchParams(location.search).get("from")==="converter") document.getElementById("back").href="converter.html?v=240";
     Office.onReady(info=>{
       const word=window.KolslawWord, field=document.getElementById("styles"), status=document.getElementById("status");
       if(info.host!==Office.HostType.Word) { status.textContent="Open Settings from Word.";return; }

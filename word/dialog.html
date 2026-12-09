@@ -52,6 +52,7 @@
       cancel.textContent="Cancel";
       document.querySelectorAll("button[value],small").forEach(el=>el.hidden=false);
     } else {
+      if(params.get("title")) document.getElementById("heading").textContent=params.get("title");
       message.textContent=params.get("notice") || decodeURIComponent(location.hash.slice(1));
     }
     Office.onReady(()=>{

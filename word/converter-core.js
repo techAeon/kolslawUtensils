@@ -212,8 +212,30 @@
       } else if(r.markup) {setMark(r.node,"");wrap(r.node,r.markup);}
     }
   }
+  // Tracked changes are edits to the marked-up text, so they apply first.
+  // Deleting underlined (added) text removes it outright. Inserted text takes
+  // its meaning from the revision, not from underline or strike it inherited.
+  // Struck (deleted) text that is also tracked as deleted stays deleted.
+  function resolveTracked(model) {
+    for(const w of model.wrappers) for(const r of w.runs) {
+      if(!r.markup) continue;
+      if(w.type==="del" && r.markup==="ins") r.node.parentNode.removeChild(r.node);
+      else setMark(r.node,"");
+    }
+    for(const w of model.wrappers) {
+      let n=w.node.firstChild;
+      while(n && n.nodeType!==1) n=n.nextSibling;
+      if(!n) w.node.parentNode.removeChild(w.node);
+    }
+    return inspect(new XMLSerializer().serializeToString(model.doc));
+  }
   function convert(model,mode) {
     if(model.issues.size) throw Error("Select the text of the claim without " + [...model.issues].join(" or ") + ", then try again.");
+    if(model.hasTracked && model.wrappers.some(w=>w.runs.some(r=>r.markup))) {
+      model=resolveTracked(model);
+      if(model.issues.size) throw Error("Word could not safely combine these revisions.");
+      if(!model.hasTracked && !model.hasMarkup) return serialize(model);
+    }
     if(mode==="reverse") reverse(model);
     else {
       // Normalize existing markup as well as native edits in mixed selections.

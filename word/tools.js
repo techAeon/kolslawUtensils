@@ -1,8 +1,8 @@
-import * as claims from "./claims.js?v=230";
-import * as review from "./review.js?v=230";
-import {readReview,reviewScope,collapseSelection,jump} from "./navigation.js?v=230";
-import {draftDocument} from "./docx.js?v=230";
-import * as amendments from "./amendments.js?v=230";
+import * as claims from "./claims.js?v=240";
+import * as review from "./review.js?v=240";
+import {readReview,reviewScope,collapseSelection,jump} from "./navigation.js?v=240";
+import {draftDocument} from "./docx.js?v=240";
+import * as amendments from "./amendments.js?v=240";
 const word=window.KolslawWord, el=id=>document.getElementById(id);
 const tabs=[...document.querySelectorAll("[data-tab]")];
 const titles={summary:"Change summary",basis:"Antecedent basis",dependencies:"Dependencies & numbering",statuses:"Status identifiers",grammar:"Grammar & wording",tree:"Claim tree"};

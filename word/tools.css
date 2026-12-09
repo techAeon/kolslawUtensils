@@ -127,3 +127,15 @@ h1 small{font-size:11px;color:var(--muted);font-weight:500;letter-spacing:0}
 @media(max-width:290px){#tabs button{padding:6px 4px}#tabs span{min-width:14px;padding:1px 3px}#tabs{gap:3px}.scope{flex-wrap:wrap}}
 @media(max-height:390px){#pinned{position:static}}
 @media(forced-colors:active){button[aria-pressed=true],button[aria-selected=true]{outline:2px solid Highlight;outline-offset:-3px}}
+/* TC Converter pane */
+.converter .pane-title{margin-bottom:2px}
+.scopeline{margin:0 0 10px;font-size:12px;color:var(--muted)}
+#checks{padding-top:4px}
+#issues .issue{cursor:default}
+#issues .issue:hover{border-color:#e6d1a2}
+#issues .issue.error:hover{border-color:#e6b9b6}
+.actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.actions button{padding:5px 9px;font-size:12px;font-weight:600}
+.preview.clean{margin:0;max-height:none;min-height:120px;font-size:14px}
+.push{margin-top:10px}
+.push button{min-height:40px}

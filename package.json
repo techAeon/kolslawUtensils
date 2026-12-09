@@ -10,6 +10,7 @@
     "dev": "npm run build && npx http-server dist -p 5500 --cors"
   },
   "devDependencies": {
+    "@xmldom/xmldom": "^0.9.12",
     "vitest": "^3.2.4"
   },
   "license": "UNLICENSED"
