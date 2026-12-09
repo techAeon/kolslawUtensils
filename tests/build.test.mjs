@@ -11,14 +11,14 @@ const prod = {origin: "https://utensils.kolslaw.com", preview: false};
 
 test("The Suite keeps every control and the original add-in ID", () => {
   const xml = renderManifest(template, byKey("suite"), prod);
-  assert.deepEqual(controls(xml), ["ConvertChangesV2", "ConvertMenu23", "CopyMarkdownV2", "CheckStatusesV3", "ConverterPaneV3", "SnippetsPaneV3", "ClaimToolsV2"]);
+  assert.deepEqual(controls(xml), ["ConvertChangesV2", "ConvertMenu23", "CopyMarkdownV2", "CheckStatusesV3", "ClaimStatusV3", "ConverterPaneV3", "SnippetsPaneV3", "ClaimToolsV2"]);
   assert.match(xml, /<Id>57746133-6bf8-45cf-9c32-4ca32e92740e<\/Id>/);
   assert.doesNotMatch(xml, /\{\{/);
 });
 
 test("A module keeps only its own controls, name and ID", () => {
   const xml = renderManifest(template, byKey("tc-converter"), prod);
-  assert.deepEqual(controls(xml), ["ConvertChangesV2", "ConvertMenu23", "CopyMarkdownV2", "CheckStatusesV3", "ConverterPaneV3"]);
+  assert.deepEqual(controls(xml), ["ConvertChangesV2", "ConvertMenu23", "CopyMarkdownV2", "CheckStatusesV3", "ClaimStatusV3", "ConverterPaneV3"]);
   assert.match(xml, /https:\/\/utensils\.kolslaw\.com\/word\/converter\.html/);
   assert.match(xml, /<DisplayName DefaultValue="Kolslaw TC Converter" \/>/);
   assert.match(xml, /<Id>ac02ec34-b4cc-4834-b88a-bb13b5fdcb2c<\/Id>/);

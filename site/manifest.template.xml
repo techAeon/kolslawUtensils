@@ -151,6 +151,23 @@
                   </Action>
                 </Control>
 
+                <!-- Claim status paragraph: fill the ClaimStatus placeholder or copy -->
+                <Control xsi:type="Button" id="ClaimStatusV3">
+                  <Label resid="ClaimStatus.Label" />
+                  <Supertip>
+                    <Title resid="ClaimStatus.Label" />
+                    <Description resid="ClaimStatus.Tooltip" />
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon.Copy.16" />
+                    <bt:Image size="32" resid="Icon.Copy.32" />
+                    <bt:Image size="80" resid="Icon.Copy.80" />
+                  </Icon>
+                  <Action xsi:type="ExecuteFunction">
+                    <FunctionName>claimStatus</FunctionName>
+                  </Action>
+                </Control>
+
                 <!-- TC Converter pane: clean claim set preview and push -->
                 <Control xsi:type="Button" id="ConverterPaneV3">
                   <Label resid="ConverterPane.Label" />
@@ -263,6 +280,7 @@
         <bt:String id="Tools.Label" DefaultValue="Claim Tools" />
         <bt:String id="CopyMarkdown.Label" DefaultValue="All Claims as Markdown" />
         <bt:String id="CheckStatuses.Label" DefaultValue="Check Statuses" />
+        <bt:String id="ClaimStatus.Label" DefaultValue="Claim Status" />
         <bt:String id="ConverterPane.Label" DefaultValue="Clean Preview" />
         <bt:String id="Snippets.Label" DefaultValue="Snippets" />
       </bt:ShortStrings>
@@ -275,6 +293,7 @@
         <bt:String id="Tools.Tooltip" DefaultValue="Review claims, inspect antecedent basis, or generate clean claim documents." />
         <bt:String id="CopyMarkdown.Tooltip" DefaultValue="Copy the selection or all claims as Markdown. Additions are bold and deletions are struck through, from tracked changes or USPTO markup." />
         <bt:String id="CheckStatuses.Tooltip" DefaultValue="Check that every claim is listed once, in order, and that each status label matches its markup (37 CFR 1.121(c))." />
+        <bt:String id="ClaimStatus.Tooltip" DefaultValue="Write the claim status paragraph (for example, claims 1–5 and 7 are amended). Fills the ClaimStatus placeholder if the document has one, otherwise copies it. Edit the wording in Settings." />
         <bt:String id="Snippets.Tooltip" DefaultValue="Insert snippets from your own Word files or your team's library, with formatting kept and placeholders filled in." />
         <bt:String id="ConverterPane.Tooltip" DefaultValue="Preview the clean claim set and push a clean or allowed claim set to a new document." />
       </bt:LongStrings>

@@ -6,7 +6,7 @@
      "controls": "all"},
     {"key": "tc-converter", "file": "manifests/tc-converter.xml", "name": "Kolslaw TC Converter", "group": "TC Converter",
      "id": "ac02ec34-b4cc-4834-b88a-bb13b5fdcb2c", "previewId": "60e17a8a-3dd9-44dd-b055-6bae9ed0309e",
-     "controls": ["ConvertChangesV2", "ConvertMenu23", "CopyMarkdownV2", "CheckStatusesV3", "ConverterPaneV3"]},
+     "controls": ["ConvertChangesV2", "ConvertMenu23", "CopyMarkdownV2", "CheckStatusesV3", "ClaimStatusV3", "ConverterPaneV3"]},
     {"key": "claim-inspector", "file": "manifests/claim-inspector.xml", "name": "Kolslaw Claim Inspector", "group": "Claim Inspector",
      "id": "63617510-275d-4120-ae35-0332a48d916c", "previewId": "0c852b94-2f8a-4438-a8a4-18a699459094",
      "controls": ["ClaimToolsV2"]},
