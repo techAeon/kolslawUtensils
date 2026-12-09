@@ -6,7 +6,7 @@ const names = {
   "Previously Presented":["previously amended","previously added","previously submitted","previously presented claim"],
   "Canceled":["cancel","canceled without prejudice","canceled herein","previously cancelled","previously canceled","canceled claim","deleted"],
   "Cancelled":[], "New":["newly added","new claim"],
-  "Withdrawn":["withdrawn from consideration","withdrawn claim","withdrawn - new","withdrawn - currently amended"],
+  "Withdrawn":["withdrawn from consideration","withdrawn claim","withdrawn - new","withdrawn - currently amended","withdrawn - previously presented","withdrawn - original"],
   "Not Entered":["not entered claim"], "Allowed":[], "Allowable":[]
 };
 const normalize=s=>s.trim().replace(/\s*[-–—]\s*/g," - ").replace(/\s+/g," ").toLowerCase();
@@ -86,7 +86,9 @@ export function pushSet(claims,mode) {
   return claims.map(c=>{
     if(cancelled(c.status)) return c.number+". ("+(c.rawStatus||c.status)+")";
     if(mode==="clean") return claimLine(c,"",c.text);
-    const status=nextStatus[c.status] || (c.status && c.rawStatus) || c.status || "Original";
+    // "Withdrawn - Currently Amended" and "Withdrawn - New" become "Withdrawn - Previously Presented".
+    const withdrawn=c.status==="Withdrawn" && c.rawStatus.replace(/\b(currently amended|new)\b/i,"Previously Presented");
+    const status=nextStatus[c.status] || withdrawn || (c.status && c.rawStatus) || c.status || "Original";
     return claimLine(c,status,c.text);
   });
 }
