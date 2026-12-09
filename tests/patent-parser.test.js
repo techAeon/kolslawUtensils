@@ -102,7 +102,7 @@ describe("parseDocumentStructure", () => {
   it("identifies named sections in a full application", () => {
     const sections = parseDocumentStructure(FULL_DOC);
     expect(sections).toHaveProperty("claims");
-    expect(sections).toHaveProperty("detailed");
+    expect(sections).toHaveProperty("detailedDescription");
     expect(sections).toHaveProperty("abstract");
     expect(sections.claims.body).toContain("A widget");
   });

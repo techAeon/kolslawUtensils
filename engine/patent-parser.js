@@ -158,7 +158,7 @@ export function parseClaims(text) {
 function splitIntoClaims(text) {
   // Lookahead split: split at start of "N." pattern at beginning of line
   // Handles 1–3 digit claim numbers
-  const parts = text.split(/(?=^\d{1,3}\.\s)/m).map(s => s.trim()).filter(Boolean);
+  const parts = text.split(/(?=^[ \t]*\d{1,3}\.\s)/m).map(s => s.trim()).filter(Boolean);
   return parts;
 }
 
@@ -302,6 +302,43 @@ function splitLimitations(text) {
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
+ * Words that end a claim noun phrase: articles, conjunctions, prepositions,
+ * linking verbs and the usual claim connectors. "a motor coupled to the frame" → "motor".
+ */
+const PHRASE_BOUNDARIES = new Set([
+  "a", "an", "the", "and", "or", "but", "nor", "of", "to", "in", "on", "at", "by", "for", "with",
+  "from", "into", "onto", "over", "under", "between", "within", "through", "about", "against",
+  "along", "around", "via", "across", "after", "before", "during", "upon", "toward", "towards",
+  "is", "are", "was", "were", "be", "been", "being", "has", "have", "had", "does", "do",
+  "can", "may", "must", "shall", "will", "wherein", "whereby", "which", "that", "when", "where",
+  "comprising", "comprises", "including", "includes", "having", "consisting", "configured",
+  "such", "so", "than", "each", "said", "thereof", "therein", "thereto",
+]);
+
+/**
+ * Trims a captured "a/the …" phrase to its noun phrase.
+ * Stops at a boundary word, a past participle or gerund after the first word
+ * ("coupled", "extending"), or a present-tense verb followed by an article ("drives the").
+ * @param {string[]} words  lowercase words after the article
+ * @returns {string}
+ */
+function trimNounPhrase(words) {
+  const kept = [];
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    if (PHRASE_BOUNDARIES.has(w)) break;
+    const next = words[i + 1];
+    // "coupled to", "extending from": a participle before a boundary ends the phrase;
+    // "elongated shaft", "rotating member": a participle before a noun is an adjective.
+    if (i > 0 && kept.length && /^[a-z]{3,}(?:ed|ing)$/.test(w) && !/(?:ring|thing)$/.test(w)
+        && (next === undefined || PHRASE_BOUNDARIES.has(next))) break;
+    if (i > 0 && kept.length && /^[a-z]{3,}[^su]s$/.test(w) && (next === "the" || next === "a" || next === "an")) break;
+    kept.push(w);
+  }
+  return kept.join(" ");
+}
+
+/**
  * Extracts noun phrases introduced with an indefinite article ("a", "an")
  * in a claim or text block. These are the terms that need antecedent basis
  * if they appear with "the" later.
@@ -312,19 +349,25 @@ function splitLimitations(text) {
  * @returns {string[]}
  */
 export function extractIntroducedTerms(text) {
+  return Array.from(new Set(introducedTermList(text)));
+}
+
+// Every "a/an" introduction in order, repeats included.
+function introducedTermList(text) {
   // Match "a/an [adjective*] noun" — greedy up to punctuation or ";"
   // Captures multi-word noun phrases like "a first elongated metallic member"
   const pattern = /\b(?:a|an)\s+((?:[a-z][\w-]*\s+){0,4}[a-z][\w-]*)/gi;
-  const terms = new Set();
+  const terms = [];
   let m;
   while ((m = pattern.exec(text)) !== null) {
-    const phrase = m[1].trim().toLowerCase();
+    const phrase = trimNounPhrase(m[1].trim().toLowerCase().split(/\s+/));
+    pattern.lastIndex = m.index + 1; // let "a frame and a motor" yield both terms
     // Filter out common non-noun phrases and transitional words
-    if (!STOPWORD_PHRASES.has(phrase) && phrase.split(" ").length <= 5) {
-      terms.add(phrase);
+    if (phrase && !STOPWORD_PHRASES.has(phrase) && phrase.split(" ").length <= 5) {
+      terms.push(phrase);
     }
   }
-  return Array.from(terms);
+  return terms;
 }
 
 /**
@@ -432,18 +475,29 @@ export function checkAntecedentBasis(claims) {
       }
     }
 
-    // Check for double introductions within this claim's own body
-    const introTerms = claim.terms;
+    // Double introductions: the same "a/an [term]" twice in this claim,
+    // or again in a dependent claim after a parent already introduced it.
     const seen = new Map();
-    for (const term of introTerms) {
+    for (const term of introducedTermList(claim.body)) {
       seen.set(term, (seen.get(term) || 0) + 1);
     }
+    // Only true dependent claims ("The device of claim 1 …") inherit terms. A claim in
+    // another category that refers back ("A medium … to perform the method of claim 1")
+    // may introduce its own elements.
+    const inherited = new Set();
+    const dependent = /^the\b/i.test(claim.body.trim());
+    for (const parentNum of dependent ? claim.dependsOn : []) {
+      const parent = claimMap.get(parentNum);
+      if (parent && parent.number !== claim.number)
+        collectAncestorTerms(parent, claimMap).forEach(t => inherited.add(t));
+    }
     for (const [term, count] of seen) {
-      if (count > 1) {
+      if (count > 1 || inherited.has(term)) {
         issues.push({
           claimNumber: claim.number,
           term:        "a/an " + term,
-          context:     `"${term}" introduced ${count} times`,
+          context:     count > 1 ? `"${term}" introduced ${count} times`
+                                 : `"${term}" was already introduced in a parent claim`,
           type:        "double_introduction",
         });
       }
@@ -469,7 +523,9 @@ export function findTheUsages(text) {
   const found = [];
   let m;
   while ((m = pattern.exec(text)) !== null) {
-    const phrase = m[1].trim().toLowerCase();
+    const phrase = trimNounPhrase(m[1].trim().toLowerCase().split(/\s+/));
+    pattern.lastIndex = m.index + 1; // let "a frame and a motor" yield both terms
+    if (!phrase) continue;
     const words  = phrase.split(/\s+/);
 
     // Skip single generic words used as claim-level references

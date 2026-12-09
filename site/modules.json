@@ -1,0 +1,16 @@
+{
+  "_comment": "One manifest per entry. controls lists the ribbon control ids from manifest.template.xml; \"all\" keeps every control. Entries with no controls are planned and not built yet.",
+  "modules": [
+    {"key": "suite", "file": "manifest.xml", "name": "Kolslaw Utensils v2.3", "group": "Kolslaw v2.3",
+     "id": "57746133-6bf8-45cf-9c32-4ca32e92740e", "previewId": "d323525b-ca46-42c0-8d61-20a0fda23680",
+     "controls": "all"},
+    {"key": "tc-converter", "file": "manifests/tc-converter.xml", "name": "Kolslaw TC Converter", "group": "TC Converter",
+     "id": "ac02ec34-b4cc-4834-b88a-bb13b5fdcb2c", "previewId": "60e17a8a-3dd9-44dd-b055-6bae9ed0309e",
+     "controls": ["ConvertChangesV2", "ConvertMenu23", "CopyMarkdownV2"]},
+    {"key": "claim-inspector", "file": "manifests/claim-inspector.xml", "name": "Kolslaw Claim Inspector", "group": "Claim Inspector",
+     "id": "63617510-275d-4120-ae35-0332a48d916c", "previewId": "0c852b94-2f8a-4438-a8a4-18a699459094",
+     "controls": ["ClaimToolsV2"]},
+    {"key": "drafting", "name": "Kolslaw Drafting", "group": "Drafting", "controls": []},
+    {"key": "filing", "name": "Kolslaw Filing", "group": "Filing", "controls": []}
+  ]
+}
