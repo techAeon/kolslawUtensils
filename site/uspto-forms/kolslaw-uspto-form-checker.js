@@ -12,6 +12,7 @@
 // One global namespace, declared explicitly so the core never depends on
 // what "this" means inside an Acrobat / PDF-XChange folder-level script.
 var KOLSLAW = (typeof KOLSLAW !== "undefined" && KOLSLAW) || {};
+KOLSLAW.VERSION = "0.2.0";
 
 /* ==== core/src/revision-parser.js ==== */
 /* revision-parser.js — KolsLaw USPTO Form Status Checker (core)
@@ -752,6 +753,21 @@ function kolslawDiagnose(doc) {
   });
 }
 
+// ---- Report a problem -------------------------------------------------------
+// Opens the feedback page in the browser. Only the plugin and viewer versions and
+// the platform go in the address; nothing from the open PDF is included.
+function kolslawReportProblem() {
+  var q = [["tool", "USPTO Form Checker"], ["version", KOLSLAW.VERSION || ""], ["kind", "bug"]];
+  try {
+    q.push(["host", String(app.viewerType)]);
+    q.push(["hostVersion", String(app.viewerVersion)]);
+    q.push(["platform", String(app.platform)]);
+  } catch (e) {}
+  var parts = [];
+  for (var i = 0; i < q.length; i++) parts.push(q[i][0] + "=" + encodeURIComponent(q[i][1]));
+  app.launchURL("https://utensils.kolslaw.com/feedback/?" + parts.join("&"), true);
+}
+
 // ---- Toolbar registration (works in Acrobat and PDF-XChange) --------------
 app.addToolButton({
   cName: "kolslawFormStatusChecker",
@@ -759,4 +775,12 @@ app.addToolButton({
   cTooltext: "Check whether this USPTO form is the current revision — A KolsLaw Utensil (kolslaw.com)",
   cExec: "kolslawRunCheck(event.target);",
   cEnable: "event.rc = (event.target != null);"
+});
+
+app.addToolButton({
+  cName: "kolslawReportProblem",
+  cLabel: "Report a problem",
+  cTooltext: "Report a problem or send feedback about the KolsLaw USPTO form checker",
+  cExec: "kolslawReportProblem();",
+  cEnable: "event.rc = true;"
 });

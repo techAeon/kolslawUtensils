@@ -3,6 +3,7 @@
 // word-runtime.js (window.KolslawWord); parsing lives in engine/snippet-core.js.
 import * as core from "../engine/snippet-core.js?v=240";
 import * as store from "./snippet-store.js?v=240";
+import {installFeedback} from "./feedback.js?v=240";
 
 const word = window.KolslawWord, el = id => document.getElementById(id);
 const SAMPLE = new URL("/snippets/library.json", location.href).href;
@@ -259,6 +260,7 @@ async function refresh() {
 // ---------- start ----------
 
 Office.onReady(async info => {
+  installFeedback({tool: "Snippet Inserter", version: "2.4"});
   if (info.host !== Office.HostType.Word) { status("Open Snippets from the Word ribbon."); return; }
   try {
     [own, libraries] = await Promise.all([store.listSnippets(), store.listLibraries()]);
