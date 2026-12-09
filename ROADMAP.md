@@ -16,6 +16,8 @@ Utensils is a set of small Word **modules** that install on their own, plus one 
 
 Suite-only tools, at least at first: Claims view (tree plus clean preview), Overview dashboard, term consistency and specification support, reference numerals, claim charts, Office Action response shell.
 
+Other utensils outside Word: the **USPTO Form Status Checker**, a folder-level script for Adobe Acrobat and PDF-XChange Editor that checks whether an open USPTO form is a revision USPTO currently lists. It lives in `uspto-form-checker/`, has its own tests and runbook, and is served from `/uspto-forms/` on the same site. It shares no code with the Word engine.
+
 Parked: application skeleton and LLM prompt pack, and drag-to-merge in the claim tree.
 
 ## Phases
@@ -49,4 +51,6 @@ site/            hub, install page, manifest template, module list, Netlify head
 scripts/build.mjs  copies everything to dist/ and writes one manifest per module
 tests/           node --test suites (*.test.cjs, *.test.mjs) and the vitest parser suite (*.test.js)
 legacy/          v1 converter, v1 shared core and v1 roadmap
+uspto-form-checker/  Acrobat / PDF-XChange form checker (separate utensil; see its README)
+site/uspto-forms/    checker plugin, installer and weekly form list, as served
 ```

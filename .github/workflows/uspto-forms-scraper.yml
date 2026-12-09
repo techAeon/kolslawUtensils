@@ -1,0 +1,94 @@
+# uspto-forms-scraper.yml — weekly refresh of the USPTO Form Status Checker's
+# form list (uspto-form-checker/). Tests for the checker run in ci.yml.
+#
+# Exit-code contract with uspto-form-checker/scraper/src/index.js:
+#   0 = clean update            -> commit if changed
+#   2 = codes vanished          -> commit (they're retained) + open issue
+#   3 = safety rail / schema    -> DO NOT commit, open issue (old manifest stays live)
+#   4 = fetch failed            -> DO NOT commit, open issue
+# Anything else (a crash) is treated like 3.
+
+name: USPTO forms scraper
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * 1"   # weekly, Monday 06:17 UTC
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: uspto-forms-scraper
+  cancel-in-progress: false
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+
+      - name: Test the checker before trusting its scraper
+        run: npm --prefix uspto-form-checker test
+
+      - name: Run scraper (previous manifest as RAIL 2 baseline)
+        id: scrape
+        working-directory: uspto-form-checker
+        # Capture the scraper's OWN exit code. (A plain "| tee" would report
+        # tee's exit code, and the default -e shell would stop before the
+        # echo, so the steps below would never see 2/3/4.)
+        run: |
+          set +e
+          node scraper/src/index.js \
+            --out ../site/uspto-forms/manifest.v1.json \
+            --previous ../site/uspto-forms/manifest.v1.json > ../scrape.log 2>&1
+          code=$?
+          cat ../scrape.log
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+
+      - name: Commit updated manifest (exit 0 or 2)
+        if: steps.scrape.outputs.exit_code == '0' || steps.scrape.outputs.exit_code == '2'
+        run: |
+          git config user.name "kolslaw-scraper-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/uspto-forms/manifest.v1.json
+          git diff --cached --quiet || git commit -m "chore: refresh USPTO forms manifest"
+          git push
+
+      - name: Open issue on anomaly (anything but 0)
+        if: steps.scrape.outputs.exit_code != '0'
+        uses: actions/github-script@v7
+        env:
+          EXIT_CODE: ${{ steps.scrape.outputs.exit_code }}
+        with:
+          script: |
+            const fs = require('fs');
+            const code = process.env.EXIT_CODE || '(none)';
+            const log = fs.existsSync('scrape.log') ? fs.readFileSync('scrape.log', 'utf8') : '(no log)';
+            const titles = {
+              '2': 'USPTO forms scraper: form codes vanished (retained, review needed)',
+              '3': 'USPTO forms scraper: SAFETY RAIL tripped, manifest NOT updated',
+              '4': 'USPTO forms scraper: could not fetch USPTO pages'
+            };
+            const title = titles[code] || `USPTO forms scraper: crashed (exit ${code}), manifest NOT updated`;
+            // One open issue per kind: comment on it instead of opening duplicates weekly.
+            const open = await github.rest.issues.listForRepo({
+              owner: context.repo.owner, repo: context.repo.repo, state: 'open', per_page: 100
+            });
+            const body = 'See uspto-form-checker/RUNBOOK.md.\n\n```\n' + log.slice(0, 6000) + '\n```';
+            const existing = open.data.find((i) => i.title === title);
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner, repo: context.repo.repo, issue_number: existing.number, body
+              });
+            } else {
+              await github.rest.issues.create({ owner: context.repo.owner, repo: context.repo.repo, title, body });
+            }
+
+      - name: Fail the run when the scraper did not succeed cleanly
+        if: steps.scrape.outputs.exit_code != '0' && steps.scrape.outputs.exit_code != '2'
+        run: exit 1
