@@ -334,5 +334,42 @@
     } finally { await officeCall(cb => file.closeAsync(cb)); }
     return bytes;
   }
-  window.KolslawWord = {style, heading, saveHeading, statusReport, saveStyle, listLabels, applyProposal, copyMarkdown, convert, direction, chooseDirection, notice, claimInput, readInput, openBytes, documentBytes};
+  // Snippet Inserter. content is {kind:"docx", base64} | {kind:"ooxml", ooxml} | {kind:"html", html}.
+  // Inserts at the selection (replacing it), keeps the snippet's formatting, then fills each
+  // {{Variable}} inside the inserted text only. Word's search finds a variable even when
+  // the .docx split it across formatting runs. Track Changes is left as the user set it.
+  async function insertSnippet(content, values = {}) {
+    return Word.run(async ctx => {
+      const at = ctx.document.getSelection();
+      let range;
+      if (content.kind === "docx") range = at.insertFileFromBase64(content.base64, "Replace");
+      else if (content.kind === "ooxml") range = at.insertOoxml(content.ooxml, "Replace");
+      else range = at.insertHtml(content.html, "Replace");
+      // Both "{{Name}}" and "{{ Name }}" count as the variable.
+      const searches = Object.entries(values).filter(([, v]) => v !== "").flatMap(([name, value]) =>
+        ["{{" + name + "}}", "{{ " + name + " }}"].map(text => {
+          const hits = range.search(text, {matchCase: false, matchWildcards: false});
+          hits.load("items");
+          return {hits, value};
+        }));
+      await ctx.sync();
+      let filled = 0;
+      for (const {hits, value} of searches) for (const hit of hits.items) { hit.insertText(value, "Replace"); filled++; }
+      range.getRange("End").select();
+      await ctx.sync();
+      return filled;
+    });
+  }
+  // The selection as a snippet: its OOXML keeps formatting; its text gives the preview.
+  async function selectionSnippet() {
+    return Word.run(async ctx => {
+      const sel = ctx.document.getSelection();
+      sel.load("isEmpty,text");
+      const ooxml = sel.getOoxml();
+      await ctx.sync();
+      if (sel.isEmpty || !sel.text.trim()) throw Error("Select the text you want to save as a snippet first.");
+      return {ooxml: ooxml.value, text: sel.text};
+    });
+  }
+  window.KolslawWord = {style, heading, saveHeading, statusReport, saveStyle, listLabels, applyProposal, copyMarkdown, convert, direction, chooseDirection, notice, claimInput, readInput, openBytes, documentBytes, insertSnippet, selectionSnippet};
 })();

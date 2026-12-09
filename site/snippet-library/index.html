@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Snippet library builder &mdash; Kolslaw Utensils</title>
+  <meta name="description" content="Build the index for a team snippet library from a folder of Word files, in your browser.">
+  <meta name="theme-color" content="#2d5a1b">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="container">
+      <a href="/" class="logo-wrap">
+        <img src="/assets/img/kolslaw_mark.svg" alt="Kolslaw olive branch mark" class="logo-icon">
+        <span class="wordmark">KOLSLAW<span class="wordmark-sub">UTENSILS</span></span>
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="/#tools">Tools</a>
+        <a href="/install/">Install</a>
+        <a href="https://kolslaw.com/" class="nav-out">Kolslaw</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+
+<section class="page-header">
+  <div class="container">
+    <p class="hero-eyebrow">Snippet Inserter &middot; Library builder</p>
+    <h1>Build your <em>snippet library.</em></h1>
+    <p class="lead">Pick the folder that holds your team's snippet Word files. This page writes the <strong>library.json</strong> index that the Snippets pane in Word reads. Everything happens in your browser: no file leaves your computer.</p>
+  </div>
+</section>
+<section class="section">
+  <div class="container">
+    <div class="prose" style="padding:0">
+      <label for="libName"><strong>Library name</strong></label>
+      <input id="libName" type="text" placeholder="Firm snippets" style="display:block;width:100%;max-width:420px;margin:.5rem 0 1.25rem;padding:.6rem;border:1px solid #ccc;border-radius:4px;font:inherit">
+      <input id="folder" type="file" webkitdirectory multiple hidden>
+      <button class="btn btn-primary" id="pick" type="button">Choose the snippet folder</button>
+      <div id="result" aria-live="polite" style="margin-top:2rem"></div>
+      <h2>How it works</h2>
+      <ol>
+        <li>Keep one Word file per snippet. Subfolders become categories. Write <strong>{{Client}}</strong> or any <strong>{{Name}}</strong> where Word should ask for a value.</li>
+        <li>When you change a snippet, also update its <strong>Comments</strong> property (File &rarr; Info &rarr; Properties) to say why, for example "Fee amounts updated for 2025." People see that note next to the Updated badge.</li>
+        <li>To retire a snippet, put <strong>Retired: reason</strong> on its own line in Comments, and optionally <strong>Replaced by: New file name</strong>. Deleting the file retires it too.</li>
+        <li>Choose the folder here, download <strong>library.json</strong> into that folder, and upload the folder to your server. If the folder already has a library.json, version numbers continue from it.</li>
+      </ol>
+      <p>A GitHub repository or a Netlify site can rebuild the index on every upload instead. See <a href="https://github.com/techAeon/kolslawUtensils/blob/main/docs/snippet-libraries.md">how to publish a library</a>.</p>
+    </div>
+  </div>
+</section>
+<script type="module">
+  import {importable} from "/engine/snippet-core.js";
+  import {merge, readFiles} from "/engine/snippet-index.js";
+  const $ = id => document.getElementById(id);
+  const el = (tag, text) => { const n = document.createElement(tag); if (text) n.textContent = text; return n; };
+  $("pick").onclick = () => $("folder").click();
+  $("folder").onchange = async () => {
+    const out = $("result"); out.replaceChildren(el("p", "Reading files…"));
+    try {
+      const all = [...$("folder").files];
+      const rel = f => f.webkitRelativePath.split("/").slice(1).join("/");
+      const indexFile = all.find(f => rel(f) === "library.json");
+      const previous = indexFile ? JSON.parse(await indexFile.text()) : null;
+      const docs = all.filter(f => importable(rel(f)) && !rel(f).split("/").some(p => p.startsWith(".")));
+      if (!docs.length) throw Error("No .docx files were found in that folder.");
+      const {read, skipped} = await readFiles(await Promise.all(docs.map(async f => ({path: rel(f), bytes: new Uint8Array(await f.arrayBuffer())}))));
+      const today = new Date().toISOString().slice(0, 10);
+      const {library, report} = merge(previous, read, {name: $("libName").value.trim() || undefined, today});
+      out.replaceChildren();
+      out.append(el("p", library.snippets.length + " snippets in \u201c" + library.name + "\u201d." + (previous ? " Compared with the library.json already in the folder." : "")));
+      const list = el("ul");
+      const labels = {added: "New", updated: "Updated", retired: "Retired", removed: "Removed (file deleted)"};
+      for (const [k, ids] of Object.entries(report)) for (const id of ids) list.append(el("li", labels[k] + ": " + id));
+      for (const s of skipped) list.append(el("li", "Skipped " + s));
+      for (const s of library.snippets.filter(s => report.updated.includes(s.id) && !s.note)) list.append(el("li", "Tip: " + s.id + " changed but its Comments property has no note saying why."));
+      if (list.children.length) out.append(list);
+      const blob = new Blob([JSON.stringify(library, null, 2) + "\n"], {type: "application/json"});
+      const a = el("a", "Download library.json"); a.className = "btn btn-primary"; a.href = URL.createObjectURL(blob); a.download = "library.json";
+      out.append(a);
+    } catch (e) { out.replaceChildren(el("p", e.message)); }
+    $("folder").value = "";
+  };
+</script>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-inner">
+        <a href="https://kolslaw.com/" class="footer-brand" style="text-decoration:none">
+          <img src="/assets/img/kolslaw_mark.svg" alt="" class="footer-logo">
+          <span class="footer-name">KOLSLAW, P.C.</span>
+        </a>
+        <nav class="footer-nav" aria-label="Footer navigation">
+          <a href="/">All Utensils</a>
+          <a href="/install/">Install</a>
+          <a href="https://kolslaw.com/">kolslaw.com</a>
+          <a href="https://kolslaw.com/contact/">Contact</a>
+          <a href="https://kolslaw.com/legal/">Legal</a>
+        </nav>
+        <p class="footer-micro">
+          &copy; 2026 Kolslaw, P.C. Kolslaw Utensils are free drafting aids provided as is,
+          without warranty, and are not legal advice. Review every result before you file.
+          Attorney advertising. No attorney-client relationship is formed by use of this site
+          or its tools.
+        </p>
+      </div>
+    </div>
+  </footer>
+
+</body>
+</html>

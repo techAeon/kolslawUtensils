@@ -1,0 +1,16 @@
+# Netlify site that serves a snippet library and rebuilds library.json on every deploy.
+# Put this file at the root of the site's repository, with the .docx files in "snippets/".
+# The site then serves https://<your-site>/snippets/library.json.
+[build]
+  publish = "."
+  command = "git clone --depth 1 --filter=blob:none --sparse https://github.com/techAeon/kolslawUtensils /tmp/kolslaw && git -C /tmp/kolslaw sparse-checkout set engine scripts && node /tmp/kolslaw/scripts/snippet-library.mjs snippets --name 'Firm snippets'"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Lets the Snippets pane in Word read the library.
+[[headers]]
+  for = "/snippets/*"
+  [headers.values]
+    Access-Control-Allow-Origin = "https://utensils.kolslaw.com"
+    Cache-Control = "no-cache"

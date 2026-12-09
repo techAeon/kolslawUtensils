@@ -12,11 +12,14 @@ Utensils is a set of small Word **modules** that install on their own, plus one 
 | Claim Inspector | Check Claims | Slim, issues only: Antecedent, Structure (with Fix), Wording and grammar (§ 112(b), § 112(f), negative limitations) |
 | Drafting | EP to US, Method to Apparatus | None |
 | Filing | Count Claims and Fees, DOCX Preflight | None; results show in a small dialog |
+| Snippet Inserter | Snippets | Search and insert snippets from the user's own .docx files and team libraries (a folder of .docx on any HTTPS server, index built from the files), with `{{Variables}}`, Updated and Retired badges. See `docs/snippet-libraries.md` |
 | Suite | Every module's buttons | Full tabbed interface |
 
 Suite-only tools, at least at first: Claims view (tree plus clean preview), Overview dashboard, term consistency and specification support, reference numerals, claim charts, Office Action response shell.
 
 Other utensils outside Word: the **USPTO Form Status Checker**, a folder-level script for Adobe Acrobat and PDF-XChange Editor that checks whether an open USPTO form is a revision USPTO currently lists. It lives in `uspto-form-checker/`, has its own tests and runbook, and is served from `/uspto-forms/` on the same site. It shares no code with the Word engine.
+
+Snippet Inserter later: SharePoint and OneDrive team folders through Microsoft Graph (needs an Entra app registration and each firm's IT consent).
 
 Parked: application skeleton and LLM prompt pack, and drag-to-merge in the claim tree.
 
@@ -30,8 +33,8 @@ Parked: application skeleton and LLM prompt pack, and drag-to-merge in the claim
 | 3. Drafting and Filing | EP to US, Method to Apparatus, claim fees, DOCX preflight | Positive, negative and edge-case tests on realistic documents |
 | 4. Suite 1.0 | Full interface plus the Suite-only tools | The Suite and single modules install side by side without duplicate buttons |
 | 5. Hub and launch | Install page per module, browser version, maker line and About panels, Marketplace listing | Every module installable from the hub. Call to action live |
-| 6. Response shell and claim charts | Suite-only tools | Correct statutes, claims and references on sample Office Actions |
-| 7. Copilot actions | Engine functions exposed as agent actions once out of preview | No change for users without Copilot |
+| 6. Response shell and claim charts | Suite-only tools. The response shell builds on Snippet Inserter libraries: an Office Action is parsed, claims come from USPTO, Google Patents, a PDF or a paste, and matching snippets fill the response | Correct statutes, claims and references on sample Office Actions |
+| 7. Copilot actions | Engine functions exposed as agent actions once out of preview. "Instruction" snippets (snippet `type`, reserved now) that an assistant applies to the document | No change for users without Copilot |
 
 ## Engineering rules
 

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <base href="/word/">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Snippets · Kolslaw</title>
+  <link rel="stylesheet" href="tools.css?v=240">
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <script src="converter-core.js?v=240"></script>
+  <script src="word-runtime.js?v=240"></script>
+  <script type="module" src="snippets.js?v=240"></script>
+</head>
+<body><main class="snippets">
+  <header class="pane-title"><h1>Snippets <small>v2.4</small></h1>
+    <button class="link" id="refresh" title="Check libraries for updates" aria-label="Check libraries for updates">↻</button></header>
+  <label for="query" class="sr">Search snippets</label>
+  <input id="query" type="search" placeholder="Search snippets" autocomplete="off" spellcheck="false">
+  <div class="filterbar">
+    <label for="source" class="sr">Show snippets from</label>
+    <select id="source"><option value="">All sources</option></select>
+    <span id="count" class="muted"></span>
+  </div>
+  <p id="status" role="status">Connecting to Word…</p>
+  <div id="list" aria-live="polite"></div>
+  <div id="empty" class="emptybox" hidden>
+    <strong>No snippets yet</strong>
+    <p>Import Word files from your team's folder, save a selection, or add a library by its web address below.</p>
+  </div>
+
+  <details id="addBox">
+    <summary>Add snippets</summary>
+    <div class="box">
+      <div class="grid">
+        <button id="importFiles">Import .docx files</button>
+        <button id="importFolder">Import a folder</button>
+      </div>
+      <input id="fileInput" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden>
+      <input id="folderInput" type="file" webkitdirectory multiple hidden>
+      <p class="hint">Imported files are copied into Word on this computer. Import the folder again to pick up changes; files with the same name are replaced.</p>
+      <h2>Save the selection</h2>
+      <label for="saveTitle">Title</label>
+      <input id="saveTitle" type="text" autocomplete="off" placeholder="For example, Closing paragraph">
+      <label for="saveCategory" style="margin-top:8px">Category <span class="optional">(optional)</span></label>
+      <input id="saveCategory" type="text" autocomplete="off" list="categories">
+      <datalist id="categories"></datalist>
+      <button id="saveSelection" class="primary wide">Save selection as snippet</button>
+      <p class="hint">Formatting is kept. Write <code>{{Client}}</code> or any <code>{{Name}}</code> in a snippet and Word asks for it on insert. <code>{{Date}}</code> fills today's date; <code>{{ClaimStatus}}</code> is left for the Claim Status button.</p>
+    </div>
+  </details>
+
+  <details id="libBox">
+    <summary>Libraries</summary>
+    <div class="box">
+      <div id="libraries"></div>
+      <label for="libUrl">Library address</label>
+      <input id="libUrl" type="url" placeholder="https://intranet.example.com/snippets/library.json" autocomplete="off" spellcheck="false">
+      <button id="addLibrary" class="primary wide">Add library</button>
+      <button id="addSample" class="link">Add the Kolslaw sample library</button>
+      <p class="hint">A library is a folder of snippets on a web server your team controls, such as a firm intranet, your website or GitHub. Word fetches it directly, so snippet text never passes through Kolslaw. Library snippets are always inserted from the latest version, and changes show an Updated badge. <a class="nav" href="https://github.com/techAeon/kolslawUtensils/blob/main/docs/snippet-libraries.md" target="_blank" rel="noopener">How to publish a library</a></p>
+    </div>
+  </details>
+  <p class="hint">Your own snippets stay in Word on this computer. Nothing is sent to Kolslaw.</p>
+</main></body></html>
