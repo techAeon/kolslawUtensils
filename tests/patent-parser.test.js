@@ -29,7 +29,7 @@ import {
   runFullLint,
   normalizeWhitespace,
   escapeRegex,
-} from "./patent-parser.js";
+} from "../engine/patent-parser.js";
 
 import { describe, it, expect } from "vitest"; // swap for jest if preferred
 

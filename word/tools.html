@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <base href="/assets/word-addin/v2/">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Claim Tools · Kolslaw</title>
+  <link rel="stylesheet" href="tools.css?v=230">
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <script src="converter-core.js?v=230"></script>
+  <script src="word-runtime.js?v=230"></script>
+  <script type="module" src="tools.js?v=230"></script>
+</head>
+<body><main>
+  <header class="pane-title"><h1>Claim Tools <small>v2.3</small></h1><a class="nav" href="settings.html?v=230">Settings</a></header>
+  <div id="pinned">
+    <details id="preview" open>
+      <summary>Clean preview <span id="previewNumber"></span></summary>
+      <div class="preview" id="previewText" tabindex="0">Reading claims…</div>
+    </details>
+  </div>
+  <div class="scope"><span id="scope" role="status">Connecting to Word…</span>
+    <button class="link" id="choose" aria-expanded="false" aria-controls="picker" disabled>Choose claims</button>
+    <button class="link" id="refresh" title="Refresh claims and preview" aria-label="Refresh claims and preview">↻</button>
+  </div>
+  <div id="picker" hidden>
+    <p>Pick any claims to pin the review scope. Clear returns to all claims. Ribbon commands use the Word selection.</p>
+    <div id="numbers" role="group" aria-label="Choose claims for review"></div>
+  </div>
+  <p id="status" role="status"></p>
+  <fieldset id="controls" disabled><legend>Claim tools</legend>
+    <div id="tabs" role="tablist" aria-label="Claim review">
+      <button id="tab-summary" role="tab" aria-selected="true" aria-controls="results" data-tab="summary">Changes <span>–</span></button>
+      <button id="tab-dependencies" role="tab" aria-selected="false" aria-controls="results" data-tab="dependencies">Dependencies <span>–</span></button>
+      <button id="tab-basis" role="tab" aria-selected="false" aria-controls="results" data-tab="basis">Antecedent basis <span>–</span></button>
+      <button id="tab-statuses" role="tab" aria-selected="false" aria-controls="results" data-tab="statuses">Statuses <span>–</span></button>
+      <button id="tab-grammar" role="tab" aria-selected="false" aria-controls="results" data-tab="grammar">Grammar <span>–</span></button>
+      <button id="tab-tree" role="tab" aria-selected="false" aria-controls="results" data-tab="tree">Claim tree <span>–</span></button>
+    </div>
+    <section id="results" role="tabpanel" aria-labelledby="tab-summary">
+      <header><h2 id="outputTitle">Change summary</h2><button class="link" id="clear" title="Clear the selection and review all claims">Clear</button></header>
+      <div id="subtitle"></div>
+      <div id="filters" role="group" aria-label="Show changes" hidden>
+        <button data-filter="all" aria-pressed="true">All</button>
+        <button data-filter="ins" aria-pressed="false">Additions</button>
+        <button data-filter="del" aria-pressed="false">Deletions</button>
+      </div>
+      <div id="toolbar" hidden>
+        <header><strong id="actionTitle" title="Multiple to Single Dependency Amender">Amend dependencies</strong><button class="link" id="selectAll">Select all</button></header>
+        <div id="bubbles" role="group" aria-label="Claims to amend"></div>
+        <button id="propose" class="primary wide" hidden>Propose amendments</button>
+        <div id="skipNotes"></div>
+      </div>
+      <div id="amender" hidden>
+        <header><strong>Proposed amendments</strong><button class="link" id="back">Back to review</button></header>
+        <p id="advice"></p><div id="cards"></div>
+        <textarea id="proposals" readonly aria-label="Proposed amendments in Markdown"></textarea>
+        <div id="proposalActions">
+          <button id="newAmendment" class="primary wide">New USPTO document</button>
+          <button id="applyAmendment" class="wide">Apply to current claims</button>
+        </div>
+      </div>
+      <div id="list"></div>
+      <textarea id="output" readonly aria-label="Review results" hidden></textarea>
+      <button id="copyResult" class="link" hidden>Copy results</button>
+    </section>
+    <section><h2>New Word document</h2>
+      <div class="grid">
+        <button data-op="clean">Clean claim set</button>
+        <button data-op="allowed">Allowed claim set</button>
+        <button data-op="ep">EP → US draft</button>
+        <button data-op="copy" title="Open a copy of the full document">Duplicate document</button>
+      </div>
+      <p class="hint">Drafts use the Word selection or all claims. Duplicate document copies the whole file.</p>
+    </section>
+  </fieldset>
+</main></body></html>

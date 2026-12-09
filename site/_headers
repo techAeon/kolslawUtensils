@@ -1,0 +1,15 @@
+/word/*
+  Content-Security-Policy: frame-ancestors 'self' https://*.officeapps.live.com https://*.office.com https://*.office365.com https://*.microsoft365.com https://*.cloud.microsoft https://*.sharepoint.com https://onedrive.live.com https://office.com https://microsoft365.com
+  X-Robots-Tag: noindex
+/engine/*
+  Content-Security-Policy: frame-ancestors 'self' https://*.officeapps.live.com https://*.office.com https://*.office365.com https://*.microsoft365.com https://*.cloud.microsoft https://*.sharepoint.com https://onedrive.live.com https://office.com https://microsoft365.com
+  X-Robots-Tag: noindex
+/install/*
+  X-Robots-Tag: noindex
+/manifest.xml
+  Content-Type: application/xml; charset=utf-8
+  Content-Disposition: attachment; filename="Kolslaw-Utensils-v2.3.xml"
+  Cache-Control: no-cache
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin

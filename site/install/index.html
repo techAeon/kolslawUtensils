@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Kolslaw Utensils for Word</title>
+  <meta name="description" content="Install the hosted Word prototype to convert patent-claim revisions and review claim sets.">
+  <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+---
+<section class="utensils-hero">
+  <div class="container">
+    <h1>Kolslaw Utensils <em>for Word</em></h1>
+    <p class="lead">Convert tracked changes to amendment markup, prepare marked amendments, and review changes claim by claim.</p>
+    <p><a class="btn btn-primary" href="/manifest.xml?v=230" download="Kolslaw-Utensils-v2.3.xml">Download the Word manifest · v2.3</a></p>
+  </div>
+</section>
+<section class="section"><div class="container"><div class="prose">
+  <h2>Install the prototype in Word</h2>
+  <ol>
+    <li>Download the XML manifest above and open a blank document in Word.</li>
+    <li>Choose <strong>Home → Add-ins → Advanced → Upload My Add-in</strong>. Select <strong>Kolslaw-Utensils-v2.3.xml</strong> and choose <strong>Upload</strong>.</li>
+    <li>Under <strong>Review</strong>, turn on <strong>Track Changes</strong> and edit a few words. Select the edited sentence and choose <strong>Home → Kolslaw v2.3 → Convert Changes</strong>. A deleted word such as “sensor” should appear struck through and its replacement underlined.</li>
+  </ol>
+  <h2>Update the desktop add-in</h2>
+  <p>Version 2.3 uses a new add-in ID. If Options still offers separate mixed and strike commands, you are looking at the old ribbon.</p>
+  <ol>
+    <li>Replace the earlier Kolslaw manifest in your existing shared catalog with <strong>Kolslaw-Utensils-v2.3.xml</strong>. Keep one copy there.</li>
+    <li>Remove the older Kolslaw add-in from Word if it is still installed. Restart Word. Choose <strong>Home → Add-ins → Advanced → Shared Folder → Refresh</strong>.</li>
+    <li>Select <strong>Kolslaw Utensils v2.3</strong> and choose <strong>Add</strong>. The Home ribbon group should read <strong>Kolslaw v2.3</strong>.</li>
+  </ol>
+  <h2>Convert changes</h2>
+  <p>Choose <strong>Convert Changes</strong> to switch formats automatically. If both styles appear, choose <strong>Convert all to TC</strong> for tracked changes, <strong>Convert all to USPTO</strong> for amendment markup, or <strong>Cancel</strong>. The prompt closes without making changes after three minutes.</p>
+  <p>Use <strong>Options → Tracked Changes</strong> or <strong>Options → USPTO</strong> to choose a direction directly. In <strong>Claim Tools → Settings</strong>, choose whether short deletions use double brackets or strikethrough.</p>
+  <h2>Copy and review claims</h2>
+  <p>On the <strong>Kolslaw v2.3</strong> ribbon, <strong>Copy Markdown</strong> copies your Word selection, or the claim listing when the cursor is collapsed. Tracked changes and USPTO marks can appear together. Additions use double asterisks and deletions use double tildes. If Word opens a clipboard window, select <strong>Copy Markdown</strong> there or press Ctrl+C when prompted.</p>
+  <p><strong>Claim Tools</strong> opens on the change summary. Filter by additions or deletions. The badges count results across the entire claim set. The heading and clean preview reflect your current selection. Select a result to go to its wording in Word.</p>
+  <p>To review nonadjacent claims, open <strong>Choose claims</strong> and select their numbers in the pane. Word may expose only one range when you Ctrl-click. Your pinned selection controls review and amendment proposals. Ribbon commands and the clean, allowed and EP drafts use the Word selection. Choose <strong>Clear</strong> to review all claims again.</p>
+  <h2>Review proposed edits</h2>
+  <p>Under <strong>Dependencies</strong>, select the claim numbers you want to amend, or use <strong>Select all</strong>. Choose <strong>Propose amendments</strong>. For multiple dependencies, check which alternative to retain. For a single inactive parent, choose an active claim preceding that parent. Verify the inherited limitations and antecedent basis.</p>
+  <p><strong>Grammar</strong> checks for repeated words, common article errors, missing final periods and medium claims that may need “non-transitory”. Choose a claim number to preview an insertion. Review support and scope before making the change.</p>
+  <p>In either review, uncheck any unwanted proposals. Choose <strong>Apply to current claims</strong> or <strong>New USPTO document</strong> for a separate marked listing. The checks are drafting aids and may miss issues or flag valid wording.</p>
+  <p><strong>Duplicate document</strong> opens an editable copy of the entire file. <strong>EP → US draft</strong> is a separate, broader conversion that also removes reference numerals and can add “non-transitory” to medium claims.</p>
+  <h2>If your organization hides the upload option</h2>
+  <p>Your Microsoft 365 administrator can upload the same manifest under <strong>Settings → Integrated apps</strong> and assign it to your account.</p>
+</div></div></section>
+<footer class="maker"><div class="container"><p>Kolslaw Utensils · free tools for patent practitioners · <a href="/">All Utensils</a></p></div></footer>
+</body>
+</html>
