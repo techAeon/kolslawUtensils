@@ -8,6 +8,10 @@
   <link rel="stylesheet" href="tools.css?v=240">
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
   <script src="word-runtime.js?v=240"></script>
+  <script type="module">
+    import {DEFAULT_TEMPLATE,render} from "./claim-status.js?v=240";
+    window.KolslawClaimStatus={DEFAULT_TEMPLATE,render};
+  </script>
 </head>
 <body>
   <main>
@@ -35,6 +39,19 @@
         <input id="head-clean" data-mode="clean" type="text" autocomplete="off">
         <p class="hint">Leave a heading empty to push without one.</p>
       </fieldset>
+      <fieldset id="statusTemplate" disabled>
+        <legend>Claim status paragraph</legend>
+        <h2 style="margin-top:16px">Claim status paragraph</h2>
+        <label for="template">Template (Markdown)</label>
+        <textarea id="template" spellcheck="true" aria-describedby="templateHelp"></textarea>
+        <div class="grid" style="margin-top:6px"><button id="saveTemplate" class="primary">Save template</button><button id="resetTemplate">Restore default</button></div>
+        <div id="templateHelp" class="hint">
+          <p>A line that names a group with no claims is left out, so “{New} {new_is} new.” disappears when nothing is new.
+          Groups: <code>pending</code>, <code>amended</code>, <code>cancelled</code>, <code>new</code>, <code>withdrawn</code>, <code>original</code>, <code>presented</code> and <code>notentered</code>.
+          For each group, <code>{amended}</code> gives “claims 1–5 and 7”, <code>{Amended}</code> capitalises it, and <code>{amended_numbers}</code>, <code>{amended_count}</code>, <code>{amended_is}</code> (is or are) and <code>{amended_has}</code> (has or have) are also available. Use **bold** and *italics*.</p>
+          <p>The <strong>Claim Status</strong> button fills every <code>{{ClaimStatus}}</code> placeholder in the document, or a content control tagged <code>kolslaw-claim-status</code>, so templates can carry the spot for it. Without either, it copies the paragraph to the clipboard.</p>
+        </div>
+      </fieldset>
       <p id="status" role="status">Connecting to Word…</p>
     </section>
 
@@ -58,6 +75,21 @@
         };
       }
       heads.disabled=false;
+      const box=document.getElementById("template"), tpl=document.getElementById("statusTemplate");
+      const ready=()=>new Promise(r=>{(function wait(){window.KolslawClaimStatus?r(window.KolslawClaimStatus):setTimeout(wait,20);})();});
+      ready().then(cs=>{
+        box.value=word.statusTemplate(cs.DEFAULT_TEMPLATE);tpl.disabled=false;
+        document.getElementById("saveTemplate").onclick=()=>{
+          status.className="";
+          try { cs.render(box.value,[]); status.textContent=word.saveStatusTemplate(box.value); }
+          catch (error) { status.textContent=error.message; status.className="error"; }
+        };
+        document.getElementById("resetTemplate").onclick=()=>{
+          status.className="";
+          try { status.textContent=word.saveStatusTemplate(null); box.value=cs.DEFAULT_TEMPLATE; }
+          catch (error) { status.textContent=error.message; status.className="error"; }
+        };
+      });
       field.onchange=async e=>{
         field.disabled=true;
         status.className="";

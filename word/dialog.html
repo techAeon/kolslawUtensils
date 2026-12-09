@@ -43,7 +43,8 @@
     const message=document.getElementById("message");
     const copying=params.has("copy");
     if (copying) {
-      document.getElementById("heading").textContent="Copy Markdown";
+      document.getElementById("heading").textContent=params.get("title") || "Copy Markdown";
+      if(params.get("title")) document.getElementById("copy").textContent="Copy";
       message.textContent="Preparing the selected claims…";
     } else if (scope) {
       document.getElementById("heading").textContent="Convert mixed changes";
