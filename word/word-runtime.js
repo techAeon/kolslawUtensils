@@ -40,7 +40,7 @@
   function promptWord(params, deadline, clipboardText) {
     const remaining = deadline - Date.now();
     if (remaining <= 0) return Promise.resolve(null);
-    const url = new URL("dialog.html?v=230",document.baseURI);
+    const url = new URL("dialog.html?v=240",document.baseURI);
     url.hash = new URLSearchParams(params).toString();
     return new Promise((resolve,reject) => {
       let dialog, settled = false;
@@ -82,7 +82,7 @@
     });
   }
   async function copyMarkdown(deadline) {
-    const {markdownInput}=await import("./claims.js?v=230");
+    const {markdownInput}=await import("./claims.js?v=240");
     const text=markdownInput(await claimInput());
     try {
       await navigator.clipboard.writeText(text);
@@ -93,7 +93,11 @@
     // Send claim text only to our own waiting window. Never put it in a URL.
     await promptWord({copy:"1"},deadline,text);
   }
-  function notice(message,deadline) { return promptWord({notice:message},deadline); }
+  async function statusReport() {
+    const [{rows,collect},{statusReport:report}]=await Promise.all([import("./claims.js?v=240"),import("./statuses.js?v=240")]);
+    return report(collect(rows(await claimInput(true),true),{review:true}));
+  }
+  function notice(message,deadline,title="") { return promptWord(title?{notice:message,title}:{notice:message},deadline); }
   function direction(model, requested) {
     if (model.issues.size) throw Error("The target includes " + [...model.issues].join(" and ") + ". Select a claim without those revisions.");
     if (requested === "auto" && model.hasTracked && model.hasMarkup) return "ask";
@@ -312,5 +316,5 @@
     } finally { await officeCall(cb => file.closeAsync(cb)); }
     return bytes;
   }
-  window.KolslawWord = {style, saveStyle, listLabels, applyProposal, copyMarkdown, convert, direction, chooseDirection, notice, claimInput, readInput, openBytes, documentBytes};
+  window.KolslawWord = {style, statusReport, saveStyle, listLabels, applyProposal, copyMarkdown, convert, direction, chooseDirection, notice, claimInput, readInput, openBytes, documentBytes};
 })();

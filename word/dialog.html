@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <base href="/assets/word-addin/v2/">
+  <base href="/word/">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Convert Changes</title>
@@ -52,6 +52,7 @@
       cancel.textContent="Cancel";
       document.querySelectorAll("button[value],small").forEach(el=>el.hidden=false);
     } else {
+      if(params.get("title")) document.getElementById("heading").textContent=params.get("title");
       message.textContent=params.get("notice") || decodeURIComponent(location.hash.slice(1));
     }
     Office.onReady(()=>{

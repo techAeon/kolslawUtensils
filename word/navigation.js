@@ -1,4 +1,4 @@
-import {collect,rows} from "./claims.js?v=230";
+import {collect,rows} from "./claims.js?v=240";
 const hasIds=()=>Office.context.requirements.isSetSupported("WordApi","1.6");
 const unavailable="Place the cursor in a claim in the main document.";
 
@@ -133,5 +133,26 @@ export function jump(number,phrase="",occurrence=0) {
     items[c.start].getRange("Start").select("Select");
     await ctx.sync();
     return query?"Phrase unavailable in this revision view. Moved to claim "+number+".":"Moved to claim "+number+".";
+  });
+}
+// Rewrite one claim's status label, e.g. "(Original)" to "(Currently Amended)".
+// Track Changes is paused for the edit so the label never becomes a revision
+// that a later conversion would turn into markup.
+export function setStatus({number,from,to}) {
+  return Word.run(async ctx=>{
+    const {items,all}=await outline(ctx,false);
+    const matches=all.filter(c=>c.number===number);
+    if(matches.length!==1)throw Error("Claim "+number+" is missing or duplicated. Check the numbering first.");
+    const hits=items[matches[0].start].search("("+from+")",{matchCase:false,matchWholeWord:false,matchWildcards:false});
+    const doc=ctx.document;
+    hits.load("items");doc.load("changeTrackingMode");
+    await ctx.sync();
+    if(!hits.items.length)throw Error("The status of claim "+number+" changed. Check it again.");
+    const previous=doc.changeTrackingMode;
+    if(previous!=="Off")doc.changeTrackingMode="Off";
+    hits.items[0].insertText("("+to+")","Replace");
+    if(previous!=="Off")doc.changeTrackingMode=previous;
+    await ctx.sync();
+    return "Claim "+number+" is now ("+to+").";
   });
 }

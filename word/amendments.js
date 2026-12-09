@@ -1,7 +1,7 @@
-import {collect,rows} from "./claims.js?v=230";
-import {references,mediumOpening} from "./review.js?v=230";
-import {outline} from "./navigation.js?v=230";
-import {markedDocument} from "./docx.js?v=230";
+import {collect,rows} from "./claims.js?v=240";
+import {references,mediumOpening} from "./review.js?v=240";
+import {outline} from "./navigation.js?v=240";
+import {markedDocument} from "./docx.js?v=240";
 
 const norm=s=>s.replace(/\s+/g," ").trim();
 const eligible=c=>c && !/^(?:cancell?ed|withdrawn|not entered)$/i.test(c.status) && !!c.text;

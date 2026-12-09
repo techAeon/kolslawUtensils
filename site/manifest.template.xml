@@ -6,7 +6,7 @@
   xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides"
   xsi:type="TaskPaneApp">
   <Id>{{ID}}</Id>
-  <Version>2.3.0.0</Version>
+  <Version>2.4.0.0</Version>
   <ProviderName>Kolslaw</ProviderName>
   <DefaultLocale>en-US</DefaultLocale>
 
@@ -32,7 +32,7 @@
   </Requirements>
 
   <DefaultSettings>
-    <SourceLocation DefaultValue="{{ORIGIN}}/word/tools.html?v=230" />
+    <SourceLocation DefaultValue="{{ORIGIN}}/word/tools.html?v=240" />
   </DefaultSettings>
 
   <Permissions>ReadWriteDocument</Permissions>
@@ -134,6 +134,41 @@
                   </Action>
                 </Control>
 
+                <!-- Check claim status labels against markup (37 CFR 1.121(c)) -->
+                <Control xsi:type="Button" id="CheckStatusesV3">
+                  <Label resid="CheckStatuses.Label" />
+                  <Supertip>
+                    <Title resid="CheckStatuses.Label" />
+                    <Description resid="CheckStatuses.Tooltip" />
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon.Uspto.16" />
+                    <bt:Image size="32" resid="Icon.Uspto.32" />
+                    <bt:Image size="80" resid="Icon.Uspto.80" />
+                  </Icon>
+                  <Action xsi:type="ExecuteFunction">
+                    <FunctionName>checkStatuses</FunctionName>
+                  </Action>
+                </Control>
+
+                <!-- TC Converter pane: clean claim set preview and push -->
+                <Control xsi:type="Button" id="ConverterPaneV3">
+                  <Label resid="ConverterPane.Label" />
+                  <Supertip>
+                    <Title resid="ConverterPane.Label" />
+                    <Description resid="ConverterPane.Tooltip" />
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon.Tc.16" />
+                    <bt:Image size="32" resid="Icon.Tc.32" />
+                    <bt:Image size="80" resid="Icon.Tc.80" />
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <TaskpaneId>KolslawConverterPane</TaskpaneId>
+                    <SourceLocation resid="Converter.Url" />
+                  </Action>
+                </Control>
+
                 <!-- Task pane -->
                 <Control xsi:type="Button" id="ClaimToolsV2">
                   <Label resid="Tools.Label" />
@@ -192,8 +227,9 @@
       </bt:Images>
 
       <bt:Urls>
-        <bt:Url id="Commands.Url" DefaultValue="{{ORIGIN}}/word/commands.html?v=230" />
-        <bt:Url id="Tools.Url" DefaultValue="{{ORIGIN}}/word/tools.html?v=230" />
+        <bt:Url id="Commands.Url" DefaultValue="{{ORIGIN}}/word/commands.html?v=240" />
+        <bt:Url id="Converter.Url" DefaultValue="{{ORIGIN}}/word/converter.html?v=240" />
+        <bt:Url id="Tools.Url" DefaultValue="{{ORIGIN}}/word/tools.html?v=240" />
       </bt:Urls>
 
       <bt:ShortStrings>
@@ -203,16 +239,20 @@
         <bt:String id="ToUspto.Label" DefaultValue="→ USPTO" />
         <bt:String id="ToTc.Label" DefaultValue="→ Tracked Changes" />
         <bt:String id="Tools.Label" DefaultValue="Claim Tools" />
-        <bt:String id="CopyMarkdown.Label" DefaultValue="Copy Markdown" />
+        <bt:String id="CopyMarkdown.Label" DefaultValue="All Claims as Markdown" />
+        <bt:String id="CheckStatuses.Label" DefaultValue="Check Statuses" />
+        <bt:String id="ConverterPane.Label" DefaultValue="Clean Preview" />
       </bt:ShortStrings>
 
       <bt:LongStrings>
         <bt:String id="SmartToggle.Tooltip" DefaultValue="Convert the selection or the document body automatically. Choose the target format if both are present." />
         <bt:String id="ConvertMenu.Tooltip" DefaultValue="Explicitly convert to USPTO markup or Word tracked changes (TC)." />
-        <bt:String id="ToUspto.Tooltip" DefaultValue="Convert to USPTO markup using the deletion style selected in Claim Tools → Settings." />
+        <bt:String id="ToUspto.Tooltip" DefaultValue="Convert to USPTO markup using the deletion style chosen in Settings." />
         <bt:String id="ToTc.Tooltip" DefaultValue="Convert USPTO markup to Word tracked changes (TC) and keep existing revisions." />
         <bt:String id="Tools.Tooltip" DefaultValue="Review claims, inspect antecedent basis, or generate clean claim documents." />
-        <bt:String id="CopyMarkdown.Tooltip" DefaultValue="Copy the selection or all claims as Markdown. Includes tracked changes and USPTO markup." />
+        <bt:String id="CopyMarkdown.Tooltip" DefaultValue="Copy the selection or all claims as Markdown. Additions are bold and deletions are struck through, from tracked changes or USPTO markup." />
+        <bt:String id="CheckStatuses.Tooltip" DefaultValue="Check that every claim is listed once, in order, and that each status label matches its markup (37 CFR 1.121(c))." />
+        <bt:String id="ConverterPane.Tooltip" DefaultValue="Preview the clean claim set and push a clean or allowed claim set to a new document." />
       </bt:LongStrings>
     </Resources>
   </VersionOverrides>

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TC Converter · Kolslaw</title>
+  <link rel="stylesheet" href="tools.css?v=240">
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <script src="converter-core.js?v=240"></script>
+  <script src="word-runtime.js?v=240"></script>
+  <script type="module" src="converter.js?v=240"></script>
+</head>
+<body><main class="converter">
+  <header class="pane-title"><h1>TC Converter <small>v2.4</small></h1>
+    <button class="link" id="refresh" title="Refresh" aria-label="Refresh the preview and status check">↻</button></header>
+  <p id="scope" class="scopeline" role="status">Connecting to Word…</p>
+  <section id="checks" aria-labelledby="checksTitle" hidden>
+    <h2 id="checksTitle">Status check</h2>
+    <div id="issues"></div>
+  </section>
+  <p id="status" role="status"></p>
+  <fieldset id="controls" disabled><legend>Clean claim set</legend>
+    <section aria-labelledby="previewTitle">
+      <h2 id="previewTitle">Clean claim set preview</h2>
+      <div class="preview clean" id="clean" tabindex="0" aria-live="polite"></div>
+    </section>
+    <div class="grid push">
+      <button class="primary" data-push="allowed">Push allowed set</button>
+      <button class="primary" data-push="clean">Push clean set</button>
+    </div>
+    <p class="hint">Push opens the claims in a new Word document and leaves this one unchanged. The allowed set labels every active claim (Allowed). The ribbon converts, copies all claims as Markdown and checks statuses. <a class="nav" href="settings.html?v=240&amp;from=converter">Deletion style</a></p>
+  </fieldset>
+</main></body></html>
