@@ -44,3 +44,49 @@ test("Gaps, repeats and text after a cancelled status are reported without a fix
 test("No claims gives a plain notice", () => {
   assert.equal(statusReport([]), "No numbered claims were found under a claims heading.");
 });
+
+const {pushSet} = await import("../word/claims.js?v=240");
+const pushClaims = () => claimSet(
+  ["1. (Currently Amended) A sensor comprising a ", ["del", "housing"], ["ins", "case"], "."],
+  "2. (Original) The sensor of claim 1.",
+  "3. (Canceled)",
+  "4. (New) The sensor of claim 1, further comprising a battery.",
+  "5. (Previously Presented) The sensor of claim 1.",
+  "6. (Withdrawn) The sensor of claim 1.");
+
+test("Push with statuses updated advances Currently Amended and New", () => {
+  assert.deepEqual(pushSet(pushClaims(), "updated"), [
+    "1. (Previously Presented) A sensor comprising a case.",
+    "2. (Original) The sensor of claim 1.",
+    "3. (Canceled)",
+    "4. (Previously Presented) The sensor of claim 1, further comprising a battery.",
+    "5. (Previously Presented) The sensor of claim 1.",
+    "6. (Withdrawn) The sensor of claim 1."]);
+});
+
+test("Push without statuses keeps only cancelled statuses", () => {
+  assert.deepEqual(pushSet(pushClaims(), "clean"), [
+    "1. A sensor comprising a case.",
+    "2. The sensor of claim 1.",
+    "3. (Canceled)",
+    "4. The sensor of claim 1, further comprising a battery.",
+    "5. The sensor of claim 1.",
+    "6. The sensor of claim 1."]);
+});
+
+test("Withdrawn amended claims: push updates them and the check fixes their labels", () => {
+  const all = claimSet(
+    "1. (Original) A sensor.",
+    ["2. (Withdrawn - Currently Amended) The sensor of claim 1, wherein the ", ["del", "case"], ["ins", "housing"], " is sealed."],
+    "3. (Withdrawn - New) The sensor of claim 1, further comprising a lid.",
+    "4. (Withdrawn - Previously Presented) The sensor of claim 1.",
+    ["5. (Withdrawn - Previously Presented) The sensor of claim ", ["del", "4"], ["ins", "1"], "."],
+    "6. (Withdrawn - Currently Amended) The sensor of claim 1.");
+  assert.deepEqual(pushSet(all, "updated").slice(1, 4), [
+    "2. (Withdrawn - Previously Presented) The sensor of claim 1, wherein the housing is sealed.",
+    "3. (Withdrawn - Previously Presented) The sensor of claim 1, further comprising a lid.",
+    "4. (Withdrawn - Previously Presented) The sensor of claim 1."]);
+  assert.deepEqual(checkStatuses(all).map(f => [f.number, f.title, f.fix?.to]), [
+    [5, "Edits in withdrawn claim", "Withdrawn - Currently Amended"],
+    [6, "No marked edits", "Withdrawn - Previously Presented"]]);
+});

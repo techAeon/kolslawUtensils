@@ -6,15 +6,31 @@ const numbering=new Set(["Numbering gap","Repeated or out-of-order number"]);
 const plainEdits=/^Edits in \((Original|Previously Presented)\)$/;
 
 // A fix rewrites the status label only. Anything else needs the drafter's judgment.
+// Withdrawn claims keep "Withdrawn" and swap only the part after it, keeping the dash style.
+const amendedPart=/currently amended/i;
+function withdrawnLabel(raw,to) {
+  if(amendedPart.test(raw) || /previously presented|original|\bnew\b/i.test(raw))
+    return raw.replace(/currently amended|previously presented|original|\bnew\b/i,to);
+  return raw+" - "+to;
+}
 function fixFor(c,f) {
   if(!c || !c.rawStatus) return null;
-  if(plainEdits.test(f.title)) return {number:c.number,from:c.rawStatus,to:"Currently Amended"};
-  if(f.title==="No marked edits") return {number:c.number,from:c.rawStatus,to:"Previously Presented"};
+  const withdrawn=c.status==="Withdrawn";
+  if(plainEdits.test(f.title) || f.title==="Edits in withdrawn claim")
+    return {number:c.number,from:c.rawStatus,to:withdrawn?withdrawnLabel(c.rawStatus,"Currently Amended"):"Currently Amended"};
+  if(f.title==="No marked edits")
+    return {number:c.number,from:c.rawStatus,to:withdrawn?withdrawnLabel(c.rawStatus,"Previously Presented"):"Previously Presented"};
   return null;
+}
+// review.statuses() leaves withdrawn claims with edits alone unless they say Currently Amended.
+function withdrawnEdits(all) {
+  return all.filter(c=>c.status==="Withdrawn" && !amendedPart.test(c.rawStatus) && c.edits.some(e=>e.text.trim()))
+    .map(c=>({number:c.number,title:"Edits in withdrawn claim",note:"A withdrawn claim with markup should say (Withdrawn - Currently Amended).",
+      phrase:c.edits[0].text.trim(),kind:"warn"}));
 }
 export function checkStatuses(all) {
   const byNumber=new Map(all.map(c=>[c.number,c]));
-  const found=[...review.dependencies(all).filter(f=>numbering.has(f.title)),...review.statuses(all)];
+  const found=[...review.dependencies(all).filter(f=>numbering.has(f.title)),...review.statuses(all),...withdrawnEdits(all)];
   return found.sort((a,b)=>a.number-b.number).map(f=>{
     const fix=fixFor(byNumber.get(f.number),f);
     return fix?{...f,fix,action:"Set to "+fix.to}:f;

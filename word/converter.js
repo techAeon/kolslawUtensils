@@ -55,14 +55,19 @@ async function act(action) {
   catch(e){status(e.message||"Word could not complete this operation.",true);}
   finally{busy=false;signature="";el("controls").disabled=false;queue(60);}
 }
-async function push(allowed) {
+const pushMode=()=>document.querySelector('input[name="pushMode"]:checked').value;
+async function push() {
+  const mode=pushMode(), heading=el("heading").value.trim();
   const set=claims.collect(claims.rows(await word.claimInput()));
-  await word.openBytes(draftDocument(claims.cleanSet(set,allowed)));
-  status("Opened the "+(allowed?"allowed":"clean")+" claim set in a new Word document.");
+  const lines=claims.pushSet(set,mode);
+  await word.openBytes(draftDocument(heading?[heading,...lines]:lines));
+  status("Opened the claims "+(mode==="clean"?"without statuses":"with updated statuses")+" in a new Word document.");
 }
 Office.onReady(info=>{
   if(info.host!==Office.HostType.Word){el("scope").textContent="Open the TC Converter from the Word ribbon.";return;}
-  for(const b of document.querySelectorAll("[data-push]"))b.onclick=()=>act(()=>push(b.dataset.push==="allowed"));
+  el("push").onclick=()=>act(push);
+  el("heading").value=word.heading(pushMode());
+  for(const r of document.querySelectorAll('input[name="pushMode"]'))r.onchange=()=>{el("heading").value=word.heading(pushMode());};
   el("refresh").onclick=()=>{status("");signature="";queue(0);};
   queue(0);
   Office.context.document.addHandlerAsync(Office.EventType.DocumentSelectionChanged,()=>queue(),result=>{

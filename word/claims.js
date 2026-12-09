@@ -6,7 +6,7 @@ const names = {
   "Previously Presented":["previously amended","previously added","previously submitted","previously presented claim"],
   "Canceled":["cancel","canceled without prejudice","canceled herein","previously cancelled","previously canceled","canceled claim","deleted"],
   "Cancelled":[], "New":["newly added","new claim"],
-  "Withdrawn":["withdrawn from consideration","withdrawn claim","withdrawn - new","withdrawn - currently amended"],
+  "Withdrawn":["withdrawn from consideration","withdrawn claim","withdrawn - new","withdrawn - currently amended","withdrawn - previously presented","withdrawn - original"],
   "Not Entered":["not entered claim"], "Allowed":[], "Allowable":[]
 };
 const normalize=s=>s.trim().replace(/\s*[-–—]\s*/g," - ").replace(/\s+/g," ").toLowerCase();
@@ -75,6 +75,20 @@ export function cleanSet(claims,allowed) {
   return claims.map(c => {
     if(cancelled(c.status)) return c.number+". (Cancelled)";
     const status=allowed && !inactive(c.status) ? "Allowed" : (c.status && c.rawStatus) || c.status || "Original";
+    return claimLine(c,status,c.text);
+  });
+}
+// Status a claim carries into the next claim listing once this amendment is entered.
+const nextStatus={"Currently Amended":"Previously Presented","New":"Previously Presented"};
+// Push to a new document. "updated": statuses advanced for the next listing.
+// "clean": no statuses, except cancelled claims, which keep their number and status.
+export function pushSet(claims,mode) {
+  return claims.map(c=>{
+    if(cancelled(c.status)) return c.number+". ("+(c.rawStatus||c.status)+")";
+    if(mode==="clean") return claimLine(c,"",c.text);
+    // "Withdrawn - Currently Amended" and "Withdrawn - New" become "Withdrawn - Previously Presented".
+    const withdrawn=c.status==="Withdrawn" && c.rawStatus.replace(/\b(currently amended|new)\b/i,"Previously Presented");
+    const status=nextStatus[c.status] || withdrawn || (c.status && c.rawStatus) || c.status || "Original";
     return claimLine(c,status,c.text);
   });
 }
