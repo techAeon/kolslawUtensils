@@ -45,7 +45,7 @@ const C = {
   current:   { line: "#2E7D32", fill: "#E2F2E3", badge: "#2E7D32" },
   attention: { line: "#D99100", fill: "#FFF1C2", badge: "#D99100" },
   outdated:  { line: "#C62828", fill: "#FDE1E1", badge: "#C62828" },
-  withdrawn: { line: "#C62828", fill: "#FDE1E1", badge: "#C62828", shadow: "#F2A0A0" },
+  withdrawn: { line: "#C62828", fill: "#FDE1E1", badge: "#C62828" },
   link:      { line: "#455A64", badge: "#1A1A1A" }
 };
 
@@ -83,15 +83,18 @@ const FONT = {
   O: ["XXX", "X.X", "X.X", "X.X", "XXX"]
 };
 function badge(g, color) {
-  const n = g.length, x0 = n - 22, y0 = n - 9;
-  for (let y = y0; y < n - 1; y++) for (let x = x0; x < n - 1; x++) put(g, x, y, color);
-  put(g, x0, y0, null); put(g, n - 2, y0, null); put(g, x0, n - 2, null); put(g, n - 2, n - 2, null);
+  // Down to the bottom row, so no page edge shows below it; a little left of
+  // the corner (Kieran, 2026-12-10).
+  const n = g.length, x0 = n - 25, x1 = n - 4, y0 = n - 8;
+  for (let y = y0; y < n; y++) for (let x = x0; x <= x1; x++) put(g, x, y, color);
+  put(g, x0, y0, null); put(g, x1, y0, null); put(g, x0, n - 1, null); put(g, x1, n - 1, null);
   [..."USPTO"].forEach((ch, k) => stamp(g, FONT[ch], x0 + 1 + k * 4, y0 + 1, WHITE));
 }
 
 // Marks, centred in the visible page (cols 3-16, rows 1-12 -> centre 9.5, 6.5).
 const MARK = {
   current: ["........XX", ".......XX.", "XX....XX..", ".XX..XX...", "..XXXX....", "...XX....."],
+  outdatedSmall: ["XX..XX", "XXXXXX", ".XXXX.", ".XXXX.", "XXXXXX", "XX..XX"],
   outdated: ["XX....XX", "XXX..XXX", ".XXXXXX.", "..XXXX..", "..XXXX..", ".XXXXXX.", "XXX..XXX", "XX....XX"],
   attention: ["..XXXX..", ".X....X.", "X..X...X", "X..X...X", "X..XXX.X", "X......X", ".X....X.", "..XXXX.."],
   unknown: [".XXX.", "XX.XX", "...XX", "..XX.", "..XX.", ".....", "..XX."],
@@ -107,12 +110,25 @@ function markAt(g, name, col, cx, cy) {
   }));
 }
 
-// End-of-village stroke: lower left to upper right, 2 px, through page and
-// badge; a light red shadow stroke right behind it.
+// Blend a colour at some opacity over what is already there.
+function blend(g, x, y, hex, a) {
+  if (y < 0 || y >= g.length || x < 0 || x >= g.length) return;
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.substr(i, 2), 16));
+  const top = rgb(hex), under = g[y][x];
+  if (!under) { g[y][x] = hex + Math.round(a * 255).toString(16).padStart(2, "0").toUpperCase(); return; }
+  const ua = under.length === 9 ? parseInt(under.substr(7, 2), 16) / 255 : 1;
+  const u = rgb(under), oa = a + ua * (1 - a);
+  const mix = top.map((v, i) => Math.round((v * a + u[i] * ua * (1 - a)) / oa));
+  g[y][x] = "#" + mix.map((v) => v.toString(16).padStart(2, "0")).join("").toUpperCase() +
+    (oa < 1 ? Math.round(oa * 255).toString(16).padStart(2, "0").toUpperCase() : "");
+}
+
+// End-of-village stroke: top left to bottom right, through the page and the
+// badge, with a see-through red shadow right behind it (Kieran, 2026-12-10).
 function strike(g, col) {
   const n = g.length, w = n / N * 2; // 2 px at 20, 4 px at 40
-  for (let i = 0; i < n; i++) for (let t = 0; t < w; t++) put(g, i + w / 2 + t, n - 1 - i + w / 2, col.shadow);
-  for (let i = 0; i < n; i++) for (let t = 0; t < w; t++) put(g, i + t, n - 1 - i, col.line);
+  for (let i = 0; i < n; i++) for (let t = 0; t < w; t++) blend(g, i + t - w, i + w / 2, col.line, 0.3);
+  for (let i = 0; i < n; i++) for (let t = 0; t < w; t++) put(g, i + t, i, col.line);
 }
 
 // Toolbar size: page + mark, no badge. Large (install page): the same pixels
@@ -134,7 +150,8 @@ function mixedIcon(best, worst, large) {
   const s = large ? -1 : 0;     // large: shift left so the badge sticks out
   page(g, 5 + s, 18 + s, 0, b, 17);  // behind, up and right
   page(g, 1 + s, 14 + s, 2, w);      // front
-  const mark = { current: "current", attention: "attention", outdated: "outdated", unknown: "unknown" }[worst];
+  // Smaller X here, so it clears the folded corner.
+  const mark = { current: "current", attention: "attention", outdated: "outdatedSmall", unknown: "unknown" }[worst];
   if (mark) markAt(g, mark, w.mark || w.line, 8 + s, 11);
   if (large) { g = upscale(g, 2); badge(g, w.badge); }
   if (worst === "withdrawn") strike(g, w);
@@ -167,11 +184,16 @@ function linkIcon(large) {
   return g;
 }
 
-const toHex = (g) => g.flat().map((c) => c ? "FF" + c.slice(1).toUpperCase() : "00000000").join("");
+const toHex = (g) => g.flat().map((c) => !c ? "00000000"
+  : c.length === 9 ? (c.substr(7, 2) + c.substr(1, 6)).toUpperCase() : "FF" + c.slice(1).toUpperCase()).join("");
 const toSvg = (g) => {
   let r = "";
   const n = g.length;
-  g.forEach((row, y) => row.forEach((c, x) => { if (c) r += `<rect x="${x}" y="${y}" width="1" height="1" fill="${c}"/>`; }));
+  g.forEach((row, y) => row.forEach((c, x) => {
+    if (!c) return;
+    const op = c.length === 9 ? ` fill-opacity="${(parseInt(c.substr(7, 2), 16) / 255).toFixed(2)}"` : "";
+    r += `<rect x="${x}" y="${y}" width="1" height="1" fill="${c.slice(0, 7)}"${op}/>`;
+  }));
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" width="${n}" height="${n}" shape-rendering="crispEdges">${r}</svg>`;
 };
 
