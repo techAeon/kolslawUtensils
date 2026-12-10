@@ -12,7 +12,8 @@
  *   T0.2 — Net.HTTP trusted fetch on Acrobat Pro; clean failure in Reader
  * Until those pass, treat every runtime call below as provisional.
  *
- * UI (v0.5, traffic lights): green / yellow / red / red X / grey, see
+ * UI (v0.6): three buttons, see "Toolbar buttons". Traffic lights: green /
+ * yellow / red / red X / grey, see
  * status-evaluator.js. The button recolours on its own for the document in focus
  * (local list only, no popup; see kolslawOnFocus). Clicking it checks every
  * form in the PDF and shows a
@@ -26,7 +27,7 @@
 
 /* global app, Net, SOAP, util, event, console, global, KOLSLAW */
 
-// ---- Trusted manifest fetch (the ONLY privileged code; doc §8.3) ----------
+// ---- Trusted manifest fetch (privileged; the version check below is the only other) --
 // Folder-level trusted function: HTTPS only, hard-coded host, all errors
 // swallowed to null so the evaluator degrades to Unknown.
 // Served by the Utensils Netlify site from site/uspto-forms/ in the
@@ -185,45 +186,154 @@ function kolslawFieldNames(doc) {
   return names;
 }
 
-// ---- Toolbar button ---------------------------------------------------------
-// The button's colour shows the last verdict: green current, red outdated,
-// amber recognized but undecided, grey no USPTO form / not checked yet. A
-// mixed PDF whose forms got different verdicts shows a split disc: left =
-// best, right = worst. The label says the same in words.
+// ---- Toolbar buttons -------------------------------------------------------
+// Three buttons (Kieran, 2026-12-10):
+//  1. The check button. Its colour is the verdict, as a traffic light:
+//     green / yellow / red / red X / grey "?" disc. A mixed PDF shows a split
+//     disc (left = best, right = worst). When the PDF holds no USPTO form, or
+//     nothing is open, it shows the greyed-out Kolslaw mark. The Kolslaw mark
+//     is NEVER the traffic light.
+//  2. "USPTO forms": opens uspto.gov. When exactly one form in the PDF is
+//     outdated (red) it opens that form's current version; with several
+//     outdated forms, the forms page.
+//  3. "Feedback": the Kolslaw mark in a speech bubble; opens the feedback page.
 var KOLSLAW_BUTTON = "kolslawFormStatusChecker";
+var KOLSLAW_USPTO_BUTTON = "kolslawUsptoForms";
+var KOLSLAW_FEEDBACK_BUTTON = "kolslawReportProblem";
+var KOLSLAW_SITE = "utensils.kolslaw.com/uspto-forms";
+var KOLSLAW_FORMS_PAGE = "https://www.uspto.gov/patents/apply/forms";
 
-function kolslawIconStream(best, worst) {
-  var icon = KOLSLAW.buttonIcon(best, worst);
+function kolslawHexStream(icon) {
   return {
     count: 0, width: icon.width, height: icon.height,
     read: function (nBytes) { return icon.hex.slice(this.count, this.count += nBytes); }
   };
 }
 
+function kolslawIconStream(best, worst) {
+  return kolslawHexStream(KOLSLAW.buttonIcon(best, worst));
+}
+
+/** Register a button; an app that rejects custom icons still gets a labelled one. */
+function kolslawAddButton(spec, icon) {
+  try { app.removeToolButton({ cName: spec.cName }); } catch (e0) {}
+  try {
+    if (icon) spec.oIcon = kolslawHexStream(icon);
+    app.addToolButton(spec);
+  } catch (e1) {
+    delete spec.oIcon;
+    try { app.addToolButton(spec); } catch (e2) {}
+  }
+}
+
 function kolslawSetButton(result) {
-  var tip = "Check whether the USPTO forms in this PDF are current revisions — A Kolslaw Utensil (kolslaw.com)";
-  if (result) tip = KOLSLAW.buttonLabel(result) + ". Click to check again. " + tip;
-  var spec = {
+  var tip;
+  if (!result) {
+    tip = "Check whether the USPTO forms in this PDF are current revisions.";
+  } else if (result.state === "none") {
+    tip = "No USPTO form found in this PDF.";
+  } else {
+    tip = KOLSLAW.buttonLabel(result) + ". Click for the details.";
+  }
+  var update = kolslawUpdateNote();
+  if (update) tip += " " + update;
+  kolslawAddButton({
     cName: KOLSLAW_BUTTON,
     cLabel: KOLSLAW.buttonLabel(result),
-    cTooltext: tip,
+    cTooltext: tip + " A Kolslaw Utensil (" + KOLSLAW_SITE + ")",
     cExec: "kolslawRunCheck(event.target);",
     // cEnable runs whenever the app refreshes its toolbar, including when a
     // different document comes into focus: that is what recolours the
     // button for the document in front without a click.
     cEnable: "event.rc = (event.target != null); kolslawOnFocus(event.target);",
     nPos: 0
-  };
-  try { app.removeToolButton({ cName: KOLSLAW_BUTTON }); } catch (e0) {}
-  try {
-    spec.oIcon = kolslawIconStream(result ? result.best : "idle", result ? result.worst : "idle");
-    app.addToolButton(spec);
-  } catch (e1) {
-    // An app that rejects custom icons still gets a working, labelled button.
-    delete spec.oIcon;
-    try { app.addToolButton(spec); } catch (e2) {}
-  }
+  }, KOLSLAW.buttonIcon(result ? result.best : "idle", result ? result.worst : "idle"));
 }
+
+/**
+ * Where "USPTO forms" (and Yes in the popup) goes. Pinpoint only when the
+ * target is unambiguous: exactly one outdated (red) form, or a PDF holding
+ * one form. Several outdated forms, or none known: the forms page.
+ */
+function kolslawUsptoLink(result) {
+  if (!result || !result.items || !result.items.length) return KOLSLAW_FORMS_PAGE;
+  var red = [];
+  for (var i = 0; i < result.items.length; i++) {
+    if (result.items[i].verdict.state === "outdated") red.push(result.items[i]);
+  }
+  if (red.length === 1) return red[0].verdict.url || KOLSLAW_FORMS_PAGE;
+  if (red.length > 1) return KOLSLAW_FORMS_PAGE;
+  if (result.items.length === 1) return result.items[0].verdict.url || KOLSLAW_FORMS_PAGE;
+  return KOLSLAW_FORMS_PAGE;
+}
+
+function kolslawOpenUspto(targetDoc) {
+  var doc = targetDoc || kolslawFocusDoc;
+  var key = doc ? kolslawDocKey(doc) : null;
+  var result = key ? kolslawVerdicts[key] : null;
+  if (doc && !result) {
+    try { result = kolslawCheckLocal(doc).result; kolslawRemember(doc, result); } catch (e) { result = null; }
+  }
+  app.launchURL(kolslawUsptoLink(result), true);
+}
+
+// ---- Newer plugin available --------------------------------------------------
+// version.json on the Utensils site names the latest release. Checked at most
+// once a day, only after a click (never in the background), and remembered,
+// so the tooltip and popup can say "a newer version is available".
+var KOLSLAW_VERSION_URL = "https://" + KOLSLAW_SITE + "/version.json";
+var KOLSLAW_LATEST_KEY = "kolslawLatestVersion";
+
+function kolslawCompareVersions(a, b) {
+  var x = String(a || "0").split("."), y = String(b || "0").split(".");
+  for (var i = 0; i < Math.max(x.length, y.length); i++) {
+    var d = (parseInt(x[i], 10) || 0) - (parseInt(y[i], 10) || 0);
+    if (d) return d > 0 ? 1 : -1;
+  }
+  return 0;
+}
+
+function kolslawLatestInfo() {
+  try {
+    var raw = global[KOLSLAW_LATEST_KEY];
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+
+/** "" or one sentence telling the user a newer version exists. */
+function kolslawUpdateNote() {
+  var info = kolslawLatestInfo();
+  if (!info || !info.version || kolslawCompareVersions(info.version, KOLSLAW.VERSION) <= 0) return "";
+  return "A newer version of this checker (" + info.version + ") is available at " + KOLSLAW_SITE + ".";
+}
+
+var kolslawCheckForUpdate = app.trustedFunction(function () {
+  var info = kolslawLatestInfo();
+  if (info && info.checkedAt && (new Date().getTime() - info.checkedAt) < 86400000) return;
+  app.beginPriv();
+  try {
+    Net.HTTP.request({
+      cVerb: "GET",
+      cURL: KOLSLAW_VERSION_URL,
+      oHandler: {
+        response: function (msg, uri, err) {
+          try {
+            if (err !== undefined && err !== null) return;
+            var raw = (typeof util !== "undefined" && util.stringFromStream)
+              ? util.stringFromStream(msg, "utf-8") : SOAP.stringFromStream(msg);
+            var v = JSON.parse(raw); // never eval fetched data
+            if (!v || typeof v.version !== "string" || !/^\d+(\.\d+)*$/.test(v.version)) return;
+            global[KOLSLAW_LATEST_KEY] = JSON.stringify({ version: v.version, checkedAt: new Date().getTime() });
+            global.setPersistent(KOLSLAW_LATEST_KEY, true);
+          } catch (e) {}
+        }
+      }
+    });
+  } catch (e) {
+    // No Net.HTTP (free Reader, blocked): silently skip.
+  }
+  app.endPriv();
+});
 
 // ---- The check -------------------------------------------------------------
 function kolslawRunCheck(targetDoc) {
@@ -231,39 +341,39 @@ function kolslawRunCheck(targetDoc) {
   if (!doc) {
     try { doc = app.activeDocs.length ? app.activeDocs[0] : null; } catch (e2) {}
   }
-  if (!doc) {
-    app.alert({
-      cMsg: "Open a PDF first, then click the Kolslaw form checker.",
-      cTitle: "Kolslaw USPTO Form Status Checker", nIcon: 3
-    });
-    return;
-  }
+  if (!doc) return; // nothing open: nothing to say
 
   var c = kolslawCheckLocal(doc);
-  var found = c.found, ombFor = c.ombFor;
 
   var show = function (result) {
     kolslawSetButton(result);
+    // No USPTO form in this PDF: the button already shows the greyed mark;
+    // no popup (Kieran, 2026-12-10).
+    if (result.state === "none") { kolslawCheckForUpdate(); return; }
     var name = { current: "GREEN", attention: "YELLOW", outdated: "RED", withdrawn: "RED X",
-      unknown: "GREY", none: "NO USPTO FORM" };
+      unknown: "GREY" };
     var title = "Kolslaw USPTO Form Status Checker — " +
       (result.summary ? result.summary + ": " : "") +
       (result.mixed ? name[result.best] + " to " + name[result.worst] : name[result.state]);
-    // One dialog: the explanation and data, then an offer to open the USPTO
-    // page for the form (its PDF when known, else the forms page at its
-    // code). For a mixed PDF, the link is for the worst form.
-    var hasForm = result.state !== "none";
+    // ONE dialog (never a second one popping up): the explanation and data,
+    // then Yes/No to open uspto.gov. Yes goes where the "USPTO forms"
+    // button goes (kolslawUsptoLink); No just closes.
+    var link = kolslawUsptoLink(result);
+    var target = link === KOLSLAW_FORMS_PAGE ? "USPTO's patent forms page"
+      : (result.items.length === 1 ? "the USPTO page for this form"
+        : "the current version of the outdated form on uspto.gov");
+    var update = kolslawUpdateNote();
     var answer = app.alert({
-      cMsg: result.message + "\n\nA Kolslaw Utensil — kolslaw.com" +
-        (hasForm ? "\n\nOpen the USPTO page for " +
-          (result.mixed ? "the form that needs attention" : "this form") + " in your browser?" : ""),
+      cMsg: result.message +
+        (update ? "\n\n" + update : "") +
+        "\n\nA Kolslaw Utensil — " + KOLSLAW_SITE +
+        "\n\nOpen " + target + " in your browser?",
       cTitle: title,
       nIcon: (result.state === "outdated" || result.state === "withdrawn") ? 1 : 3,
-      nType: hasForm ? 2 : 0 // 2 = Yes/No
+      nType: 2 // Yes/No
     });
-    if (hasForm && answer === 4 /* Yes */) {
-      app.launchURL(result.url || "https://www.uspto.gov/patents/apply/forms", true);
-    }
+    if (answer === 4 /* Yes */) app.launchURL(link, true);
+    kolslawCheckForUpdate();
   };
 
   var result = c.result;
@@ -369,7 +479,7 @@ function kolslawDiagnose(doc) {
   });
 }
 
-// ---- Report a problem -------------------------------------------------------
+// ---- Feedback ---------------------------------------------------------------
 // Opens the feedback page in the browser. Only the plugin and viewer versions and
 // the platform go in the address; nothing from the open PDF is included.
 function kolslawReportProblem() {
@@ -387,10 +497,22 @@ function kolslawReportProblem() {
 // ---- Toolbar registration (works in Acrobat and PDF-XChange) --------------
 kolslawSetButton(null);
 
-app.addToolButton({
-  cName: "kolslawReportProblem",
-  cLabel: "Report a problem",
-  cTooltext: "Report a problem or send feedback about the Kolslaw USPTO form checker",
+kolslawAddButton({
+  cName: KOLSLAW_USPTO_BUTTON,
+  cLabel: "USPTO forms",
+  cTooltext: "Open uspto.gov: the current version of the outdated form when this PDF has exactly " +
+    "one, otherwise USPTO's patent forms page.",
+  cExec: "kolslawOpenUspto(event.target);",
+  cEnable: "event.rc = true;",
+  nPos: 1
+}, KOLSLAW.BRAND_ICONS && { width: 20, height: 20, hex: KOLSLAW.BRAND_ICONS.uspto });
+
+kolslawAddButton({
+  cName: KOLSLAW_FEEDBACK_BUTTON,
+  cLabel: "Feedback",
+  cTooltext: "Send feedback or report a problem with the USPTO form checker. A Kolslaw Utensil (" +
+    KOLSLAW_SITE + ")",
   cExec: "kolslawReportProblem();",
-  cEnable: "event.rc = true;"
-});
+  cEnable: "event.rc = true;",
+  nPos: 2
+}, KOLSLAW.BRAND_ICONS && { width: 20, height: 20, hex: KOLSLAW.BRAND_ICONS.feedback });

@@ -334,10 +334,15 @@ test("form-identifier: the form's own header wins even if a PTOL/PTO code is mat
   assert.equal(r.confidence, "high");
 });
 
-test("form-identifier: bare codes only => unreadable, never a combined filing", () => {
-  const r = identifyForm("Instructions: see PTO/SB/81 and PTO-2038 and PTO/AIA/14.");
+test("form-identifier: bare codes on a form page => unreadable, never a combined filing", () => {
+  const r = identifyForm("OMB 0651-0032 Instructions: see PTO/SB/81 and PTO-2038 and PTO/AIA/14.");
   assert.equal(r.confidence, "unreadable");
   assert.equal(r.code, null);
+});
+
+test("form-identifier: a letter that only cites form numbers is not a form", () => {
+  const r = identifyForm("Applicant submits PTO/SB/08 and PTO/AIA/01 herewith.");
+  assert.equal(r.confidence, "none");
 });
 
 const BOTH_PAGES = (rows) => manifest(rows);
@@ -611,7 +616,12 @@ test("AIA/01 with unreadable form number: identified by title, GREEN", () => {
 });
 
 test("unreadable pages only => grey with an explanation", () => {
-  const d = evaluateDocument(identifyForms(["see PTO-2038 and PTO/AIA/14"]), TL, DEC);
+  const d = evaluateDocument(identifyForms(["Paperwork Reduction Act Statement. see PTO-2038 and PTO/AIA/14"]), TL, DEC);
   assert.equal(d.state, "unknown");
   assert.match(d.message, /^Grey: page 1: a USPTO form number/);
+});
+
+test("a PDF that only cites form numbers is 'none', never grey/unknown", () => {
+  const d = evaluateDocument(identifyForms(["The Examiner considered the PTO/SB/08 filed 3/1/2026."]), TL, DEC);
+  assert.equal(d.state, "none");
 });

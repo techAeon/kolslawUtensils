@@ -39,11 +39,16 @@ function load({ http, saved }) {
   const glob = { setPersistent: (k) => persisted.push(k) };
   if (saved) glob.kolslawFormList = saved;
   let fetches = 0;
-  const countingNet = { HTTP: { request(o) { fetches++; return Net.HTTP.request(o); } } };
+  const versionChecks = [];
+  const countingNet = { HTTP: { request(o) {
+    if (/version\.json$/.test(o.cURL)) versionChecks.push(o.cURL); else fetches++;
+    return Net.HTTP.request(o);
+  } } };
   const fn = new Function("app", "Net", "SOAP", "util", "console", "global", "module", "require",
-    BUNDLE + "\nreturn { KOLSLAW, kolslawRunCheck, kolslawOnFocus, kolslawAutoCheck };");
+    BUNDLE + "\nreturn { KOLSLAW, kolslawRunCheck, kolslawOnFocus, kolslawAutoCheck, kolslawOpenUspto };");
   Object.assign(api, fn.call({}, app, countingNet, util, util, { println() {} }, glob, undefined, undefined),
-    { alerts, buttons, glob, persisted, launched, fetches: () => fetches });
+    { alerts, buttons, glob, persisted, launched, versionChecks, fetches: () => fetches,
+      button: (name) => buttons.filter((b) => b.cName === name).pop() });
   return api;
 }
 
@@ -59,6 +64,7 @@ test("glue: SB/08 (03-26), approval not passed -> GREEN, offline, with a link of
   assert.equal(a.cTitle, "Kolslaw USPTO Form Status Checker — USPTO form PTO/SB/08: GREEN");
   assert.match(a.cMsg, /^PTO\/SB\/08, pages 1-2 - Green: this is the current SB\/08/);
   assert.match(a.cMsg, /Revision printed on the form: 03-26 \(March 2026\)/);
+  assert.match(a.cMsg, /A Kolslaw Utensil — utensils\.kolslaw\.com\/uspto-forms/);
   assert.match(a.cMsg, /Open the USPTO page for this form in your browser\?$/);
   assert.equal(a.nType, 2);
   const btn = g.buttons[g.buttons.length - 1];
@@ -150,4 +156,92 @@ test("glue: button recolours for the document in focus, without a click and with
   assert.equal(g.buttons[g.buttons.length - 1].cLabel, "USPTO Form Check");
   assert.equal(g.fetches(), 0);
   assert.equal(g.alerts.length, 0);
+});
+
+// ---- v0.6: three buttons, greyed mark, one popup, update notice ----------------
+
+test("glue: registers the check, USPTO forms and Feedback buttons, with icons", () => {
+  const g = load({ http() { throw new Error("blocked"); } });
+  assert.deepEqual(g.buttons.map((b) => b.cName),
+    ["kolslawFormStatusChecker", "kolslawUsptoForms", "kolslawReportProblem"]);
+  const fb = g.button("kolslawReportProblem");
+  assert.equal(fb.cLabel, "Feedback");
+  assert.ok(fb.oIcon && fb.oIcon.width === 20);
+  assert.equal(g.button("kolslawUsptoForms").cLabel, "USPTO forms");
+  // Nothing checked yet: the greyed Kolslaw mark.
+  const check = g.button("kolslawFormStatusChecker");
+  assert.equal(check.oIcon.read(99999), g.KOLSLAW.BRAND_ICONS.logoGrey);
+});
+
+test("glue: a PDF with no USPTO form -> greyed mark, no popup, never 'unknown'", () => {
+  const g = load({ http() { throw new Error("blocked"); } });
+  g.kolslawRunCheck(fakeDoc(["Office Action. The IDS (PTO/SB/08) filed 3/1/2026 has been considered."]));
+  assert.equal(g.alerts.length, 0);
+  const b = g.button("kolslawFormStatusChecker");
+  assert.equal(b.cLabel, "USPTO Form Check: no USPTO form");
+  assert.match(b.cTooltext, /^No USPTO form found in this PDF\./);
+  assert.equal(b.oIcon.read(99999), g.KOLSLAW.BRAND_ICONS.logoGrey);
+});
+
+test("glue: the Kolslaw mark is never a traffic light", () => {
+  const g = load({ http() { throw new Error("blocked"); } });
+  const logo = g.KOLSLAW.BRAND_ICONS.logoGrey;
+  for (const s of ["current", "attention", "outdated", "withdrawn", "unknown"]) {
+    assert.notEqual(g.KOLSLAW.buttonIcon(s).hex, logo, s);
+  }
+  assert.notEqual(g.KOLSLAW.buttonIcon("current", "outdated").hex, logo);
+});
+
+test("glue: red form -> one popup with Yes/No; Yes opens the current version of that form", () => {
+  const g = load({ http() { throw new Error("blocked"); } });
+  g.answer = 4;
+  g.kolslawRunCheck(fakeDoc(["PTO/SB/08a (01-10) Approved for use through 07/31/2012. OMB 0651-0031"]));
+  assert.equal(g.alerts.length, 1);
+  assert.equal(g.alerts[0].nType, 2);
+  assert.match(g.launched[0], /sb0008a\.pdf$/);
+});
+
+test("glue: answering No opens nothing", () => {
+  const g = load({ http() { throw new Error("blocked"); } });
+  g.answer = 3;
+  g.kolslawRunCheck(fakeDoc(["PTO/SB/08a (01-10) Approved for use through 07/31/2012. OMB 0651-0031"]));
+  assert.equal(g.alerts.length, 1);
+  assert.equal(g.launched.length, 0);
+});
+
+test("glue: USPTO forms button pinpoints the one outdated form, else the forms page", () => {
+  const g = load({ http() { throw new Error("blocked"); } });
+  const one = fakeDoc([...IDS_SB08, "PTO/SB/08a (01-10) Approved for use through 07/31/2012."], "one.pdf");
+  g.kolslawOpenUspto(one);
+  assert.match(g.launched.pop(), /sb0008a\.pdf$/);
+  const two = fakeDoc(["PTO/SB/08a (01-10) Approved for use through 07/31/2012.",
+    "PTO-2038 (03-2020) Approved for use through 03/31/2021."], "two.pdf");
+  g.kolslawOpenUspto(two);
+  assert.equal(g.launched.pop(), "https://www.uspto.gov/patents/apply/forms");
+  g.kolslawOpenUspto(fakeDoc(["Just a letter."], "letter.pdf"));
+  assert.equal(g.launched.pop(), "https://www.uspto.gov/patents/apply/forms");
+});
+
+test("glue: newer plugin available -> saved after a click, then shown in the popup and tooltip", () => {
+  const g = load({ http(o) {
+    if (/version\.json$/.test(o.cURL)) o.oHandler.response(JSON.stringify({ version: "9.9.9" }), o.cURL, undefined);
+    else throw new Error("blocked");
+  } });
+  g.kolslawRunCheck(fakeDoc(IDS_SB08));
+  assert.equal(g.versionChecks.length, 1);
+  assert.ok(g.persisted.includes("kolslawLatestVersion"));
+  g.kolslawRunCheck(fakeDoc(IDS_SB08));
+  assert.equal(g.versionChecks.length, 1, "checked at most once a day");
+  assert.match(g.alerts[1].cMsg, /A newer version of this checker \(9\.9\.9\) is available at utensils\.kolslaw\.com\/uspto-forms\./);
+  assert.match(g.button("kolslawFormStatusChecker").cTooltext, /newer version/);
+});
+
+test("glue: same or older version on the site -> no update notice", () => {
+  const g = load({ http(o) {
+    if (/version\.json$/.test(o.cURL)) o.oHandler.response(JSON.stringify({ version: "0.1.0" }), o.cURL, undefined);
+    else throw new Error("blocked");
+  } });
+  g.kolslawRunCheck(fakeDoc(IDS_SB08));
+  g.kolslawRunCheck(fakeDoc(IDS_SB08));
+  assert.doesNotMatch(g.alerts[1].cMsg, /newer version/);
 });

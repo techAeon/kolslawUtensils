@@ -5,7 +5,10 @@
  * Pure function, so it is unit-tested in Node; the glue only wraps it in the
  * icon stream object.
  *
- * The icon is a disc in the verdict colour. For a mixed PDF whose forms got
+ * The icon is a disc in the verdict colour. When the PDF holds no USPTO
+ * form (or nothing is open) it is the greyed-out Kolslaw mark instead. The
+ * Kolslaw mark is NEVER a traffic light (Kieran, 2026-12-10): no brand
+ * colour on a bad result. For a mixed PDF whose forms got
  * different verdicts, the disc is split: LEFT half = best verdict found,
  * RIGHT half = worst. So green|red means "several forms, at least one
  * outdated" at a glance.
@@ -25,13 +28,19 @@
     outdated: "C62828",   // red: an older revision
     withdrawn: "C62828",  // red with a white X: USPTO no longer offers the form
     unknown: "78909C",    // grey with a white "?": could not decide
-    none: "B0BEC5",       // light grey: no USPTO form in this PDF
-    idle: "78909C"        // grey: not checked yet
+    none: "B0BEC5",       // (drawn as the greyed Kolslaw mark, see brandIcon)
+    idle: "B0BEC5"        // (same: nothing checked yet)
   };
   var NAMES = { current: "Green", attention: "Yellow", outdated: "Red", withdrawn: "Red X",
     unknown: "Grey", none: "No form" };
 
   var SIZE = 20;
+
+  function brandIcons() {
+    if (NS.BRAND_ICONS) return NS.BRAND_ICONS;
+    if (typeof require === "function") return require("./brand-icons.js").BRAND_ICONS;
+    return null;
+  }
 
   // 5x7 question mark, drawn in white on "unknown".
   var QMARK = ["01110", "10001", "00001", "00110", "00100", "00000", "00100"];
@@ -61,6 +70,10 @@
    */
   function buttonIcon(best, worst) {
     worst = worst || best;
+    if ((best === "none" || best === "idle" || !best) && best === worst) {
+      var icons = brandIcons();
+      if (icons && icons.logoGrey) return { width: SIZE, height: SIZE, hex: icons.logoGrey };
+    }
     var split = best !== worst;
     var hex = "";
     var c = (SIZE - 1) / 2;
@@ -86,7 +99,7 @@
   /** Short label for the button, so the state is not shown by colour alone. */
   function buttonLabel(doc) {
     if (!doc) return "USPTO Form Check";
-    if (doc.state === "none") return "USPTO Form Check: no form";
+    if (doc.state === "none") return "USPTO Form Check: no USPTO form";
     var n = doc.items ? doc.items.length : 0;
     if (doc.mixed || n > 1) {
       return "USPTO Forms: " + n + " found, " + NAMES[doc.best] + " to " + NAMES[doc.worst];

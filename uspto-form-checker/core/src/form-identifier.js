@@ -162,9 +162,15 @@
    *            mentions: string[]}}
    */
   function identifyPage(pageText) {
-    var out = { header: null, mentions: [] };
+    var out = { header: null, mentions: [], formSign: false };
     if (typeof pageText !== "string" || !pageText) return out;
     var text = normalizeExtractedText(repairText(pageText));
+    // Wording printed on USPTO forms themselves (OMB box, Paperwork Reduction
+    // Act notice). A page that only CITES a form number (an office action, a
+    // letter) has none of it and is not a USPTO form (Kieran, 2026-12-10:
+    // "if it's not a USPTO form it shouldn't say unknown").
+    out.formSign = /OMB0651|APPROVEDFORUSETHROUGH|PAPERWORKREDUCTIONACT|PATENTANDTRADEMARKOFFICEUSDEPARTMENTOFCOMMERCE/
+      .test(text.toUpperCase().replace(/[^A-Z0-9]/g, ""));
     var hits = scanCodes(text);
     for (var i = 0; i < hits.length; i++) {
       var h = hits[i];
@@ -254,8 +260,9 @@
    *              printedRevision:string, pages:number[]}>,
    *            unreadablePages: number[], mentions: string[]}}
    *   pages are 1-based. unreadablePages are pages that come BEFORE any
-   *   header and mention USPTO codes (a form whose own header could not be
-   *   read). Pages with no codes at all and no form before them are ignored.
+   *   header, mention USPTO codes AND carry form wording (OMB box,
+   *   Paperwork Reduction Act): a form whose own header could not be read.
+   *   A page that only cites a form number is not a form. Pages with no codes at all and no form before them are ignored.
    */
   function identifyForms(pageTexts) {
     var result = { forms: [], unreadablePages: [], mentions: [] };
@@ -273,7 +280,7 @@
         result.forms.push(current);
       } else if (current) {
         current.pages.push(p + 1); // continuation page (instructions, Privacy Act)
-      } else if (page.mentions.length) {
+      } else if (page.mentions.length && page.formSign) {
         result.unreadablePages.push(p + 1);
       }
     }
@@ -287,7 +294,7 @@
    *            confidence: "high"|"low"|"unreadable"|"none"}}
    *  - exactly one form           -> "high"
    *  - several different forms    -> "low" (code = the first)
-   *  - only mentions, no header   -> "unreadable" (code null)
+   *  - only mentions, on a page with form wording -> "unreadable" (code null)
    *  - nothing                    -> "none"
    */
   function identifyForm(documentText, docFields) {
@@ -296,7 +303,7 @@
     var r = identifyForms(documentText.split("\f"));
     resolveUnreadCodes(r, documentText.split("\f"), null, null);
     if (r.forms.length === 0) {
-      return r.mentions.length
+      return r.unreadablePages.length
         ? { code: null, revision: null, confidence: "unreadable", mentions: r.mentions }
         : none;
     }

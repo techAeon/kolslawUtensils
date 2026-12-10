@@ -379,7 +379,7 @@
     if (!items.length && !unread.length) {
       return { state: "none", best: "none", worst: "none", mixed: false, items: [], summary: "",
         url: FORMS_PAGE,
-        message: "Grey: this PDF does not appear to contain a USPTO form.\n\n" + DISCLAIMER };
+        message: "No USPTO form found in this PDF.\n\n" + DISCLAIMER };
     }
 
     var best = null, worst = null, worstItem = null;

@@ -20,12 +20,27 @@ shares the repo, the CI and the Netlify site, and nothing else.
 - **Red**: an older version than one USPTO lists.
 - **Red X**: no longer used. USPTO lists it on neither forms page and its
   approval has run out.
-- **Grey**: could not decide (not identified, newer than the list, or not
-  listed but not expired).
+- **Grey**: it looks like a USPTO form (the page carries form wording: OMB
+  box, "Approved for use through", Paperwork Reduction Act) but the checker
+  can't tell which one or which revision.
+- **Greyed-out Kolslaw mark**: no USPTO form in this PDF (a letter or office
+  action that only cites form numbers counts as none). No popup. The Kolslaw
+  mark is never a traffic light: it appears only greyed and on Feedback.
+
+**Three buttons (v0.6).** *USPTO Form Check* (the traffic light),
+*USPTO forms* (opens the current version of the outdated form when exactly
+one form in the PDF is red, else USPTO's forms page) and *Feedback* (the
+Kolslaw mark in a speech bubble). Their drawn icons come from
+`scripts/make-brand-icons.mjs` (needs Playwright; output committed).
+
+**Update notice.** The build writes `site/uspto-forms/version.json`. After a
+click, at most once a day, the plugin reads it and, if newer, says so in the
+popup and the button tooltip.
 
 The popup explains the colour in plain words first, then lists what the
-checker read (revision, approval date, latest USPTO revision), then offers to
-open the form's USPTO PDF (or the forms page at its code). An old revision
+checker read (revision, approval date, latest USPTO revision), then asks Yes/No
+(one window, never a second popup) whether to open uspto.gov at the same
+place the USPTO forms button goes. An old revision
 date on its own never means red (SB/453 is `(01-21)` and current).
 
 **Local first.** The plugin checks against the newest list it already has: the
@@ -58,7 +73,7 @@ a USPTO-style file name (`aia0001.pdf`). The popup says which.
 **The button shows the verdict.** The toolbar button colours itself for the
 document in focus (local list only, no popup, no network), and again after a
 click, in the traffic-light colours above (red X = red disc with a white X,
-grey = grey disc with a white ?, light grey = no USPTO form). If the forms in a mixed PDF got different verdicts, the disc is
+grey = grey disc with a white ?, greyed Kolslaw mark = no USPTO form). If the forms in a mixed PDF got different verdicts, the disc is
 split: left = best, right = worst. The label says the same in words.
 
 **Built-in list.** The plugin carries a snapshot of USPTO's form list
