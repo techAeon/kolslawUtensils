@@ -167,6 +167,7 @@ for (const [name, c] of Object.entries(schemes)) {
 }
 mkdirSync(join(out, "logo"), {recursive: true});
 for (const [f, s] of Object.entries(files)) writeFileSync(join(out, f), s);
+writeFileSync(join(root, "site/favicon.svg"), files["logo/kolslaw-mark-reduced-green.svg"]); // SVG favicon = reduced mark
 console.log(`Wrote ${Object.keys(files).length} SVGs to site/assets/brand/logo/`);
 
 if (process.argv.includes("--png")) {
