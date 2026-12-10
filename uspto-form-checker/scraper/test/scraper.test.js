@@ -276,3 +276,35 @@ test("CLI: both fixtures -> exit 0 and a manifest; thin pre-2012 page -> exit 3,
   assert.equal(bad.status, 3);
   assert.equal(fs.existsSync(out2), false);
 });
+
+test("pre-2012 page, live layout (Dec 2026): fillable cell 'SB06', '(same as …)' on its own line", () => {
+  const { parsePre2012Page } = require("../src/parse.js");
+  const text = [
+    "PTO/SB/06", "(same as PTO-875)", "SB06", "2025/01", "Patent Application Fee Determination Record",
+    "PTO/SB/07", "(same as PTO-1360)", "SB/07", "2007/07", "Multiple Dependent Claim Fee Calculation Sheet",
+    "PTO/SB/08", "(same as PTO-1449)", "SB08 - Patent Center",
+    "This Patent Center version of the SB/08 is the  RECOMMENDED  version", "2025/01",
+    "Information Disclosure Statement by Applicant [2 pages].",
+    "PTO/SB/02B", "SB02B", "discontinued 2007/02", "Old form",
+    "PTO/SB/09", "SB09", "2025/01", "Certification and Request for Consideration"
+  ].join("\n");
+  const rows = parsePre2012Page(text, "x");
+  assert.deepEqual(rows.map((r) => [r.code, r.currentRevision]),
+    [["SB/06", "2025-01"], ["SB/07", "2007-07"], ["SB/08", "2025-01"], ["SB/09", "2025-01"]]);
+});
+
+test("addPdfRevisions: printed PDF revisions become 'pdf' listings; PDF-only codes don't 'vanish'", () => {
+  const { addPdfRevisions } = require("../src/manifest.js");
+  const m = { schemaVersion: 1, generatedAt: new Date().toISOString(), sources: ["x"], forms: [
+    { code: "AIA/123", title: "Change of address", currentRevision: "2015-06",
+      listed: [{ revision: "2015-06", page: "post-2012" }] }] };
+  addPdfRevisions(m, [{ code: "AIA/123", revision: "2012-08" }, { code: "SB/30PC", revision: "2026-03", url: "https://x/sb0030pc.pdf" }]);
+  assert.deepEqual(validateManifest(m), []);
+  const a = m.forms.find((f) => f.code === "AIA/123");
+  assert.deepEqual(a.listed.map((l) => [l.revision, l.source]), [["2015-06", undefined], ["2012-08", "pdf"]]);
+  assert.ok(m.forms.find((f) => f.code === "SB/30PC"));
+  const next = { schemaVersion: 1, generatedAt: new Date().toISOString(), sources: ["x"],
+    forms: [{ code: "AIA/123", title: "t", currentRevision: "2015-06" }] };
+  const { vanished } = mergeWithPrevious(next, m);
+  assert.deepEqual(vanished, []);
+});

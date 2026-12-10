@@ -80,6 +80,49 @@
       .replace(/ ?\)/g, ")");
   }
 
+  /**
+   * Repair the two kinds of broken text USPTO PDFs produce, seen on the live
+   * forms (Dec 2026) and mimicked by Acrobat-style extraction:
+   *
+   *  1. Glyph-index fonts: each character comes out 29 code points too low
+   *     ("PTO/$,$\u0012\u0013\u0014 (06-12)" is "PTO/AIA/01 (06-12)").
+   *     Control characters (never real text) are shifted back everywhere;
+   *     the printable but wrong family letters ("$,$" = "AIA", "6%" = "SB")
+   *     are shifted back only right after "PTO/".
+   *  2. Word-export fonts whose digits come out as Greek/Coptic letters
+   *     ("PTO/SB/ Ϯϵ ( ϭϭ Ͳ Ϯ ϯ )" is "PTO/SB/29 (11-23)").
+   *
+   * Then every header-shaped run is closed up: extraction often splits
+   * "PTO/AIA/33 (11-23)" into "PTO/ AIA /3 3 ( 11 - 23 )" or
+   * "PTO/SB/08 a ( 0 7 -0 9 )". A run is only closed up when the result is a
+   * complete code + revision, so body text is never glued together.
+   */
+  function repairText(text) {
+    var t = text
+      .replace(/[\u0003-\u0008\u000B\u000E-\u001F]/g, function (c) {
+        return String.fromCharCode(c.charCodeAt(0) + 29);
+      })
+      .replace(/[\u03EC-\u03F5]/g, function (c) {
+        return String.fromCharCode(c.charCodeAt(0) - 0x3EC + 48);
+      })
+      .replace(/[\u0372\u2010\u2011\u2012\u2013\u2212]/g, "-");
+    // Garbled family letters right after "PTO/": "$,$" -> "AIA", "6%" -> "SB".
+    t = t.replace(/PTO\/\s*([$,6%]{2,3})(?=\s*\/?\s*\d)/g, function (all, fam) {
+      var out = "";
+      for (var i = 0; i < fam.length; i++) out += String.fromCharCode(fam.charCodeAt(i) + 29);
+      return /^(AIA|SB)$/.test(out) ? "PTO/" + out : all;
+    });
+    // Close up header-shaped runs.
+    return t.replace(/((?:PTOL?|SB|AIA)\s*[\/\-][^()\n\f]{0,24}?)\(([^()\n\f]{3,24})\)/g,
+      function (all, pre, rev) {
+        var code = pre.replace(/\s+/g, "");
+        var r = rev.replace(/\s+/g, "").replace(/^Rev\.?/i, "");
+        if (!/^(?:PTO\/)?(?:SB|AIA)\/\d+[A-Za-z]{0,4}$|^PTOL?-\d+[A-Za-z]{0,4}$/.test(code)) return all;
+        if (!/^\d{1,2}[\/\-]\d{2,4}$/.test(r)) return all;
+        return code + " (" + r + ") ";
+      });
+  }
+
   /** Every code hit in reading order: {pos, code, rawRevision|null}. */
   function scanCodes(text) {
     var hits = [];
@@ -120,7 +163,7 @@
   function identifyPage(pageText) {
     var out = { header: null, mentions: [] };
     if (typeof pageText !== "string" || !pageText) return out;
-    var hits = scanCodes(normalizeExtractedText(pageText));
+    var hits = scanCodes(normalizeExtractedText(repairText(pageText)));
     for (var i = 0; i < hits.length; i++) {
       var h = hits[i];
       if (h.rawRevision && !out.header) {
@@ -201,11 +244,13 @@
   NS.identifyForms = identifyForms;
   NS.identifyPage = identifyPage;
   NS.normalizeExtractedText = normalizeExtractedText;
+  NS.repairText = repairText;
 
   if (typeof module !== "undefined" && module.exports) {
     module.exports = {
       identifyForm: identifyForm, identifyForms: identifyForms,
-      identifyPage: identifyPage, normalizeExtractedText: normalizeExtractedText
+      identifyPage: identifyPage, normalizeExtractedText: normalizeExtractedText,
+      repairText: repairText
     };
   }
 })(this);

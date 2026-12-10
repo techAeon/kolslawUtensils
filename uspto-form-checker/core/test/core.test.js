@@ -519,3 +519,41 @@ test("evaluateDocument: best and worst verdict for the split button", () => {
   assert.equal(same.mixed, false);
   assert.equal(same.best, "current");
 });
+
+test("PDF-printed revision decides OUTDATED when known (USPTO page date != printed date)", () => {
+  // Live Dec 2026: page lists SB/08a as 06/2015, but USPTO's PDF prints (07-09).
+  const m = manifest([{ code: "SB/08A", title: "IDS p1", currentRevision: "2015-06", listed: [
+    { revision: "2015-06", page: "post-2012" },
+    { revision: "2009-07", page: "post-2012", source: "pdf" }] }], "2026-12-09T06:17:00Z");
+  const served = evaluate({ code: "SB/08A", revision: "2009-07", confidence: "high" }, NO_OMB, m, DEC);
+  assert.equal(served.state, "current");
+  const newerThanServed = evaluate({ code: "SB/08A", revision: "2010-01", confidence: "high" }, NO_OMB, m, DEC);
+  assert.equal(newerThanServed.state, "unknown");
+  assert.match(newerThanServed.tooltip, /newer than the copy USPTO currently serves \(rev 2009-07\)/);
+  const older = evaluate({ code: "SB/08A", revision: "2007-01", confidence: "high" }, NO_OMB, m, DEC);
+  assert.equal(older.state, "outdated");
+});
+
+const { repairText } = require("../src/form-identifier.js");
+test("header text as extracted from the live USPTO PDFs (Dec 2026)", () => {
+  const cases = [
+    ["PTO/ $,$\u0012\u0013\u0014   (06-12) Approved for use", "AIA/01", "06-12"],  // aia0001.pdf
+    ["PTO/SB/ Ϯϵ   ( ϭϭ Ͳ Ϯ ϯ ) Approved", "SB/29", "11-23"],                     // sb0029.pdf
+    ["PTO/ AIA /3 3   ( 11 - 23 ) Approved", "AIA/33", "11-23"],                   // aia0033.pdf
+    ["PTO/AIA/31   ( 11 ‐ 2 3 )  A pproved", "AIA/31", "11-23"],              // aia0031.pdf
+    ["PTO/SB/08 a   ( 0 7 -0 9 )  Approved", "SB/08A", "07-09"],                   // sb0008a.pdf
+    ["USPTO/SB/460 (0 7 -2 6 )  NOTIFICATION", "SB/460", "07-26"],                // sb0460.pdf
+    ["PTO/ A IA / 11   (06-1 2)  Approved", "AIA/11", "06-12"],                    // aia0011.pdf
+    ["PTO-1390 (0 \u0014 -2 \u0018 ) Approved", "PTO-1390", "01-25"],              // pto1390.pdf
+    ["Form   PTO-1595   ( Rev . 6 -18 )  O M B", "PTO-1595", "6-18"]              // pto1595.pdf
+  ];
+  for (const [text, code, rev] of cases) {
+    const r = identifyForms([text]);
+    assert.equal(r.forms.length, 1, text);
+    assert.equal(r.forms[0].code, code, text);
+    assert.equal(r.forms[0].printedRevision, rev, text);
+  }
+  // Body text is never glued into a code.
+  assert.equal(identifyForms(["use form PTO/SB/81 in 37 CFR 1.32(01-25)"]).forms.length, 0);
+  assert.equal(typeof repairText("x"), "string");
+});

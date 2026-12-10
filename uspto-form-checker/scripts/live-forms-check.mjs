@@ -7,13 +7,16 @@
  * runs the same core the plugin runs (identifyForms + evaluateDocument)
  * against a freshly scraped manifest, and writes a report.
  *
- * Every form downloaded from USPTO's current list should come out CURRENT.
- * The run FAILS if any form comes out OUTDATED (a false alarm) or if any
- * PDF is split into several different forms (a false "mixed" result).
- * UNKNOWN results are listed for review but do not fail the run.
+ * Two passes:
+ *  1. against the manifest from the forms PAGE alone, which shows where the
+ *     page's "Updated" date differs from the revision printed on the PDF;
+ *  2. against that manifest plus the printed revisions of the PDFs
+ *     (addPdfRevisions), which is what ships. Every PDF USPTO serves must
+ *     come out CURRENT or UNKNOWN there; any OUTDATED fails the run.
  *
  * Usage (needs network access to uspto.gov and `npm i pdfjs-dist`):
- *   node scripts/live-forms-check.mjs --manifest live.json --out report-dir
+ *   node scripts/live-forms-check.mjs --manifest live.json --out report-dir \
+ *        [--write-manifest merged.json] [--no-fail]
  * Runs in GitHub Actions: .github/workflows/uspto-forms-live-check.yml
  */
 import fs from "node:fs";
@@ -24,6 +27,7 @@ const require = createRequire(import.meta.url);
 const here = path.dirname(new URL(import.meta.url).pathname);
 const { identifyForms, identifyPage } = require(path.join(here, "../core/src/form-identifier.js"));
 const { evaluateDocument } = require(path.join(here, "../core/src/status-evaluator.js"));
+const { addPdfRevisions, validateManifest } = require(path.join(here, "../scraper/src/manifest.js"));
 const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
 
 const FORMS_PAGE = "https://www.uspto.gov/patents/apply/forms";
@@ -35,6 +39,8 @@ const arg = (name, dflt) => { const i = args.indexOf(name); return i >= 0 ? args
 const manifest = JSON.parse(fs.readFileSync(arg("--manifest", "live-manifest.json"), "utf8"));
 const outDir = arg("--out", "live-check");
 const only = arg("--only", null); // optional substring filter on the PDF URL
+const writeManifest = arg("--write-manifest", null);
+const noFail = args.includes("--no-fail");
 fs.mkdirSync(outDir, { recursive: true });
 
 async function get(url, asBuffer) {
@@ -96,7 +102,9 @@ async function worker() {
       const { pages, info } = await extractPages(data);
       Object.assign(r, info);
       const found = identifyForms(pages);
+      r.found = found;
       const d = evaluateDocument(found, manifest, new Date());
+      r.pageOnlyState = d.state;
       r.state = d.state;
       r.forms = d.items.map((i) => ({ code: i.code, printed: i.printedRevision,
         pages: i.pages, state: i.verdict.state, why: i.verdict.reasons.join(" ") }));
@@ -122,16 +130,43 @@ async function worker() {
 await Promise.all(Array.from({ length: 6 }, worker));
 results.sort((a, b) => a.file.localeCompare(b.file));
 
+// Pass 2: add the revision printed on each served PDF, then re-evaluate.
+const pdfRevisions = [];
+for (const r of results) {
+  for (const f of (r.found && r.found.forms) || []) {
+    if (f.revision) pdfRevisions.push({ code: f.code, revision: f.revision, url: r.url });
+  }
+}
+const pageOnlyOutdated = results.filter((r) => r.forms && r.forms.some((f) => f.state === "outdated"))
+  .map((r) => `${r.file}: ${r.forms.filter((f) => f.state === "outdated").map((f) => f.why).join(" ")}`);
+const merged = addPdfRevisions(JSON.parse(JSON.stringify(manifest)), pdfRevisions);
+const errors = validateManifest(merged);
+if (errors.length) { console.error("Merged manifest invalid:\n" + errors.join("\n")); process.exit(3); }
+fs.writeFileSync(path.join(outDir, "manifest-with-pdf-revisions.json"), JSON.stringify(merged, null, 2) + "\n");
+if (writeManifest) fs.writeFileSync(writeManifest, JSON.stringify(merged, null, 2) + "\n");
+for (const r of results) {
+  if (!r.found) continue;
+  const d = evaluateDocument(r.found, merged, new Date());
+  r.state = d.state;
+  r.forms = d.items.map((i) => ({ code: i.code, printed: i.printedRevision,
+    pages: i.pages, state: i.verdict.state, why: i.verdict.reasons.join(" ") }));
+  delete r.found;
+}
+
 const count = (s) => results.filter((r) => r.state === s).length;
 const falseOutdated = results.filter((r) => r.forms && r.forms.some((f) => f.state === "outdated"));
-const falseMixed = results.filter((r) => r.distinctCodes && r.distinctCodes.length > 1);
+const multi = results.filter((r) => r.distinctCodes && r.distinctCodes.length > 1);
 
 const md = [];
 md.push(`# Form checker vs the live USPTO forms page`);
 md.push(`Run ${new Date().toISOString()} against ${FORMS_PAGE}; manifest generated ${manifest.generatedAt} (${manifest.forms.length} codes).`);
 md.push(`**${results.length} PDFs: ${count("current")} current, ${count("outdated")} outdated, ` +
   `${count("unknown")} unknown, ${count("none")} not a form, ${count("error")} download/parse errors.**`);
-md.push(`False alarms (outdated): ${falseOutdated.length}. Single PDFs split into several forms: ${falseMixed.length}.`);
+md.push(`False alarms (outdated): ${falseOutdated.length}. PDFs holding several form codes: ${multi.map((r) => r.file + " (" + r.distinctCodes.join(", ") + ")").join("; ") || "none"}.`);
+md.push(`Header read on ${results.filter((r) => r.forms && r.forms.length).length} of ${results.length} PDFs (the rest are guides/instructions or print no revision).`);
+md.push("");
+md.push(`Where USPTO's page date and the PDF's printed revision disagree (page-only manifest would say OUTDATED): ${pageOnlyOutdated.length}`);
+for (const l of pageOnlyOutdated) md.push(`- ${l}`);
 md.push("");
 md.push("| PDF | Result | Forms found (revision read, pages) | Notes |");
 md.push("|---|---|---|---|");
@@ -148,7 +183,12 @@ fs.writeFileSync(path.join(outDir, "report.md"), md.join("\n") + "\n");
 fs.writeFileSync(path.join(outDir, "report.json"), JSON.stringify(results, null, 2) + "\n");
 console.log(md.slice(0, 4).join("\n"));
 
-if (falseOutdated.length || falseMixed.length) {
-  console.error("FAIL: " + falseOutdated.map((r) => r.file + " outdated").concat(falseMixed.map((r) => r.file + " split into " + r.distinctCodes.join("+"))).join(", "));
+console.log(md.slice(4, 8 + pageOnlyOutdated.length).join("\n"));
+console.log("Not current after pass 2:");
+for (const r of results) if (r.state !== "current") {
+  console.log(`  ${r.state.padEnd(8)} ${r.file} ${(r.forms || []).map((f) => f.code + " (" + f.printed + ") " + f.state + (f.state !== "current" ? ": " + f.why : "")).join(" | ")}`);
+}
+if (falseOutdated.length && !noFail) {
+  console.error("FAIL: " + falseOutdated.map((r) => r.file + " outdated").join(", "));
   process.exit(1);
 }

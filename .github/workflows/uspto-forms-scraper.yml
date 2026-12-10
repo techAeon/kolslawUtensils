@@ -50,6 +50,19 @@ jobs:
           cat ../scrape.log
           echo "exit_code=$code" >> "$GITHUB_OUTPUT"
 
+      # Add the revision PRINTED on each PDF USPTO serves (the page's
+      # "Updated" date is not always it; see scraper/src/manifest.js
+      # addPdfRevisions). If this step fails, the page-only manifest is
+      # still committed, which only makes the checker more cautious.
+      - name: Add printed revisions from USPTO's PDFs
+        if: steps.scrape.outputs.exit_code == '0' || steps.scrape.outputs.exit_code == '2'
+        continue-on-error: true
+        working-directory: uspto-form-checker
+        run: |
+          npm i --no-save --no-package-lock pdfjs-dist@4.10.38
+          node scripts/live-forms-check.mjs --manifest ../site/uspto-forms/manifest.v1.json \
+            --write-manifest ../site/uspto-forms/manifest.v1.json --out ../live-check --no-fail
+
       - name: Commit updated manifest (exit 0 or 2)
         if: steps.scrape.outputs.exit_code == '0' || steps.scrape.outputs.exit_code == '2'
         run: |

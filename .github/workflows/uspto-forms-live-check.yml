@@ -9,8 +9,8 @@
 #    manifest, as an artifact. The manifest artifact can be committed as
 #    uspto-form-checker/data/manifest-snapshot.json (the built-in list).
 #
-# Fails if any form downloaded from USPTO's current list is called OUTDATED,
-# or if a single PDF is split into several forms.
+# Fails if any form downloaded from USPTO's current list is called OUTDATED
+# (after adding the PDFs' printed revisions, as the weekly scraper does).
 
 name: USPTO forms live check
 

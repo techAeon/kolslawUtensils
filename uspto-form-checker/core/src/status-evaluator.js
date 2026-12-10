@@ -11,9 +11,13 @@
  * | high            |   yes    |    not found     |         —         | unknown  |
  * | high            |   yes    |      found       | equals ANY listed | current  |
  * | high            |   yes    |      found       | unlisted, a newer | outdated |
- * |                 |          |                  | one is listed     |          |
+ * |                 |          |                  | one is listed (*) |          |
  * | high            |   yes    |      found       | newer than ALL    | unknown  |
  * | high            |   yes    |      found       |    unparseable    | unknown  |
+ *
+ * (*) When the manifest has the revision printed on USPTO's current PDF of
+ *     this code (listing source "pdf"), "newer" means newer than THAT. The
+ *     page's "Updated" date alone is not trusted for a negative verdict then.
  *
  * Non-negotiables encoded here (doc §4):
  *  - An old revision date NEVER by itself means outdated. SB/15A (07-14) and
@@ -133,13 +137,21 @@
       ]);
     }
 
+    // newest: newest listing overall. newestRef: the newest one we may call
+    // a form OUTDATED against. When we know the revision PRINTED on the PDF
+    // USPTO currently serves (source "pdf"), only those count, because the
+    // page's "Updated" date is not always a printed revision (AIA/123 is
+    // listed 06/2015 but USPTO's own PDF prints 08-12).
     var match = null;
     var newest = null;
+    var newestPdf = null;
     for (var i = 0; i < listings.length; i++) {
       var l = listings[i];
       if (compareRevisions(printed, l.revision) === 0 && !match) match = l;
       if (!newest || compareRevisions(l.revision, newest.revision) > 0) newest = l;
+      if (l.source === "pdf" && (!newestPdf || compareRevisions(l.revision, newestPdf.revision) > 0)) newestPdf = l;
     }
+    var newestRef = newestPdf || newest;
 
     // Row 4 — printed revision is one USPTO currently lists: current.
     if (match) {
@@ -169,7 +181,7 @@
 
     // Row 5 — not a listed revision AND a newer one is listed: outdated.
     // This is the ONLY path to a negative verdict.
-    if (compareRevisions(printed, newest.revision) < 0) {
+    if (compareRevisions(printed, newestRef.revision) < 0) {
       return verdict("outdated", [
         "A newer revision of " + code + " is listed on uspto.gov " +
           "(this form: rev " + printed + "; listed: rev " + listedText(listings) + ").",
@@ -178,6 +190,13 @@
     }
 
     // Row 6 — printed NEWER than everything listed: our data may be stale.
+    if (newestPdf) {
+      return verdict("unknown", [
+        "This " + code + " (rev " + printed + ") is not a listed revision, but it is " +
+          "newer than the copy USPTO currently serves (rev " + newestPdf.revision + ").",
+        "Verify against uspto.gov."
+      ]);
+    }
     return verdict("unknown", [
       "This " + code + " (rev " + printed + ") appears NEWER than the revision " +
         "in our data (rev " + newest.revision + ") — our data may be out of date.",
@@ -200,7 +219,7 @@
     for (var i = 0; i < src.length; i++) {
       var r = src[i] && src[i].revision;
       if (typeof r === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(r)) {
-        out.push({ revision: r, page: src[i].page });
+        out.push({ revision: r, page: src[i].page, source: src[i].source });
       }
     }
     return out;
