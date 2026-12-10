@@ -1,24 +1,30 @@
 #!/usr/bin/env node
-/* make-brand-icons.mjs — draws every toolbar icon as SVG, renders each to
- * 20x20 ARGB hex and writes core/src/brand-icons.js, plus the SVGs for the
- * install page (site/uspto-forms/img/).
+/* make-brand-icons.mjs — draws every toolbar icon and writes
+ * core/src/brand-icons.js (20x20 ARGB hex) plus SVG copies for the install
+ * page (site/uspto-forms/img/).
  *
- * Needs Playwright (Chromium) to rasterize. The output is committed, so the
- * normal build does not need a browser. Re-run after a design change:
- *     node scripts/make-brand-icons.mjs [--preview out.png]
+ * The check-button and USPTO-forms icons are PIXEL ART: Acrobat shows tool
+ * buttons at a fixed 20x20, where anti-aliased drawings turn to mush, so each
+ * pixel is placed by hand (Kieran, 2026-12-10: "blocky", centred marks,
+ * badge bottom right with no outline). The install-page SVGs are the same
+ * pixels scaled up. Only the Feedback bubble is a vector drawing, rendered
+ * with Playwright (Chromium).
  *
- * Check button (Kieran, 2026-12-10): a form page with a "USPTO" badge in the
- * lower left.
- *   none       grey page, black badge, the reduced Kolslaw mark in green
- *   current    green page and badge, green check (no logo)
- *   attention  yellow page and badge, clock hands
- *   outdated   red outline and badge, red X on the page
- *   withdrawn  red outline and badge, red cross through the whole page
+ * Check button: a form page. The large versions (install page) add a "USPTO"
+ * badge at the bottom right; the 20 px toolbar icons drop it (Kieran: "for
+ * the reduced versions lose the USPTO badge first").
+ *   none       grey page, black badge, the Kolslaw mark (micro size) in green
+ *   current    green page and badge, check
+ *   attention  yellow page and badge, clock
+ *   outdated   red page and badge, X
+ *   withdrawn  red page and badge, one red stroke through the page AND the
+ *              badge (like the end-of-village sign), with a light red
+ *              shadow stroke behind it
  *   unknown    grey page, black badge, grey "?"
- *   mixed      a second page behind, in the best result's colour; the front
- *              page shows the worst result
- * The Kolslaw mark appears ONLY on the grey "no form" icon and on Feedback:
- * never with a result.
+ *   mixed      the best result's page behind the worst result's page
+ * The Kolslaw mark appears ONLY on "none" and on Feedback, never with a result.
+ *
+ *     node scripts/make-brand-icons.mjs [--preview out.png]
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -29,172 +35,201 @@ const { chromium } = require("playwright");
 const here = path.dirname(new URL(import.meta.url).pathname);
 const OUT = path.join(here, "..", "core", "src", "brand-icons.js");
 const SITE_IMG = path.join(here, "..", "..", "site", "uspto-forms", "img");
-const SIZE = 20;
+const N = 20;
 
 const GREEN = "#2d5a1b"; // Kolslaw Green (brand mark only)
-const LEAF = "M32 79C30 56 40 34 60 17C75 38 66 64 32 79Z"; // micro-mark leaf
-// Reduced Kolslaw mark (ring + sprig on the curved stem), 100-unit grid.
-const REDUCED = `<circle cx="50" cy="50" r="45" fill="none" stroke="${GREEN}" stroke-width="10"/>` +
-  `<path d="M32 78.5C40 70 52 52 55 26" fill="none" stroke="${GREEN}" stroke-width="5" stroke-linecap="round"/>` +
-  `<path fill="${GREEN}" d="M40.62 68.38Q47.62 79.08 59.4 71.29Q50.53 60.3 40.62 68.38ZM40.62 68.38Q49.63 59.32 39.56 49.41Q30.66 60.38 40.62 68.38ZM49.49 53.98Q57.21 61.94 65.97 53.36Q56.6 45.45 49.49 53.98ZM49.49 53.98Q55.67 44.76 45.46 37.97Q39.67 48.79 49.49 53.98ZM54.73 38.53Q62.84 43.31 68.08 34.32Q58.63 29.96 54.73 38.53ZM54.73 38.53Q57.72 29.6 47.84 26.34Q45.53 36.49 54.73 38.53ZM55.25 26.08Q59.44 19.18 51.8 14.59Q47.95 22.63 55.25 26.08Z"/>`;
-
-// Verdict colours: [outline/mark, page fill, badge].
+const WHITE = "#FFFFFF";
 const C = {
-  none:      { line: "#80878D", fill: "#E4E7EA", badge: "#1A1A1A" },
-  unknown:   { line: "#80878D", fill: "#E4E7EA", badge: "#1A1A1A", mark: "#6B7379" },
+  none:      { line: "#7D858B", fill: "#E4E7EA", badge: "#1A1A1A" },
+  unknown:   { line: "#7D858B", fill: "#E4E7EA", badge: "#1A1A1A", mark: "#5F676D" },
   current:   { line: "#2E7D32", fill: "#E2F2E3", badge: "#2E7D32" },
-  attention: { line: "#E09B00", fill: "#FFF3CD", badge: "#E09B00" },
-  outdated:  { line: "#C62828", fill: "#FDE3E3", badge: "#C62828" },
-  withdrawn: { line: "#C62828", fill: "#FDE3E3", badge: "#C62828" }
+  attention: { line: "#D99100", fill: "#FFF1C2", badge: "#D99100" },
+  outdated:  { line: "#C62828", fill: "#FDE1E1", badge: "#C62828" },
+  withdrawn: { line: "#C62828", fill: "#FDE1E1", badge: "#C62828", shadow: "#F2A0A0" },
+  link:      { line: "#455A64", badge: "#1A1A1A" }
 };
 
-// Page: x 26-92, y 4-96, folded corner 20. Badge: lower left, over the page.
-function page(state, o = {}) {
-  const c = C[state];
-  const dx = o.dx || 0, dy = o.dy || 0;
-  const t = `translate(${dx} ${dy})`;
-  let s = `<g transform="${t}">`;
-  s += `<path d="M26 4H72L92 24V96H26Z" fill="${c.fill}" stroke="${c.line}" stroke-width="7" stroke-linejoin="round"/>`;
-  s += `<path d="M70 4V26H92" fill="none" stroke="${c.line}" stroke-width="6" stroke-linejoin="round"/>`;
-  // At 20 px the badge covers the bottom third, so the mark moves up.
-  if (!o.backOnly) s += MICRO_MODE ? `<g transform="translate(0 -9)">${mark(state)}</g>` : mark(state);
-  s += `</g>`;
-  return s;
+// ---- pixel canvas -----------------------------------------------------------
+const canvas = (n = N) => Array.from({ length: n }, () => new Array(n).fill(null));
+const put = (g, x, y, c) => { if (y >= 0 && y < g.length && x >= 0 && x < g.length) g[y][x] = c; };
+const upscale = (g, k) => { const o = canvas(g.length * k); g.forEach((r, y) => r.forEach((c, x) => {
+  for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) o[y * k + i][x * k + j] = c; })); return o; };
+function stamp(g, rows, x0, y0, c) {
+  rows.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === "X") put(g, x0 + x, y0 + y, c); }));
 }
 
-function mark(state) {
-  const c = C[state];
-  switch (state) {
-    case "none": // Kolslaw mark: reduced in the large drawing, micro at 20 px (brand size rule)
-      return MICRO_MODE
-        ? `<circle cx="59" cy="38" r="21" fill="${GREEN}"/><g transform="translate(38 17) scale(0.42)"><path fill="#fff" d="${LEAF}"/></g>`
-        : `<g transform="translate(36 15) scale(0.46)">${REDUCED}</g>`;
-    case "current":
-      return `<path d="M40 44L54 58L80 30" fill="none" stroke="${c.line}" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>`;
-    case "attention":
-      return `<circle cx="60" cy="42" r="19" fill="#fff" stroke="${c.line}" stroke-width="7"/>` +
-        `<path d="M60 31V42L69 48" fill="none" stroke="${c.line}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`;
-    case "outdated":
-      return `<path d="M46 26L76 56M76 26L46 56" stroke="${c.line}" stroke-width="11" stroke-linecap="round"/>`;
-    case "withdrawn": // crossed out: corner to corner, through the whole page
-      return `<path d="M26 4L92 96M92 4L26 96" stroke="${c.line}" stroke-width="9" stroke-linecap="round"/>`;
-    case "unknown":
-      return `<text x="60" y="61" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="50" fill="${c.mark}">?</text>`;
+// Page: outline + fill, folded corner (4 px) top right.
+const FOLD = 4;
+function page(g, x0, x1, y0, col, y1 = N - 1) {
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const dx = x - (x1 - FOLD), dy = y - y0;
+      if (dx > 0 && dy < dx) continue;                      // cut corner
+      const edge = x === x0 || x === x1 || y === y0 || y === y1 || (dx > 0 && dy === dx);
+      put(g, x, y, edge ? col.line : col.fill);
+    }
   }
-  return "";
+  // the folded flap
+  for (let k = 0; k <= FOLD; k++) { put(g, x1 - FOLD, y0 + k, col.line); put(g, x1 - FOLD + k, y0 + FOLD, col.line); }
 }
 
-function badge(state) {
-  const c = C[state];
-  return `<rect x="2" y="60" width="70" height="36" rx="7" fill="${c.badge}" stroke="#fff" stroke-width="3"/>` +
-    `<text x="37" y="86" text-anchor="middle" textLength="60" lengthAdjust="spacingAndGlyphs" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="25" fill="#fff">USPTO</text>`;
-}
-
-let MICRO_MODE = false;
-// At 20 px the badge is drawn pixel by pixel (paintBadge), so the SVG for the
-// raster leaves it out; the large drawing (install page) has it as vector.
-function stateIcon(state, raster) { return page(state) + (raster ? "" : badge(state)); }
-
-// Mixed PDF: best result's page peeks out behind; the front shows the worst.
-function mixedIcon(best, worst, raster) {
-  return `<g transform="translate(6 -2) scale(0.92)">${page(best, { backOnly: true })}</g>` +
-    `<g transform="translate(-4 6) scale(0.92)">${page(worst)}</g>` + (raster ? "" : badge(worst));
-}
-
-// 3x5 pixel letters: legible "USPTO" in a 20 px wide badge.
+// Badge (large icons only; Kieran: "for the reduced versions lose the USPTO
+// badge first", so the 20 px toolbar icons have none). Bottom right, no
+// outline, 3x5 pixel letters, on a 40 px grid. It sticks out past the
+// page's right edge (Kieran, 2026-12-10).
 const FONT = {
-  U: ["101", "101", "101", "101", "111"], S: ["111", "100", "111", "001", "111"],
-  P: ["111", "101", "111", "100", "100"], T: ["111", "010", "010", "010", "010"],
-  O: ["111", "101", "101", "101", "111"]
+  U: ["X.X", "X.X", "X.X", "X.X", "XXX"], S: ["XXX", "X..", "XXX", "..X", "XXX"],
+  P: ["XXX", "X.X", "XXX", "X..", "X.."], T: ["XXX", ".X.", ".X.", ".X.", ".X."],
+  O: ["XXX", "X.X", "X.X", "X.X", "XXX"]
 };
-/** Paint the badge (rows 13-19, full width) into an RGBA array, in place. */
-function paintBadge(rgba, color) {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.substr(i, 2), 16));
-  const set = (x, y, R, G, B, A) => { const i = (y * SIZE + x) * 4; rgba[i] = R; rgba[i + 1] = G; rgba[i + 2] = B; rgba[i + 3] = A; };
-  for (let y = 12; y < 20; y++) {
-    for (let x = 0; x < SIZE; x++) {
-      if (y === 12) { set(x, y, 255, 255, 255, 255); continue; } // white line above the badge
-      const corner = (x === 0 || x === SIZE - 1) && (y === 13 || y === 19);
-      set(x, y, r, g, b, corner ? 110 : 255);
-    }
-  }
-  const word = "USPTO";
-  for (let k = 0; k < word.length; k++) {
-    const glyph = FONT[word[k]], x0 = k * 4 + 1;
-    for (let gy = 0; gy < 5; gy++) for (let gx = 0; gx < 3; gx++) {
-      if (glyph[gy][gx] === "1") set(x0 + gx, 14 + gy, 255, 255, 255, 255);
-    }
-  }
+function badge(g, color) {
+  const n = g.length, x0 = n - 22, y0 = n - 9;
+  for (let y = y0; y < n - 1; y++) for (let x = x0; x < n - 1; x++) put(g, x, y, color);
+  put(g, x0, y0, null); put(g, n - 2, y0, null); put(g, x0, n - 2, null); put(g, n - 2, n - 2, null);
+  [..."USPTO"].forEach((ch, k) => stamp(g, FONT[ch], x0 + 1 + k * 4, y0 + 1, WHITE));
 }
 
-const svgs = {}, rasterSvgs = {}, badgeOf = {};
+// Marks, centred in the visible page (cols 3-16, rows 1-12 -> centre 9.5, 6.5).
+const MARK = {
+  current: ["........XX", ".......XX.", "XX....XX..", ".XX..XX...", "..XXXX....", "...XX....."],
+  outdated: ["XX....XX", "XXX..XXX", ".XXXXXX.", "..XXXX..", "..XXXX..", ".XXXXXX.", "XXX..XXX", "XX....XX"],
+  attention: ["..XXXX..", ".X....X.", "X..X...X", "X..X...X", "X..XXX.X", "X......X", ".X....X.", "..XXXX.."],
+  unknown: [".XXX.", "XX.XX", "...XX", "..XX.", "..XX.", ".....", "..XX."],
+  // Kolslaw micro mark: disc with one curved white leaf ("o" = leaf).
+  logo: ["..XXXXX..", ".XXXXoXX.", "XXXXoooXX", "XXXooooXX", "XXXoooXXX", "XXXoooXXX", "XXooXXXXX", ".XoXXXXX.", "..XXXXX.."]
+};
+function markAt(g, name, col, cx, cy) {
+  const rows = MARK[name];
+  const x0 = Math.round(cx - rows[0].length / 2), y0 = Math.round(cy - rows.length / 2);
+  rows.forEach((r, y) => [...r].forEach((ch, x) => {
+    if (ch === "X") put(g, x0 + x, y0 + y, col);
+    if (ch === "o") put(g, x0 + x, y0 + y, WHITE);
+  }));
+}
+
+// End-of-village stroke: lower left to upper right, 2 px, through page and
+// badge; a light red shadow stroke right behind it.
+function strike(g, col) {
+  const n = g.length, w = n / N * 2; // 2 px at 20, 4 px at 40
+  for (let i = 0; i < n; i++) for (let t = 0; t < w; t++) put(g, i + w / 2 + t, n - 1 - i + w / 2, col.shadow);
+  for (let i = 0; i < n; i++) for (let t = 0; t < w; t++) put(g, i + t, n - 1 - i, col.line);
+}
+
+// Toolbar size: page + mark, no badge. Large (install page): the same pixels
+// doubled, the badge at the bottom right, and the stroke drawn again on top.
+function stateIcon(state, large) {
+  let g = canvas(); const col = C[state];
+  // Large: the page moves left so the badge sticks out past its right edge.
+  const x0 = large ? 1 : 3;
+  page(g, x0, x0 + 13, 0, col);
+  const mark = { none: "logo", current: "current", attention: "attention", outdated: "outdated", unknown: "unknown" }[state];
+  if (mark) markAt(g, mark, state === "none" ? GREEN : (col.mark || col.line), x0 + 7, 10);
+  if (large) { g = upscale(g, 2); badge(g, col.badge); }
+  if (state === "withdrawn") strike(g, col);
+  return g;
+}
+
+function mixedIcon(best, worst, large) {
+  let g = canvas(); const b = C[best], w = C[worst];
+  const s = large ? -1 : 0;     // large: shift left so the badge sticks out
+  page(g, 5 + s, 18 + s, 0, b, 17);  // behind, up and right
+  page(g, 1 + s, 14 + s, 2, w);      // front
+  const mark = { current: "current", attention: "attention", outdated: "outdated", unknown: "unknown" }[worst];
+  if (mark) markAt(g, mark, w.mark || w.line, 8 + s, 11);
+  if (large) { g = upscale(g, 2); badge(g, w.badge); }
+  if (worst === "withdrawn") strike(g, w);
+  return g;
+}
+
+// USPTO forms: "open in browser" (box + arrow); the badge on the large one.
+function linkIcon(large) {
+  let g = canvas(); const col = C.link.line;
+  stamp(g, [
+    "..........XXXXXXX.",
+    "...........XXXXXX.",
+    "XXXXXXX.....XXXXX.",
+    "XX.........XXXXXX.",
+    "XX........XXX.XXX.",
+    "XX.......XXX...XX.",
+    "XX......XXX.....X.",
+    "XX.....XXX........",
+    "XX....XXX......XX.",
+    "XX.............XX.",
+    "XX.............XX.",
+    "XX.............XX.",
+    "XX.............XX.",
+    "XX.............XX.",
+    "XX.............XX.",
+    "XXXXXXXXXXXXXXXXX.",
+    "XXXXXXXXXXXXXXXXX.",
+  ], large ? 0 : 1, 1, col);
+  if (large) { g = upscale(g, 2); badge(g, C.link.badge); }
+  return g;
+}
+
+const toHex = (g) => g.flat().map((c) => c ? "FF" + c.slice(1).toUpperCase() : "00000000").join("");
+const toSvg = (g) => {
+  let r = "";
+  const n = g.length;
+  g.forEach((row, y) => row.forEach((c, x) => { if (c) r += `<rect x="${x}" y="${y}" width="1" height="1" fill="${c}"/>`; }));
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" width="${n}" height="${n}" shape-rendering="crispEdges">${r}</svg>`;
+};
+
+const grids = {};
 const STATES = ["none", "current", "attention", "outdated", "withdrawn", "unknown"];
 const RESULTS = ["withdrawn", "outdated", "unknown", "attention", "current"]; // worst -> best
-for (const s of STATES) {
-  svgs["state_" + s] = stateIcon(s);
-  MICRO_MODE = true; rasterSvgs["state_" + s] = stateIcon(s, true); MICRO_MODE = false;
-  badgeOf["state_" + s] = C[s].badge;
+for (const s of STATES) grids["state_" + s] = stateIcon(s);
+for (let w = 0; w < RESULTS.length; w++) for (let b = w + 1; b < RESULTS.length; b++) {
+  grids["mixed_" + RESULTS[b] + "_" + RESULTS[w]] = mixedIcon(RESULTS[b], RESULTS[w]);
 }
-for (let w = 0; w < RESULTS.length; w++) {
-  for (let b = w + 1; b < RESULTS.length; b++) {
-    const k = "mixed_" + RESULTS[b] + "_" + RESULTS[w];
-    svgs[k] = mixedIcon(RESULTS[b], RESULTS[w]);
-    MICRO_MODE = true; rasterSvgs[k] = mixedIcon(RESULTS[b], RESULTS[w], true); MICRO_MODE = false;
-    badgeOf[k] = C[RESULTS[w]].badge;
-  }
-}
-// Feedback: the Kolslaw mark as a speech bubble.
-svgs.feedback = `<path fill="${GREEN}" d="M50 4C76 4 96 22 96 44C96 66 76 84 50 84C44 84 38 83 33 81L8 96L16 72C8 64 4 55 4 44C4 22 24 4 50 4Z"/>` +
-  `<g transform="translate(50 44) scale(0.78) translate(-50 -48)"><path fill="#ffffff" d="${LEAF}"/></g>`;
-// USPTO forms: open in the browser (box with an arrow leaving it). Neutral slate.
-svgs.uspto = `<path d="M44 14H20A8 8 0 0 0 12 22V80A8 8 0 0 0 20 88H78A8 8 0 0 0 86 80V56" fill="none" stroke="#455A64" stroke-width="9" stroke-linecap="round"/>` +
-  `<path d="M60 12H88V40M86 14L46 54" fill="none" stroke="#455A64" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>`;
+grids.uspto = linkIcon();
 
-const wrap = (body, px) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="${px}" height="${px}">${body}</svg>`;
+const out = {};
+for (const [k, g] of Object.entries(grids)) out[k] = toHex(g);
 
+// Feedback: the Kolslaw mark as a speech bubble (vector, rendered).
+const LEAF = "M32 79C30 56 40 34 60 17C75 38 66 64 32 79Z";
+const feedbackSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="${N}" height="${N}">` +
+  `<path fill="${GREEN}" d="M50 4C76 4 96 22 96 44C96 66 76 84 50 84C44 84 38 83 33 81L8 96L16 72C8 64 4 55 4 44C4 22 24 4 50 4Z"/>` +
+  `<g transform="translate(50 44) scale(0.78) translate(-50 -48)"><path fill="#ffffff" d="${LEAF}"/></g></svg>`;
 const browser = await chromium.launch();
 const pg = await browser.newPage();
-const out = {};
+const rgba = await pg.evaluate(async ({ svg, N }) => {
+  const img = new Image();
+  img.src = "data:image/svg+xml;base64," + btoa(svg);
+  await img.decode();
+  const c = document.createElement("canvas"); c.width = c.height = N;
+  const g = c.getContext("2d"); g.drawImage(img, 0, 0, N, N);
+  return Array.from(g.getImageData(0, 0, N, N).data);
+}, { svg: feedbackSvg, N });
+let fh = "";
+for (let i = 0; i < rgba.length; i += 4) fh += [rgba[i + 3], rgba[i], rgba[i + 1], rgba[i + 2]].map((v) => v.toString(16).padStart(2, "0").toUpperCase()).join("");
+out.feedback = fh;
+
+// Install-page copies.
 fs.mkdirSync(SITE_IMG, { recursive: true });
 for (const f of fs.readdirSync(SITE_IMG)) if (/^button-.*\.svg$/.test(f)) fs.unlinkSync(path.join(SITE_IMG, f));
-for (const [name, body] of Object.entries(svgs)) {
-  const svg = wrap(body, SIZE);
-  const rsvg = wrap(rasterSvgs[name] || body, SIZE);
-  const rgba = await pg.evaluate(async ({ svg, SIZE }) => {
-    const img = new Image();
-    img.src = "data:image/svg+xml;base64," + btoa(svg);
-    await img.decode();
-    const c = document.createElement("canvas");
-    c.width = c.height = SIZE;
-    const g = c.getContext("2d");
-    g.drawImage(img, 0, 0, SIZE, SIZE);
-    return Array.from(g.getImageData(0, 0, SIZE, SIZE).data);
-  }, { svg: rsvg, SIZE });
-  if (badgeOf[name]) paintBadge(rgba, badgeOf[name]);
-  let hex = "";
-  for (let i = 0; i < rgba.length; i += 4) {
-    const [r, g, b, a] = rgba.slice(i, i + 4);
-    hex += [a, r, g, b].map((v) => v.toString(16).padStart(2, "0").toUpperCase()).join("");
-  }
-  out[name] = hex;
-  if (!name.startsWith("mixed_")) fs.writeFileSync(path.join(SITE_IMG, `button-${name.replace("state_", "")}.svg`), svg + "\n");
-}
-if (fs.existsSync(path.join(SITE_IMG, "button-none.svg"))) {
-  fs.writeFileSync(path.join(SITE_IMG, "button-mixed.svg"), wrap(svgs.mixed_current_outdated, SIZE) + "\n");
-}
+for (const s of STATES) fs.writeFileSync(path.join(SITE_IMG, `button-${s}.svg`), toSvg(stateIcon(s, true)) + "\n");
+fs.writeFileSync(path.join(SITE_IMG, "button-mixed.svg"), toSvg(mixedIcon("current", "outdated", true)) + "\n");
+fs.writeFileSync(path.join(SITE_IMG, "button-uspto.svg"), toSvg(linkIcon(true)) + "\n");
+fs.writeFileSync(path.join(SITE_IMG, "button-feedback.svg"), feedbackSvg + "\n");
 
 const pi = process.argv.indexOf("--preview");
 if (pi > 0) {
-  const show = ["state_none", "state_current", "state_attention", "state_outdated", "state_withdrawn",
-    "state_unknown", "mixed_current_outdated", "uspto", "feedback"];
-  const label = { state_none: "no form", state_current: "green", state_attention: "yellow",
-    state_outdated: "red", state_withdrawn: "red X", state_unknown: "grey ?",
-    mixed_current_outdated: "mixed", uspto: "USPTO forms", feedback: "Feedback" };
-  const html = `<body style="margin:12px;font:13px sans-serif;background:#f0f0f0"><table style="border-collapse:collapse">` +
-    show.map((n) => `<tr><td style="padding:6px 12px">${label[n]}</td>` +
-      `<td style="padding:6px"><img src="data:image/svg+xml;base64,${Buffer.from(wrap(svgs[n], SIZE)).toString("base64")}" style="width:20px;height:20px"></td>` +
-      `<td style="padding:6px"><canvas data-hex="${out[n]}" width="20" height="20" style="width:120px;height:120px;image-rendering:pixelated"></canvas></td>` +
-      `<td style="padding:6px"><img src="data:image/svg+xml;base64,${Buffer.from(wrap(svgs[n], 120)).toString("base64")}" style="width:120px;height:120px"></td></tr>`).join("") +
+  const large = { state_none: toSvg(stateIcon("none", true)), state_current: toSvg(stateIcon("current", true)),
+    state_attention: toSvg(stateIcon("attention", true)), state_outdated: toSvg(stateIcon("outdated", true)),
+    state_withdrawn: toSvg(stateIcon("withdrawn", true)), state_unknown: toSvg(stateIcon("unknown", true)),
+    mixed_current_outdated: toSvg(mixedIcon("current", "outdated", true)),
+    mixed_attention_withdrawn: toSvg(mixedIcon("attention", "withdrawn", true)), uspto: toSvg(linkIcon(true)) };
+  const show = [["state_none", "no form"], ["state_current", "green"], ["state_attention", "yellow"],
+    ["state_outdated", "red"], ["state_withdrawn", "no longer used"], ["state_unknown", "grey ?"],
+    ["mixed_current_outdated", "mixed"], ["mixed_attention_withdrawn", "mixed 2"], ["uspto", "USPTO forms"], ["feedback", "Feedback"]];
+  const html = `<body style="margin:12px;font:13px sans-serif;background:#f0f0f0"><table>` +
+    show.map(([k, l]) => `<tr><td style="padding:4px 12px">${l}</td>` +
+      `<td><canvas data-hex="${out[k]}" width="20" height="20"></canvas></td>` +
+      `<td style="background:#fff;padding:4px"><canvas data-hex="${out[k]}" width="20" height="20"></canvas></td>` +
+      `<td style="padding:4px"><canvas data-hex="${out[k]}" width="20" height="20" style="width:120px;height:120px;image-rendering:pixelated"></canvas></td>` +
+      `<td style="padding:4px">${large[k] ? large[k].replace(/width="40" height="40"/, 'width="120" height="120"') : ""}</td></tr>`).join("") +
     `</table></body>`;
   await pg.setContent(html);
   await pg.evaluate(() => {
@@ -208,7 +243,6 @@ if (pi > 0) {
       g.putImageData(d, 0, 0);
     }
   });
-  await pg.waitForTimeout(300);
   await pg.screenshot({ path: process.argv[pi + 1], fullPage: true });
 }
 await browser.close();
@@ -218,9 +252,9 @@ let js = `/* brand-icons.js — Kolslaw USPTO Form Status Checker (core)
  * GENERATED by scripts/make-brand-icons.mjs. Do not edit by hand.
  * 20x20 ARGB hex (4 bytes per pixel, rows top to bottom) for every toolbar
  * icon: state_<result> (form page + USPTO badge), mixed_<best>_<worst>,
- * uspto (open uspto.gov) and feedback (the Kolslaw mark in a bubble).
- * The Kolslaw mark appears only on state_none and feedback, never with a
- * result.
+ * uspto (open uspto.gov, with the badge) and feedback (the Kolslaw mark in a
+ * bubble). The Kolslaw mark appears only on state_none and feedback, never
+ * with a result.
  *
  * ES5 only: also runs inside the Acrobat JavaScript interpreter.
  */
