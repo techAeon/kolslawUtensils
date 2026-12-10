@@ -24,7 +24,7 @@ const FULL_BOX = [85.74, 83.71, 488, 488];
 const mark = {
   full: color => ({box: FULL_BOX, body: `<path fill="${color}" d="${FULL_D}"/>`}),
   reduced: color => simplified(color, {ring: 10, nodes: [0.22, 0.48, 0.74], sw: 3.4, lenBase: 20, lenTip: 14, tipLen: 15}),
-  micro: (color, fg = C.white) => simplified(color, {disc: true, fg, nodes: [0.3, 0.66], sw: 6, lenBase: 24, lenTip: 19, tipLen: 20}),
+  micro: (color, fg = C.white) => simplified(color, {disc: true, fg, nodes: [0.5], sw: 8, lenBase: 30, lenTip: 30, tipLen: 30, spread: 60, wide: 0.66}),
 };
 
 // Simplified sprig drawn on a 100 x 100 grid: a quadratic stem with pointed (vesica) leaves.
@@ -35,17 +35,17 @@ function simplified(color, o) {
     const dx = 2 * (1 - t) * (K[0] - B[0]) + 2 * t * (T[0] - K[0]), dy = 2 * (1 - t) * (K[1] - B[1]) + 2 * t * (T[1] - K[1]);
     return Math.atan2(dx, -dy) * 180 / Math.PI;
   };
-  const leaf = (bx, by, deg, len) => {
-    const a = deg * Math.PI / 180, dx = Math.sin(a), dy = -Math.cos(a), w = len * 0.5;
+  const leaf = (bx, by, deg, len, wide = 0.5) => {
+    const a = deg * Math.PI / 180, dx = Math.sin(a), dy = -Math.cos(a), w = len * wide;
     const mx = bx + dx * len * 0.45, my = by + dy * len * 0.45;
     return `M${n(bx)} ${n(by)}Q${n(mx - dy * w)} ${n(my + dx * w)} ${n(bx + dx * len)} ${n(by + dy * len)}Q${n(mx + dy * w)} ${n(my - dx * w)} ${n(bx)} ${n(by)}Z`;
   };
   let d = "";
   o.nodes.forEach((t, i) => {
     const [x, y] = at(t), a = angle(t), len = o.lenBase + (o.lenTip - o.lenBase) * (i / (o.nodes.length - 1 || 1));
-    d += leaf(x, y, a + 42, len) + leaf(x, y, a - 42, len);
+    d += leaf(x, y, a + (o.spread || 42), len, o.wide) + leaf(x, y, a - (o.spread || 42), len, o.wide);
   });
-  d += leaf(T[0], T[1] + o.tipLen * 0.35, angle(1), o.tipLen);
+  d += leaf(T[0], T[1] + o.tipLen * 0.35, angle(1), o.tipLen, o.wide);
   const fg = o.disc ? o.fg : color;
   const sprig = `<path d="M${B[0]} ${B[1]}Q${K[0]} ${K[1]} ${T[0]} ${T[1] + 2}" fill="none" stroke="${fg}" stroke-width="${o.sw}" stroke-linecap="round"/><path fill="${fg}" d="${d}"/>`;
   const base = o.disc ? `<circle cx="50" cy="50" r="50" fill="${color}"/>`
