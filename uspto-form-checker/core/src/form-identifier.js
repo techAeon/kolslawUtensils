@@ -164,7 +164,8 @@
   function identifyPage(pageText) {
     var out = { header: null, mentions: [] };
     if (typeof pageText !== "string" || !pageText) return out;
-    var hits = scanCodes(normalizeExtractedText(repairText(pageText)));
+    var text = normalizeExtractedText(repairText(pageText));
+    var hits = scanCodes(text);
     for (var i = 0; i < hits.length; i++) {
       var h = hits[i];
       if (h.rawRevision && !out.header) {
@@ -177,7 +178,73 @@
         pushUnique(out.mentions, h.code);
       }
     }
+    if (!out.header) {
+      // The form number may be in a font that does not extract at all, while
+      // the revision right before "Approved for use through" does (AIA/01 in
+      // PDF-XChange, Dec 2026). Keep the revision; the code is filled in
+      // later from the form's title or file name (resolveUnreadCodes).
+      var m = text.match(/\((\d{1,2})[\-\/](\d{2})\)\s*Approved\s*for\s*use\s*through/i);
+      if (m) {
+        var raw = "(" + m[1] + "-" + m[2] + ")";
+        out.header = { code: null, revision: revisionParser()(raw), printedRevision: m[1] + "-" + m[2] };
+      }
+    }
     return out;
+  }
+
+  /** "Declaration (37 CFR 1.63) For ..." -> "DECLARATION37CFR163FOR..." */
+  function squash(t) {
+    return String(t).replace(/\[[^\]]*\]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  }
+
+  /** "aia0001.pdf" -> "AIA/01", "sb0008a.pdf" -> "SB/08A", "pto2038.pdf" -> "PTO-2038". */
+  function codeFromFileName(name) {
+    var m = String(name || "").toLowerCase().match(/(?:^|[\/\\])(aia|sb)0*(\d+)([a-z]*)(?:[ _\-(].*)?\.pdf$/);
+    if (m) {
+      var n = m[2].length < 2 ? "0" + m[2] : m[2];
+      return m[1].toUpperCase() + "/" + n + m[3].toUpperCase();
+    }
+    m = String(name || "").toLowerCase().match(/(?:^|[\/\\])(ptol?)-?(\d+)([a-z]*)(?:[ _\-(].*)?\.pdf$/);
+    return m ? m[1].toUpperCase() + "-" + m[2] + m[3].toUpperCase() : null;
+  }
+
+  /**
+   * Fill in forms whose revision was read but whose code was not
+   * (code === null), in this order:
+   *   1. the form's title printed on its first page, matched against the
+   *      titles in the form list (longest matching title wins; titles under
+   *      25 letters are ignored as too generic);
+   *   2. the PDF's file name, when it follows USPTO's naming (aia0001.pdf).
+   * Forms that stay unresolved are moved to unreadablePages.
+   * @param {object} found - identifyForms() result; modified in place.
+   * @param {string[]} pageTexts
+   * @param {object|null} manifest - a form list with titles.
+   * @param {string} [fileName]
+   */
+  function resolveUnreadCodes(found, pageTexts, manifest, fileName) {
+    var forms = found.forms, keep = [];
+    for (var i = 0; i < forms.length; i++) {
+      var f = forms[i];
+      if (f.code) { keep.push(f); continue; }
+      var page = squash(pageTexts[f.pages[0] - 1] || "");
+      var best = null, bestLen = 0;
+      var list = manifest && manifest.forms ? manifest.forms : [];
+      for (var j = 0; j < list.length; j++) {
+        var t = list[j] && list[j].title ? squash(list[j].title) : "";
+        if (t.length < 25 || /^USPTOFORM/.test(t)) continue;
+        if (t.length > bestLen && page.indexOf(t) >= 0) {
+          best = String(list[j].code).replace(/ .*$/, "").toUpperCase(); // "SB/08 – Patent Center" -> "SB/08"
+          bestLen = t.length;
+        }
+      }
+      if (best) { f.code = best; f.codeSource = "title"; keep.push(f); continue; }
+      var fromName = codeFromFileName(fileName);
+      if (fromName && i === 0) { f.code = fromName; f.codeSource = "file name"; keep.push(f); continue; }
+      for (var k = 0; k < f.pages.length; k++) found.unreadablePages.push(f.pages[k]);
+    }
+    found.forms = keep;
+    found.unreadablePages.sort(function (a, b) { return a - b; });
+    return found;
   }
 
   /**
@@ -198,7 +265,8 @@
       var page = identifyPage(pageTexts[p]);
       for (var k = 0; k < page.mentions.length; k++) pushUnique(result.mentions, page.mentions[k]);
       var h = page.header;
-      if (h && current && current.code === h.code && current.printedRevision === h.printedRevision) {
+      if (h && current && (current.code === h.code || h.code === null) &&
+          current.printedRevision === h.printedRevision) {
         current.pages.push(p + 1);
       } else if (h) {
         current = { code: h.code, revision: h.revision, printedRevision: h.printedRevision, pages: [p + 1] };
@@ -226,6 +294,7 @@
     var none = { code: null, revision: null, confidence: "none" };
     if (typeof documentText !== "string" || !documentText) return none;
     var r = identifyForms(documentText.split("\f"));
+    resolveUnreadCodes(r, documentText.split("\f"), null, null);
     if (r.forms.length === 0) {
       return r.mentions.length
         ? { code: null, revision: null, confidence: "unreadable", mentions: r.mentions }
@@ -244,6 +313,8 @@
   NS.identifyForm = identifyForm;
   NS.identifyForms = identifyForms;
   NS.identifyPage = identifyPage;
+  NS.resolveUnreadCodes = resolveUnreadCodes;
+  NS.codeFromFileName = codeFromFileName;
   NS.normalizeExtractedText = normalizeExtractedText;
   NS.repairText = repairText;
 
@@ -251,6 +322,7 @@
     module.exports = {
       identifyForm: identifyForm, identifyForms: identifyForms,
       identifyPage: identifyPage, normalizeExtractedText: normalizeExtractedText,
+      resolveUnreadCodes: resolveUnreadCodes, codeFromFileName: codeFromFileName,
       repairText: repairText
     };
   }

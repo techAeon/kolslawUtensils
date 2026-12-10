@@ -12,7 +12,9 @@
  *   T0.2 — Net.HTTP trusted fetch on Acrobat Pro; clean failure in Reader
  * Until those pass, treat every runtime call below as provisional.
  *
- * UI (v0.3): clicking the button checks every form in the PDF and shows a
+ * UI (v0.4): the button recolours on its own for the document in focus
+ * (local list only, no popup; see kolslawOnFocus). Clicking it checks every
+ * form in the PDF and shows a
  * popup listing each form, its pages, the revision read from it and the
  * verdict. The button is then re-registered with a coloured icon (see
  * core/src/button-icon.js). Swapping icons by remove + add is the portable
@@ -71,7 +73,8 @@ function kolslawSaveList(m) {
     var forms = [];
     for (var i = 0; i < m.forms.length; i++) {
       var f = m.forms[i];
-      forms.push({ code: f.code, currentRevision: f.currentRevision, listed: f.listed });
+      // Titles are kept: they identify forms whose number cannot be read.
+      forms.push({ code: f.code, title: f.title, currentRevision: f.currentRevision, listed: f.listed });
     }
     global[KOLSLAW_SAVED_KEY] = JSON.stringify({ schemaVersion: 1, generatedAt: m.generatedAt, forms: forms });
     global.setPersistent(KOLSLAW_SAVED_KEY, true);
@@ -204,7 +207,10 @@ function kolslawSetButton(result) {
     cLabel: KOLSLAW.buttonLabel(result),
     cTooltext: tip,
     cExec: "kolslawRunCheck(event.target);",
-    cEnable: "event.rc = (event.target != null);",
+    // cEnable runs whenever the app refreshes its toolbar, including when a
+    // different document comes into focus: that is what recolours the
+    // button for the document in front without a click.
+    cEnable: "event.rc = (event.target != null); kolslawOnFocus(event.target);",
     nPos: 0
   };
   try { app.removeToolButton({ cName: KOLSLAW_BUTTON }); } catch (e0) {}
@@ -232,11 +238,8 @@ function kolslawRunCheck(targetDoc) {
     return;
   }
 
-  var pages = kolslawExtractPages(doc, 60);
-  var found = KOLSLAW.identifyForms(pages);
-  var ombFor = function (pageNums) {
-    return KOLSLAW.parseOmb(pages[pageNums[0] - 1] || "");
-  };
+  var c = kolslawCheckLocal(doc);
+  var found = c.found, ombFor = c.ombFor;
 
   var show = function (result) {
     kolslawSetButton(result);
@@ -261,21 +264,80 @@ function kolslawRunCheck(targetDoc) {
     }
   };
 
-  // Local first: live list already fetched this session, else saved/built-in.
-  var local = kolslawManifestFetched ? kolslawManifestCache : kolslawLocalList();
-  var result = KOLSLAW.evaluateDocument(found, local, new Date(), ombFor);
+  var result = c.result;
   var undecided = false;
   for (var i = 0; i < result.items.length; i++) {
     if (result.items[i].verdict.state === "unknown") undecided = true;
   }
-  if (kolslawManifestFetched || (!undecided && kolslawListAgeDays(local) <= KOLSLAW_REFRESH_DAYS)) {
+  if (kolslawManifestFetched || (!undecided && kolslawListAgeDays(c.list) <= KOLSLAW_REFRESH_DAYS)) {
+    kolslawRemember(doc, result);
     show(result);
     return;
   }
   // Undecided locally (or the local list is old): ask kolslaw.com once.
   kolslawFetchManifest(function (live) {
-    show(live ? KOLSLAW.evaluateDocument(found, live, new Date(), ombFor) : result);
+    var r = live ? kolslawEvaluate(c, live) : result;
+    kolslawRemember(doc, r);
+    show(r);
   });
+}
+
+// ---- Shared by the click and the automatic check -----------------------------
+function kolslawDocKey(doc) {
+  try { return String(doc.path || doc.documentFileName); } catch (e) { return null; }
+}
+
+function kolslawEvaluate(c, list) {
+  // Re-identify for this list: a form whose number could not be read is
+  // matched by its title against this list's titles.
+  var found = KOLSLAW.identifyForms(c.pages);
+  KOLSLAW.resolveUnreadCodes(found, c.pages, list || KOLSLAW.SNAPSHOT_MANIFEST, c.fileName);
+  c.found = found;
+  return KOLSLAW.evaluateDocument(found, list, new Date(), c.ombFor);
+}
+
+/** Read the document and judge it with the list already on this computer. */
+function kolslawCheckLocal(doc) {
+  var c = { pages: kolslawExtractPages(doc, 60), fileName: "" };
+  try { c.fileName = String(doc.documentFileName || ""); } catch (e) {}
+  c.ombFor = function (pageNums) { return KOLSLAW.parseOmb(c.pages[pageNums[0] - 1] || ""); };
+  c.list = kolslawManifestFetched ? kolslawManifestCache : kolslawLocalList();
+  c.result = kolslawEvaluate(c, c.list);
+  return c;
+}
+
+// ---- Automatic colour for the document in focus -------------------------------
+// No network here, ever: only the local list. Results are remembered per
+// file, so switching back and forth between tabs is instant.
+var kolslawVerdicts = {};
+var kolslawFocusKey = null;
+var kolslawFocusDoc = null;
+
+function kolslawRemember(doc, result) {
+  var key = kolslawDocKey(doc);
+  if (key) kolslawVerdicts[key] = result;
+}
+
+function kolslawOnFocus(doc) {
+  var key = doc ? kolslawDocKey(doc) : "";
+  if (key === kolslawFocusKey) return;          // cheap: runs on every toolbar refresh
+  kolslawFocusKey = key;
+  kolslawFocusDoc = doc;
+  // Re-registering the button from inside its own cEnable is not safe, so
+  // do the work a moment later.
+  try { app.setTimeOut("kolslawAutoCheck()", 300); } catch (e) {}
+}
+
+function kolslawAutoCheck() {
+  var doc = kolslawFocusDoc;
+  if (!doc) { kolslawSetButton(null); return; }
+  var key = kolslawDocKey(doc);
+  var result = key && kolslawVerdicts[key];
+  if (!result) {
+    try { result = kolslawCheckLocal(doc).result; } catch (e) { result = null; }
+    if (result) kolslawRemember(doc, result);
+  }
+  kolslawSetButton(result);
 }
 
 // ---- Phase 0 diagnostic (run from the JavaScript console, Ctrl+J) --------
@@ -292,6 +354,9 @@ function kolslawDiagnose(doc) {
     console.println("Page " + (p + 1) + ": " + JSON.stringify(KOLSLAW.identifyPage(pages[p])));
   }
   console.println("identifyForms: " + JSON.stringify(KOLSLAW.identifyForms(pages)));
+  var c = kolslawCheckLocal(doc);
+  console.println("After title/file-name lookup: " + JSON.stringify(c.found));
+  console.println("Verdict with the local list: " + c.result.state);
   var snap = KOLSLAW.SNAPSHOT_MANIFEST;
   var saved = kolslawSavedList();
   console.println("Built-in list: " + (snap ? (snap.forms.length + " forms, generated " + snap.generatedAt) : "none"));

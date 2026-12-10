@@ -25,7 +25,7 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const here = path.dirname(new URL(import.meta.url).pathname);
-const { identifyForms, identifyPage } = require(path.join(here, "../core/src/form-identifier.js"));
+const { identifyForms, identifyPage, resolveUnreadCodes } = require(path.join(here, "../core/src/form-identifier.js"));
 const { evaluateDocument } = require(path.join(here, "../core/src/status-evaluator.js"));
 const { addPdfRevisions, validateManifest } = require(path.join(here, "../scraper/src/manifest.js"));
 const { parseOmb } = require(path.join(here, "../core/src/omb-parser.js"));
@@ -104,7 +104,10 @@ async function worker() {
       const data = await get(url, true);
       const { pages, info } = await extractPages(data);
       Object.assign(r, info);
-      const found = identifyForms(pages);
+      // As the plugin does; the file name is NOT passed, so a header that
+      // can't be read is only rescued by its title (USPTO names every file
+      // after its form, which would hide extraction problems here).
+      const found = resolveUnreadCodes(identifyForms(pages), pages, manifest, null);
       r.found = found;
       r.pages = pages;
       const d = evaluateDocument(found, manifest, new Date(), ombFor(pages));

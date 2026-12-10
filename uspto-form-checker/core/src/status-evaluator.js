@@ -383,7 +383,14 @@
     found = found || { forms: [], unreadablePages: [], mentions: [] };
     var items = [];
     var lines = [];
-    var forms = found.forms || [];
+    // Forms whose code is still unknown (resolveUnreadCodes not run, or it
+    // found nothing) are reported as unreadable, never guessed.
+    var forms = [];
+    var unreadExtra = [];
+    for (var u = 0; u < (found.forms || []).length; u++) {
+      if (found.forms[u].code) forms.push(found.forms[u]);
+      else unreadExtra = unreadExtra.concat(found.forms[u].pages);
+    }
     for (var i = 0; i < forms.length; i++) {
       var f = forms[i];
       var v = evaluate({ code: f.code, revision: f.revision, confidence: "high" },
@@ -394,6 +401,7 @@
       lines.push(
         (forms.length > 1 ? (i + 1) + ". " : "") +
         printedCode(f.code) + " (" + pagesText(f.pages) + ")\n" +
+        (f.codeSource ? "   Form number not readable in this PDF; identified from its " + f.codeSource + ".\n" : "") +
         "   Revision read from the form: " + (f.printedRevision || "none") +
         (words ? " = " + words : "") + "\n" +
         "   " + v.state.toUpperCase() + ": " + v.reasons.join(" ")
@@ -401,7 +409,7 @@
     }
 
     var state;
-    var unread = found.unreadablePages || [];
+    var unread = (found.unreadablePages || []).concat(unreadExtra).sort(function (a, b) { return a - b; });
     if (unread.length) {
       lines.push(
         (forms.length ? "Also: " : "") + pagesText(unread) +

@@ -12,9 +12,10 @@ const path = require("node:path");
 const BUNDLE = fs.readFileSync(
   path.join(__dirname, "..", "..", "..", "site", "uspto-forms", "kolslaw-uspto-form-checker.js"), "utf8");
 
-function fakeDoc(pages) {
+function fakeDoc(pages, name) {
   const words = pages.map((p) => p.split(/\s+/).filter(Boolean));
   return {
+    path: "/C/forms/" + (name || "doc.pdf"), documentFileName: name || "doc.pdf",
     numPages: pages.length,
     getPageNumWords: (p) => words[p].length,
     getPageNthWord: (p, w) => words[p][w]
@@ -38,7 +39,7 @@ function load({ http, saved }) {
   let fetches = 0;
   const countingNet = { HTTP: { request(o) { fetches++; return Net.HTTP.request(o); } } };
   const fn = new Function("app", "Net", "SOAP", "util", "console", "global", "module", "require",
-    BUNDLE + "\nreturn { KOLSLAW, kolslawRunCheck };");
+    BUNDLE + "\nreturn { KOLSLAW, kolslawRunCheck, kolslawOnFocus, kolslawAutoCheck };");
   const api = fn.call({}, app, countingNet, util, util, { println() {} }, glob, undefined, undefined);
   return { ...api, alerts, buttons, glob, persisted, fetches: () => fetches };
 }
@@ -123,4 +124,31 @@ test("glue: mixed PDF -> one line per form and a split button", () => {
   assert.match(g.alerts[0].cMsg, /3\. PTO\/AIA\/01 \(pages 4-5\)/);
   const btn = g.buttons[g.buttons.length - 1];
   assert.equal(btn.cLabel, "USPTO Forms: 3 found, 1 outdated");
+});
+
+test("glue: AIA/01 whose form number doesn't extract (PDF-XChange) -> identified by title, CURRENT", () => {
+  const g = load({ http() { throw new Error("blocked"); } });
+  g.kolslawRunCheck(fakeDoc([
+    "PTO/ \u25A1\u25A1\u25A1 (06-12) Approved for use through 11/30/2027. OMB 0651-0032 DECLARATION (37 CFR 1.63) FOR " +
+    "UTILITY OR DESIGN APPLICATION USING AN APPLICATION DATA SHEET (37 CFR 1.76) ... (PTO/AIA/14 or equivalent) " +
+    "form PTO-2038 submitted for payment purposes", "Privacy Act Statement PTO-9199"], "Declaration.pdf"));
+  assert.match(g.alerts[0].cTitle, /PTO\/AIA\/01: CURRENT$/);
+  assert.match(g.alerts[0].cMsg, /identified from its title/);
+});
+
+test("glue: button recolours for the document in focus, without a click and without network", () => {
+  const g = load({ http() { throw new Error("should not be called"); } });
+  const good = fakeDoc(["PTO/SB/08 (03-26) Approved for use through 11/30/2027."], "good.pdf");
+  const old = fakeDoc(["PTO/SB/08a (01-10) Approved for use through 07/31/2012."], "old.pdf");
+  g.kolslawOnFocus(good); g.kolslawAutoCheck();
+  assert.equal(g.buttons[g.buttons.length - 1].cLabel, "USPTO Form: Current");
+  g.kolslawOnFocus(old); g.kolslawAutoCheck();
+  assert.equal(g.buttons[g.buttons.length - 1].cLabel, "USPTO Form: Outdated");
+  const n = g.buttons.length;
+  g.kolslawOnFocus(old);                       // same doc again: no work
+  assert.equal(g.buttons.length, n);
+  g.kolslawOnFocus(null); g.kolslawAutoCheck();
+  assert.equal(g.buttons[g.buttons.length - 1].cLabel, "USPTO Form Check");
+  assert.equal(g.fetches(), 0);
+  assert.equal(g.alerts.length, 0);            // automatic checks never pop up
 });

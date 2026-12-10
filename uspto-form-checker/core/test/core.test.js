@@ -459,8 +459,9 @@ test("AIA/01 whose header font does not extract => unknown 'could not read', not
   const page1 = "PTO/$,$ (06-12) Approved for use through /3/20. ... Use an additional " +
     "PTO/A,$ form ... (PTO/$,$/14 or equivalent) ... form PTO-2038 submitted for payment";
   const r = identifyForms([page1]);
-  assert.equal(r.forms.length, 0);
-  assert.deepEqual(r.unreadablePages, [1]);
+  assert.equal(r.forms.length, 1);
+  assert.equal(r.forms[0].code, null);       // revision read, code not
+  assert.equal(r.forms[0].printedRevision, "06-12");
   const d = evaluateDocument(r, IDS_MANIFEST, DEC);
   assert.equal(d.state, "unknown");
   assert.match(d.message, /could not read a form number/i);
@@ -605,4 +606,44 @@ test("parseOmb reads approval dates as extracted from real USPTO PDFs", () => {
   assert.equal(parseOmb("Approved for use through   11 /3 0 /20 2 7 . OMB 0651-0031").expiryDate, "2027-11-30");
   assert.equal(parseOmb("A pproved for use through   1 0 /31/202 6 . OMB 0651-00 6 3").expiryDate, "2026-10-31");
   assert.equal(parseOmb("Approved for use through   \u0014\u0014 /3 \u0013 /20 \u0015 \u001a . OMB").expiryDate, "2027-11-30");
+});
+
+const { resolveUnreadCodes, codeFromFileName } = require("../src/form-identifier.js");
+const FULL_SNAPSHOT = require("../../data/manifest-snapshot.json");
+
+// What PDF-XChange gives for aia0001.pdf (Dec 2026): the form number's font
+// does not extract, the revision, approval line and title do.
+const AIA01_XCHANGE = "PTO/ ☐☐☐☐☐☐ (06-12) Approved for use through 11/30/2027. OMB 0651-0032 " +
+  "U.S. Patent and Trademark Office; U.S. DEPARTMENT OF COMMERCE ... DECLARATION (37 CFR 1.63) FOR " +
+  "UTILITY OR DESIGN APPLICATION USING AN APPLICATION DATA SHEET (37 CFR 1.76) Title of Invention ... " +
+  "application data sheet (PTO/AIA/14 or equivalent) ... form PTO-2038 submitted for payment purposes";
+
+test("AIA/01 with unreadable form number: identified from its printed title", () => {
+  const pages = [AIA01_XCHANGE, "Privacy Act Statement"];
+  const r = resolveUnreadCodes(identifyForms(pages), pages, FULL_SNAPSHOT, "Declaration.pdf");
+  assert.equal(r.forms.length, 1);
+  assert.equal(r.forms[0].code, "AIA/01");   // not AIA/01 Translations, not AIA/08
+  assert.equal(r.forms[0].codeSource, "title");
+  const d = evaluateDocument(r, FULL_SNAPSHOT, DEC, () => parseOmb(AIA01_XCHANGE));
+  assert.equal(d.state, "current");
+  assert.match(d.message, /identified from its title/);
+  assert.match(d.message, /Revision read from the form: 06-12 = June 2012/);
+});
+
+test("unreadable form number and no title match: falls back to USPTO file name, else unreadable", () => {
+  const page = "PTO/ ☐☐☐ (06-12) Approved for use through 11/30/2027. Something untitled";
+  const a = resolveUnreadCodes(identifyForms([page]), [page], FULL_SNAPSHOT, "C:\\x\\aia0001.pdf");
+  assert.equal(a.forms[0].code, "AIA/01");
+  assert.equal(a.forms[0].codeSource, "file name");
+  const b = resolveUnreadCodes(identifyForms([page]), [page], FULL_SNAPSHOT, "my declaration.pdf");
+  assert.equal(b.forms.length, 0);
+  assert.deepEqual(b.unreadablePages, [1]);
+});
+
+test("codeFromFileName follows USPTO's file naming", () => {
+  assert.equal(codeFromFileName("aia0001.pdf"), "AIA/01");
+  assert.equal(codeFromFileName("sb0008a.pdf"), "SB/08A");
+  assert.equal(codeFromFileName("aia0123.pdf"), "AIA/123");
+  assert.equal(codeFromFileName("sb0008pc (2).pdf"), "SB/08PC");
+  assert.equal(codeFromFileName("updated_IDS.pdf"), null);
 });
