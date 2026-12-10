@@ -20,7 +20,7 @@ test("A module keeps only its own controls, name and ID", () => {
   const xml = renderManifest(template, byKey("tc-converter"), prod);
   assert.deepEqual(controls(xml), ["ConvertChangesV2", "ConvertMenu23", "CopyMarkdownV2", "CheckStatusesV3", "ClaimStatusV3", "ConverterPaneV3"]);
   assert.match(xml, /https:\/\/utensils\.kolslaw\.com\/word\/converter\.html/);
-  assert.match(xml, /<DisplayName DefaultValue="Kolslaw TC Converter" \/>/);
+  assert.match(xml, /<DisplayName DefaultValue="Patent Claim Amendment Converter" \/>/);
   assert.match(xml, /<Id>ac02ec34-b4cc-4834-b88a-bb13b5fdcb2c<\/Id>/);
   assert.match(xml, /https:\/\/utensils\.kolslaw\.com\/word\/commands\.html/);
 });
@@ -68,7 +68,43 @@ test("Add-in pages resolve their files under /word/, not the old kolslaw.com pat
 test("TC Converter uses its own app icon; other modules keep the Kolslaw mark", () => {
   const tc = renderManifest(template, byKey("tc-converter"), prod);
   assert.match(tc, /<IconUrl DefaultValue="https:\/\/utensils\.kolslaw\.com\/word\/icon-tcapp-32\.png" \/>/);
-  assert.match(tc, /<HighResolutionIconUrl DefaultValue="https:\/\/utensils\.kolslaw\.com\/word\/icon-tcapp-80\.png" \/>/);
-  assert.doesNotMatch(tc, /\/word\/icon-(16|32|80)\.png/);
+  assert.match(tc, /<HighResolutionIconUrl DefaultValue="https:\/\/utensils\.kolslaw\.com\/word\/icon-tcapp-64\.png" \/>/);
+  assert.doesNotMatch(tc, /\/word\/icon-(16|32|64|80)\.png/);
   assert.match(renderManifest(template, byKey("suite"), prod), /\/word\/icon-32\.png/);
+});
+
+// AppSource checks these before a person ever opens the add-in.
+test("Manifests meet the AppSource basics", () => {
+  for (const module of buildableModules(list)) {
+    const xml = renderManifest(template, module, prod);
+    const at = name => xml.match(new RegExp("<" + name + " DefaultValue=\"([^\"]*)\""))[1];
+    assert.ok(at("DisplayName").length <= 125, module.key + " name");
+    assert.ok(at("Description").length <= 250, module.key + " description");
+    assert.equal(at("SupportUrl"), "https://utensils.kolslaw.com/support/");
+    assert.match(at("HighResolutionIconUrl"), /-64\.png$/, module.key + " high-resolution icon is 64 px");
+    assert.match(xml, /<ProviderName>Kolslaw<\/ProviderName>/);
+    assert.match(xml, /<Version>\d+\.\d+\.\d+\.\d+<\/Version>/);
+    assert.doesNotMatch(xml, /DefaultValue="http:\/\//, module.key + " uses HTTPS only");
+  }
+  const tc = renderManifest(template, byKey("tc-converter"), prod);
+  assert.match(tc, /<SourceLocation DefaultValue="https:\/\/utensils\.kolslaw\.com\/word\/converter\.html\?v=240" \/>/);
+});
+
+test("Every icon file a manifest names exists at the size its name says", () => {
+  for (const module of buildableModules(list)) {
+    const xml = renderManifest(template, module, prod);
+    for (const [, file, px] of xml.matchAll(/utensils\.kolslaw\.com\/word\/(icon-[\w-]*?(\d+)\.png)/g)) {
+      const png = readFileSync(new URL("../word/" + file, import.meta.url));
+      assert.equal(png.readUInt32BE(16), Number(px), file + " width");
+      assert.equal(png.readUInt32BE(20), Number(px), file + " height");
+    }
+  }
+});
+
+test("The support, privacy and terms pages exist and name the add-in", () => {
+  for (const page of ["support", "privacy", "terms"]) {
+    const html = readFileSync(new URL(`../site/${page}/index.html`, import.meta.url), "utf8");
+    assert.match(html, /Patent Claim Amendment Converter/, page);
+    assert.doesNotMatch(html, /KolsLaw|2SPL/, page);
+  }
 });

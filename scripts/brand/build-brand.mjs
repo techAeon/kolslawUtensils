@@ -250,6 +250,9 @@ if (process.argv.includes("--png")) {
   const word = join(root, "word");
   for (const px of [16, 32, 80]) {
     for (const [name, body] of Object.entries(command)) await rasterTo(iconSvg(body), px, join(word, `icon-${name}-${px}.png`));
+  }
+  // App icons also need 64 px: the manifest's HighResolutionIconUrl (AppSource checks the size).
+  for (const px of [16, 32, 64, 80]) {
     await rasterTo(pick(px), px, join(word, `icon-${px}.png`));
     await rasterTo(tcApp(px), px, join(word, `icon-tcapp-${px}.png`));
   }
