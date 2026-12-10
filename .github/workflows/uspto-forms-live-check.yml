@@ -39,15 +39,36 @@ jobs:
         working-directory: uspto-form-checker
         run: npm i --no-save --no-package-lock pdfjs-dist@4.10.38
 
-      - name: Scrape the live USPTO form lists
-        working-directory: uspto-form-checker
+      - name: Download the live USPTO form lists (kept as artifact for debugging)
         run: |
-          mkdir -p ../live-check
-          node scraper/src/index.js --out ../live-check/live-manifest.json
+          mkdir -p live-check/pages
+          UA="Kolslaw-Form-Status-Checker live test (+https://utensils.kolslaw.com)"
+          curl -fsSL -A "$UA" -o live-check/pages/forms.html https://www.uspto.gov/patents/apply/forms
+          curl -fsSL -A "$UA" -o live-check/pages/pre-2012-forms.html https://www.uspto.gov/patents/apply/forms/pre-2012-forms
+
+      - name: Scrape them into a manifest
+        id: scrape
+        working-directory: uspto-form-checker
+        # If the pre-2012 page no longer parses, still test the forms against
+        # the main page, and fail the run at the end so it is not missed.
+        run: |
+          set +e
+          node scraper/src/index.js --from-files ../live-check/pages/forms.html ../live-check/pages/pre-2012-forms.html \
+            --out ../live-check/live-manifest.json
+          code=$?
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          if [ $code -ne 0 ] && [ $code -ne 2 ]; then
+            echo "::error::Scraper exit $code on the live pages; testing against the main page only"
+            node scraper/src/index.js --from-files ../live-check/pages/forms.html --out ../live-check/live-manifest.json
+          fi
 
       - name: Check every form PDF on the USPTO forms page
         working-directory: uspto-form-checker
         run: node scripts/live-forms-check.mjs --manifest ../live-check/live-manifest.json --out ../live-check
+
+      - name: Fail if the scraper could not read both pages
+        if: steps.scrape.outputs.exit_code != '0' && steps.scrape.outputs.exit_code != '2'
+        run: exit 1
 
       - name: Report
         if: always()
