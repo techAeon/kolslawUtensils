@@ -603,9 +603,8 @@ KOLSLAW.SNAPSHOT_MANIFEST = {"schemaVersion":1,"generatedAt":"2026-12-10T09:56:3
     var entry = findByCode(manifest, code);
     if (manifest.builtIn) {
       staleNote = (staleNote ? staleNote + "; " : "") +
-        "checked against the form list " + (manifest.localLabel || "built into this plugin") +
-        (manifest.generatedAt ? " (" + String(manifest.generatedAt).slice(0, 10) + ")" : "") +
-        " because the live list could not be fetched";
+        "Checked against the form list " + (manifest.localLabel || "built into this plugin") +
+        (manifest.generatedAt ? " (" + String(manifest.generatedAt).slice(0, 10) + ")" : "");
     }
 
     // Row 3 — code not listed. Unknown, NEVER "retired".
@@ -651,7 +650,7 @@ KOLSLAW.SNAPSHOT_MANIFEST = {"schemaVersion":1,"generatedAt":"2026-12-10T09:56:3
       if (compareRevisions(printed, newest.revision) < 0) {
         var reasonsB = [
           passed + ", and a newer revision of " + code + " is listed on uspto.gov " +
-            "(this form: rev " + printed + "; listed: rev " + listedText(listings) + ").",
+            "(this form: rev " + printed + "; newest listed: rev " + newest.revision + ").",
           "Download the current version from uspto.gov before filing."
         ];
         if (match && match.page === "pre-2012") {
