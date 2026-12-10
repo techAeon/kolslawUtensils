@@ -18,7 +18,25 @@ real machine, so the next person knows where things stand.
 | Real form PDFs are static, not XFA | Fetched 12 forms from uspto.gov (SB/453, AIA/14, SB/15A, SB/07, SB/17, PTO-2038, SB/08a, AIA/01, AIA/82, SB/16, SB/30, SB/44) and checked for XFA | None are XFA. This matters: dynamic XFA forms would show the plugin a "Please wait" page instead of the form text |
 | PDF-XChange folder-level script path | PDF-XChange forum and v11 SysAdmin manual | v11: `%APPDATA%\PDF-XChange\PDF Editor\JavaScripts`; v10: `%APPDATA%\Tracker Software\PDF Editor\JavaScripts`. The July installer used `...\PDFXEditor\3.0\Javascripts`, which is the settings folder; fixed, still needs a real-machine check |
 
+## Verified on 2026-12-10
+
+- Kieran in PDF-XChange: SB/08 (03-26) and SB/08a (01-10) recognized, but
+  UNKNOWN because the live manifest had never been published; a single
+  AIA/01 (06-12) was called "multiple form codes". All three fixed in PR #12.
+- GitHub Actions (`uspto-forms-live-check.yml`): the checker core on all 144
+  PDFs linked from https://www.uspto.gov/patents/apply/forms, text extracted
+  with pdf.js (XFA enabled). 121 forms read and CURRENT, 0 OUTDATED; 20
+  UNKNOWN (guides/instructions, PTOL-85B whose revision digits don't
+  extract, SB/2048A which prints no revision), 3 not a form.
+- Header text in the real PDFs is often split or garbled (glyph-index and
+  Greek-digit fonts); `repairText()` handles every pattern seen.
+- Fake Acrobat runtime (`core/test/glue.test.js`): blocked fetch falls back
+  to the built-in list; mixed PDFs; button icon + label.
+
 ## NOT verified (needs Kieran's Windows machine, in this order)
+
+0. The coloured / split toolbar icon (`oIcon`, remove + re-add button) and
+   `app.setTimeOut` in Acrobat and PDF-XChange. Fallback is a text label.
 
 1. **T0.1 Text extraction.** Open each of the 12 forms above in Acrobat Pro
    and in PDF-XChange, press Ctrl+J, run `kolslawDiagnose(this)`. Expect the

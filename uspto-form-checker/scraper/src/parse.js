@@ -1,4 +1,4 @@
-/* parse.js — KolsLaw USPTO Form Status Checker (scraper, pure logic)
+/* parse.js — Kolslaw USPTO Form Status Checker (scraper, pure logic)
  *
  * Turns the TEXT of a USPTO forms page into manifest entries. Runs in Node
  * (GitHub Action), so modern JS is fine here — only the client core must be ES5.
@@ -190,13 +190,19 @@ function parsePre2012Page(input, sourceUrl) {
     const cm = lines[i].match(PRE_CODE_LINE);
     if (!cm) continue;
     const code = cm[1].toUpperCase();
-    // Look at most 2 lines ahead: optional repeated code (Fillable PDF
-    // column), then the date. Anything else means "no usable date".
+    // The date is in the next few lines, after optional cells such as
+    // "(same as PTO-875)", the Fillable PDF cell ("SB06", "SB/07",
+    // "SB08 - Patent Center") and, for SB/08, a sentence about the Patent
+    // Center version (live page, Dec 2026). Stop at the next row's code:
+    // a row whose date cell is empty or "discontinued ..." is not recorded.
     let j = i + 1;
-    const again = lines[j] && lines[j].match(PRE_CODE_LINE);
-    if (again && again[1].toUpperCase() === code) j++;
-    const dm = lines[j] && lines[j].match(PRE_DATE_LINE);
-    if (!dm) continue; // empty or "discontinued ..." -> not recorded
+    let dm = null;
+    for (; j < lines.length && j <= i + 5; j++) {
+      if (PRE_CODE_LINE.test(lines[j]) && lines[j].replace(/^PTO\//i, "").toUpperCase() !== code) break;
+      dm = lines[j].match(PRE_DATE_LINE);
+      if (dm) break;
+    }
+    if (!dm) continue;
     const month = Number(dm[2]);
     if (month < 1 || month > 12) continue;
     entries.push({

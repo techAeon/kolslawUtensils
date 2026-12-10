@@ -1,4 +1,4 @@
-/* revision-parser.js — KolsLaw USPTO Form Status Checker (core)
+/* revision-parser.js — Kolslaw USPTO Form Status Checker (core)
  *
  * Converts every revision format USPTO uses into ONE canonical token: "YYYY-MM".
  * This token is the load-bearing comparison for the Current/Outdated verdict,

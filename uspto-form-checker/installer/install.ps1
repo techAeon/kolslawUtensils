@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Installs the KolsLaw USPTO Form Status Checker into Adobe Acrobat and/or
+  Installs the Kolslaw USPTO Form Status Checker into Adobe Acrobat and/or
   PDF-XChange Editor as a folder-level JavaScript.
 
 .DESCRIPTION
