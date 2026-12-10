@@ -46,9 +46,16 @@ form (e.g. `03-26 = March 2026`, so you can cross-check) and a verdict. Codes
 mentioned in body text without a revision ("form PTO-2038") never count as a
 form.
 
-**The button shows the verdict.** After a check the toolbar button turns
-green (current), red (outdated), amber (recognized but undecided) or grey (no
-USPTO form). If the forms in a mixed PDF got different verdicts, the disc is
+**Unreadable form numbers.** Some PDFs print the form number in a font whose
+text cannot be extracted (AIA/01 in PDF-XChange). If the revision before
+"Approved for use through" is readable, the form is identified from its
+printed title (matched against the form list's titles), or failing that from
+a USPTO-style file name (`aia0001.pdf`). The popup says which.
+
+**The button shows the verdict.** The toolbar button colours itself for the
+document in focus (local list only, no popup, no network), and again after a
+click: green (current), red (outdated), amber (recognized but undecided) or
+grey (no USPTO form). If the forms in a mixed PDF got different verdicts, the disc is
 split: left = best, right = worst. The label says the same in words.
 
 **Built-in list.** The plugin carries a snapshot of USPTO's form list
