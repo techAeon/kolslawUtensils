@@ -64,3 +64,11 @@ test("Add-in pages resolve their files under /word/, not the old kolslaw.com pat
     assert.doesNotMatch(html, /assets\/word-addin/, page);
   }
 });
+
+test("TC Converter uses its own app icon; other modules keep the Kolslaw mark", () => {
+  const tc = renderManifest(template, byKey("tc-converter"), prod);
+  assert.match(tc, /<IconUrl DefaultValue="https:\/\/utensils\.kolslaw\.com\/word\/icon-tcapp-32\.png" \/>/);
+  assert.match(tc, /<HighResolutionIconUrl DefaultValue="https:\/\/utensils\.kolslaw\.com\/word\/icon-tcapp-80\.png" \/>/);
+  assert.doesNotMatch(tc, /\/word\/icon-(16|32|80)\.png/);
+  assert.match(renderManifest(template, byKey("suite"), prod), /\/word\/icon-32\.png/);
+});

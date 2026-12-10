@@ -46,8 +46,9 @@ function simplified(color, o) {
     d += leaf(x, y, a + (o.spread || 42), len, o.wide) + leaf(x, y, a - (o.spread || 42), len, o.wide);
   });
   d += leaf(T[0], T[1] + o.tipLen * 0.35, angle(1), o.tipLen, o.wide);
-  const fg = o.disc ? o.fg : color;
+  const fg = o.disc || o.bare ? (o.fg || color) : color;
   const sprig = `<path d="M${B[0]} ${B[1]}Q${K[0]} ${K[1]} ${T[0]} ${T[1] + 2}" fill="none" stroke="${fg}" stroke-width="${o.sw}" stroke-linecap="round"/><path fill="${fg}" d="${d}"/>`;
+  if (o.bare) return {box: [0, 0, 100, 100], body: sprig};
   const base = o.disc ? `<circle cx="50" cy="50" r="50" fill="${color}"/>`
     : `<circle cx="50" cy="50" r="${50 - o.ring / 2}" fill="none" stroke="${color}" stroke-width="${o.ring}"/>`;
   return {box: [0, 0, 100, 100], body: base + sprig};
@@ -194,4 +195,48 @@ if (process.argv.includes("--png")) {
   }
   writeFileSync(join(out, "png/favicon.ico"), Buffer.concat([head, ...dir, ...icoParts.map(p => p[1])]));
   console.log("Wrote PNG and ICO files to site/assets/brand/png/");
+
+  // ---- Word ribbon icons (word/icon-*.png) -------------------------------
+  // Command icons are drawn on a 16 px grid with 1 px strokes on half-pixel centres, then scaled
+  // whole: 16 px = 1 px stroke, 32 px = 2 px, 80 px = 5 px. Lines Green 800, one accent in Green 500.
+  const LINE = tokens.color.green["800"], ACC = tokens.color.green["500"];
+  const st = (d, c = LINE) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const command = {
+    convert: st("M2.5 5.5H13M10.5 3L13 5.5L10.5 8") + st("M13.5 10.5H3M5.5 8L3 10.5L5.5 13", ACC),
+    copy: st("M1.5 11.5V1.5H10.5V3.5") + `<rect x="4.5" y="4.5" width="10" height="10" rx="1" fill="#fff" stroke="${LINE}"/>` + st("M7 12.5V7.5L9.5 10L12 7.5V12.5", ACC),
+    options: st("M1.5 3.5H14.5M1.5 8H14.5M1.5 12.5H14.5") + [[5.5, 3.5], [10.5, 8], [6.5, 12.5]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.5" fill="#fff" stroke="${ACC}"/>`).join(""),
+    tc: st("M11.5 6V1.5H2.5V14.5H7M4.5 4.5H9.5M4.5 7.5H8.5M4.5 10.5H6.5") + `<path d="M8.5 14.5L9 12L13.5 7.5L15 9L10.5 13.5Z" fill="${ACC}" stroke="${ACC}" stroke-width="1" stroke-linejoin="round"/>`,
+    uspto: st("M4.5 2.5H2.5V13.5H4.5M11.5 2.5H13.5V13.5H11.5") + st("M5.5 4V8.5Q5.5 11.5 8 11.5Q10.5 11.5 10.5 8.5V4", ACC),
+    tools: st("M9.5 1.5H2.5V14.5H13.5V5.5ZM9.5 1.5V5.5H13.5M9.5 9H11.5M9.5 12.5H11.5") + st("M4.5 9L5.5 10L7.5 8M4.5 12.5L5.5 13.5L7.5 11.5", ACC),
+    snippets: `<rect x="1.5" y="3.5" width="13" height="9" rx="1" fill="none" stroke="${LINE}"/>` + st("M3.5 6.5H12.5") + st("M3.5 9.5H8.5M10.5 8V11", ACC),
+  };
+  const iconSvg = body => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="geometricPrecision">${body}</svg>`;
+  const rasterTo = async (svgText, px, file) => {
+    const uri = "data:image/svg+xml;base64," + Buffer.from(svgText).toString("base64");
+    const pg = await (await chromium.launch()).newPage();
+    await pg.setViewportSize({width: px, height: px});
+    await pg.setContent(`<body style="margin:0"><img src="${uri}" style="width:${px}px;height:${px}px;display:block">`);
+    await pg.screenshot({path: file, omitBackground: true, clip: {x: 0, y: 0, width: px, height: px}});
+    await pg.context().browser().close();
+  };
+  // TC Converter app icon: the sprig between double brackets [[ ]], on a Kolslaw Green square.
+  const tcApp = px => {
+    const sprigOpts = px <= 19 ? {nodes: [0.5], sw: 9, lenBase: 32, lenTip: 32, tipLen: 32, spread: 60, wide: 0.66}
+      : {nodes: [0.3, 0.62], sw: 6, lenBase: 26, lenTip: 22, tipLen: 22, spread: 50, wide: 0.6};
+    const sprig = simplified(C.white, {bare: true, fg: C.white, ...sprigOpts}).body;
+    const w = px <= 19 ? 1 : 0.75; // bracket stroke on the 16 grid
+    const br = `M3 3H1.5V13H3M5 3H3.5V13H5M11 3H12.5V13H11M13 3H14.5V13H13`;
+    return iconSvg(`<rect width="16" height="16" rx="2.5" fill="${C.green}"/>` +
+      `<path d="${br}" fill="none" stroke="${C.white}" stroke-width="${w}" stroke-linecap="square"/>` +
+      (px <= 19 ? `<path d="M5.6 12.4Q5.4 6.4 10.6 3.6Q10.8 9.6 5.6 12.4Z" fill="${C.white}"/>` : `<g transform="translate(1.6 1.9) scale(0.135)">${sprig}</g>`));
+  };
+  const word = join(root, "word");
+  for (const px of [16, 32, 80]) {
+    for (const [name, body] of Object.entries(command)) await rasterTo(iconSvg(body), px, join(word, `icon-${name}-${px}.png`));
+    await rasterTo(pick(px), px, join(word, `icon-${px}.png`));
+    await rasterTo(tcApp(px), px, join(word, `icon-tcapp-${px}.png`));
+  }
+  for (const px of [64, 128]) await rasterTo(tcApp(px), px, join(out, `png/tc-converter-icon-${px}.png`));
+  writeFileSync(join(out, "logo/tc-converter-icon.svg"), tcApp(32) + "\n");
+  console.log("Wrote Word ribbon icons to word/");
 }
