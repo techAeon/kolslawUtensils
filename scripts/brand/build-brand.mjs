@@ -23,35 +23,51 @@ const FULL_D = master.match(/\sd="([^"]+)"/)[1];
 const FULL_BOX = [85.74, 83.71, 488, 488];
 const mark = {
   full: color => ({box: FULL_BOX, body: `<path fill="${color}" d="${FULL_D}"/>`}),
-  reduced: color => simplified(color, {ring: 10, nodes: [0.22, 0.48, 0.74], sw: 3.4, lenBase: 20, lenTip: 14, tipLen: 15}),
-  micro: (color, fg = C.white) => simplified(color, {disc: true, fg, nodes: [0.5], sw: 8, lenBase: 30, lenTip: 30, tipLen: 30, spread: 60, wide: 0.66}),
+  reduced: color => simplified(color, {ring: 10, scale: 0.94, nodes: [0.16, 0.42, 0.66], sw: 3.4, lenBase: 21, lenTip: 21, tipLen: 21}),
+  micro: (color, fg = C.white) => ({box: [0, 0, 100, 100], body: `<circle cx="50" cy="50" r="50" fill="${color}"/><path fill="${fg}" d="${LEAF_D}"/>`}),
 };
 
-// Simplified sprig drawn on a 100 x 100 grid: a quadratic stem with pointed (vesica) leaves.
+// One leaf shape for every simplified mark, traced from the master artwork's leaves: a pointed
+// olive leaf, fuller on one side, flatter on the other. Unit leaf: base at (0, 0), tip at (0, -1);
+// u runs across the leaf, v along it. Pass mirror to flip it for the other side of the stem.
+// One olive leaf, symmetric about its midrib (base at 0,0, tip at 0,-1), so every copy is
+// identical whichever side of the stem it sits on. Every simplified mark and icon uses only this leaf.
+const UNIT_LEAF = [[0, 0], [[0.13, -0.05], [0.27, -0.2], [0.27, -0.42]], [[0.27, -0.66], [0.13, -0.86], [0, -1]],
+  [[-0.13, -0.86], [-0.27, -0.66], [-0.27, -0.42]], [[-0.27, -0.2], [-0.13, -0.05], [0, 0]]];
+function leafPath(x, y, deg, len, mirror = false) {
+  const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  const T = ([u, v]) => { u *= len * (mirror ? -1 : 1); v *= len; return `${n(x + u * c - v * s)} ${n(y + u * s + v * c)}`; };
+  return "M" + T(UNIT_LEAF[0]) + UNIT_LEAF.slice(1).map(seg => "C" + seg.map(T).join(" ")).join("") + "Z";
+}
+
+// Simplified sprig on a 100 x 100 grid: one leaf drawing, never mirrored and all the same size, in pairs on a curved stem, every leaf
+// rooted on the stem's centre line. The stem keeps the master's curve (diagonal below, bending
+// upright at the tip): the apostrophe of O'Leary.
+const STEM = [[32, 78.5], [47, 63], [60, 40], [54, 20]];
+// Micro mark (19 px and below): the same leaf alone, no stem, leaning like the stem's top half.
+const LEAF_D = leafPath(39, 80, 28, 64);
 function simplified(color, o) {
-  const B = [35, 75], T = [58, 22], K = [49, 50];
-  const at = t => [(1 - t) ** 2 * B[0] + 2 * (1 - t) * t * K[0] + t * t * T[0], (1 - t) ** 2 * B[1] + 2 * (1 - t) * t * K[1] + t * t * T[1]];
+  const [P0, P1, P2, P3] = STEM;
+  const at = t => [0, 1].map(k => (1 - t) ** 3 * P0[k] + 3 * (1 - t) ** 2 * t * P1[k] + 3 * (1 - t) * t * t * P2[k] + t ** 3 * P3[k]);
   const angle = t => {
-    const dx = 2 * (1 - t) * (K[0] - B[0]) + 2 * t * (T[0] - K[0]), dy = 2 * (1 - t) * (K[1] - B[1]) + 2 * t * (T[1] - K[1]);
+    const [dx, dy] = [0, 1].map(k => 3 * (1 - t) ** 2 * (P1[k] - P0[k]) + 6 * (1 - t) * t * (P2[k] - P1[k]) + 3 * t * t * (P3[k] - P2[k]));
     return Math.atan2(dx, -dy) * 180 / Math.PI;
   };
-  const leaf = (bx, by, deg, len, wide = 0.5) => {
-    const a = deg * Math.PI / 180, dx = Math.sin(a), dy = -Math.cos(a), w = len * wide;
-    const mx = bx + dx * len * 0.45, my = by + dy * len * 0.45;
-    return `M${n(bx)} ${n(by)}Q${n(mx - dy * w)} ${n(my + dx * w)} ${n(bx + dx * len)} ${n(by + dy * len)}Q${n(mx + dy * w)} ${n(my - dx * w)} ${n(bx)} ${n(by)}Z`;
-  };
+  const tipT = o.tipAt || 0.86;
   let d = "";
   o.nodes.forEach((t, i) => {
     const [x, y] = at(t), a = angle(t), len = o.lenBase + (o.lenTip - o.lenBase) * (i / (o.nodes.length - 1 || 1));
-    d += leaf(x, y, a + (o.spread || 42), len, o.wide) + leaf(x, y, a - (o.spread || 42), len, o.wide);
+    d += leafPath(x, y, a + (o.spreadR || 60), len) + leafPath(x, y, a - (o.spreadL || 45), len);
   });
-  d += leaf(T[0], T[1] + o.tipLen * 0.35, angle(1), o.tipLen, o.wide);
+  d += leafPath(...at(tipT), angle(tipT), o.tipLen);
   const fg = o.disc || o.bare ? (o.fg || color) : color;
-  const sprig = `<path d="M${B[0]} ${B[1]}Q${K[0]} ${K[1]} ${T[0]} ${T[1] + 2}" fill="none" stroke="${fg}" stroke-width="${o.sw}" stroke-linecap="round"/><path fill="${fg}" d="${d}"/>`;
-  if (o.bare) return {box: [0, 0, 100, 100], body: sprig};
+  const stemD = "M" + Array.from({length: 21}, (_, i) => at(i * tipT / 20).map(n).join(" ")).join("L");
+  const sprig = `<path d="${stemD}" fill="none" stroke="${fg}" stroke-width="${o.sw}" stroke-linecap="round" stroke-linejoin="round"/><path fill="${fg}" d="${d}"/>`;
+  const sprigG = o.scale ? `<g transform="translate(50 50) scale(${o.scale}) translate(-50 -50)">${sprig}</g>` : sprig;
+  if (o.bare) return {box: [0, 0, 100, 100], body: sprigG};
   const base = o.disc ? `<circle cx="50" cy="50" r="50" fill="${color}"/>`
-    : `<circle cx="50" cy="50" r="${50 - o.ring / 2}" fill="none" stroke="${color}" stroke-width="${o.ring}"/>`;
-  return {box: [0, 0, 100, 100], body: base + sprig};
+    : `<circle cx="50" cy="50" r="${50 - (o.ring || 13) / 2}" fill="none" stroke="${color}" stroke-width="${o.ring || 13}"/>`;
+  return {box: [0, 0, 100, 100], body: base + sprigG};
 }
 
 // ---- Wordmark ----------------------------------------------------------
@@ -162,6 +178,7 @@ for (const [name, c] of Object.entries(schemes)) {
 }
 mkdirSync(join(out, "logo"), {recursive: true});
 for (const [f, s] of Object.entries(files)) writeFileSync(join(out, f), s);
+writeFileSync(join(root, "site/favicon.svg"), files["logo/kolslaw-mark-reduced-green.svg"]); // SVG favicon = reduced mark
 console.log(`Wrote ${Object.keys(files).length} SVGs to site/assets/brand/logo/`);
 
 if (process.argv.includes("--png")) {
@@ -221,14 +238,14 @@ if (process.argv.includes("--png")) {
   };
   // TC Converter app icon: the sprig between double brackets [[ ]], on a Kolslaw Green square.
   const tcApp = px => {
-    const sprigOpts = px <= 19 ? {nodes: [0.5], sw: 9, lenBase: 32, lenTip: 32, tipLen: 32, spread: 60, wide: 0.66}
-      : {nodes: [0.3, 0.62], sw: 6, lenBase: 26, lenTip: 22, tipLen: 22, spread: 50, wide: 0.6};
+    const sprigOpts = px <= 19 ? {nodes: [0.4], sw: 10, lenBase: 30, lenTip: 30, tipLen: 28, wide: 0.62, spreadR: 60, spreadL: 38}
+      : {nodes: [0.2, 0.52], sw: 5, lenBase: 26, lenTip: 26, tipLen: 26};
     const sprig = simplified(C.white, {bare: true, fg: C.white, ...sprigOpts}).body;
     const w = px <= 19 ? 1 : 0.75; // bracket stroke on the 16 grid
     const br = `M3 3H1.5V13H3M5 3H3.5V13H5M11 3H12.5V13H11M13 3H14.5V13H13`;
     return iconSvg(`<rect width="16" height="16" rx="2.5" fill="${C.green}"/>` +
       `<path d="${br}" fill="none" stroke="${C.white}" stroke-width="${w}" stroke-linecap="square"/>` +
-      (px <= 19 ? `<path d="M5.6 12.4Q5.4 6.4 10.6 3.6Q10.8 9.6 5.6 12.4Z" fill="${C.white}"/>` : `<g transform="translate(1.6 1.9) scale(0.135)">${sprig}</g>`));
+      (px <= 19 ? `<g transform="translate(2.4 2.4) scale(0.112)"><path fill="${C.white}" d="${LEAF_D}"/></g>` : `<g transform="translate(1.6 1.9) scale(0.135)">${sprig}</g>`));
   };
   const word = join(root, "word");
   for (const px of [16, 32, 80]) {
