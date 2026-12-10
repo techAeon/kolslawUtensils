@@ -647,3 +647,13 @@ test("codeFromFileName follows USPTO's file naming", () => {
   assert.equal(codeFromFileName("sb0008pc (2).pdf"), "SB/08PC");
   assert.equal(codeFromFileName("updated_IDS.pdf"), null);
 });
+
+test("rule E: approval passed and USPTO no longer lists the code (SB/17P) => OUTDATED", () => {
+  const omb = { ombNumber: null, expiryDate: "2020-11-30" };
+  const v = evaluate({ code: "SB/17P", revision: "2020-10", confidence: "high" }, omb, SNAP, DEC);
+  assert.equal(v.state, "outdated");
+  assert.match(v.tooltip, /no longer lists SB\/17P/);
+  // Without an approval date, an unlisted code stays UNKNOWN (never "retired").
+  const v2 = evaluate({ code: "SB/17P", revision: "2020-10", confidence: "high" }, NO_OMB, SNAP, DEC);
+  assert.equal(v2.state, "unknown");
+});

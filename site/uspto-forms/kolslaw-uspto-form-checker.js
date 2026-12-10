@@ -565,6 +565,8 @@ KOLSLAW.SNAPSHOT_MANIFEST = {"schemaVersion":1,"generatedAt":"2026-12-10T09:56:3
  *      listed -> CURRENT (still USPTO's newest), with a note.
  *   D. Approval date passed, nothing newer known locally -> UNKNOWN until the
  *      live list says otherwise (the glue then fetches it).
+ *   E. Approval date passed and USPTO no longer lists the code at all ->
+ *      OUTDATED (withdrawn or replaced form, e.g. SB/17P through 11/30/2020).
  * Forms that print no approval date use the table below.
  *
  * Non-negotiables encoded here (doc §4):
@@ -679,12 +681,24 @@ KOLSLAW.SNAPSHOT_MANIFEST = {"schemaVersion":1,"generatedAt":"2026-12-10T09:56:3
         (manifest.generatedAt ? " (" + String(manifest.generatedAt).slice(0, 10) + ")" : "");
     }
 
-    // Row 3 — code not listed. Unknown, NEVER "retired".
+    // Rule E (Kieran, 2026-12-10) — approval date passed AND USPTO no longer
+    // lists this form code on either forms page: outdated (withdrawn or
+    // replaced, e.g. SB/17P approved through 11/30/2020).
+    if (!entry && expiry) {
+      return verdict("outdated", [
+        "Approved for use through " + usDate(expiry) + ", which has passed, and USPTO " +
+          "no longer lists " + code + " on its forms pages.",
+        "It has probably been withdrawn or replaced: find the current form on uspto.gov before filing." +
+          (staleNote ? " " + staleNote + "." : "")
+      ]);
+    }
+
+    // Row 3 — code not listed, no approval date to go on. Unknown, NEVER "retired".
     if (!entry) {
       return verdict("unknown", [
-        code + " was not found in the USPTO form lists we track" +
-          (staleNote ? " (" + staleNote + ")" : "") + ".",
-        "This does not mean the form is invalid — verify on uspto.gov."
+        code + " was not found in the USPTO form lists we track.",
+        "This does not mean the form is invalid — verify on uspto.gov." +
+          (staleNote ? " " + staleNote + "." : "")
       ]);
     }
 
