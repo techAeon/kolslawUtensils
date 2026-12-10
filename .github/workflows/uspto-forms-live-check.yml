@@ -46,6 +46,17 @@ jobs:
           curl -fsSL -A "$UA" -o live-check/pages/forms.html https://www.uspto.gov/patents/apply/forms
           curl -fsSL -A "$UA" -o live-check/pages/pre-2012-forms.html https://www.uspto.gov/patents/apply/forms/pre-2012-forms
 
+      - name: Show the pre-2012 page as the scraper sees it (debug)
+        working-directory: uspto-form-checker
+        run: |
+          node -e '
+            const { htmlToText } = require("./scraper/src/parse.js");
+            const t = htmlToText(require("fs").readFileSync("../live-check/pages/pre-2012-forms.html", "utf8"));
+            const lines = t.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+            const i = lines.findIndex((l) => /SB\/0?6/.test(l));
+            console.log(lines.slice(Math.max(0, i - 15), i + 60).map((l) => JSON.stringify(l)).join("\n"));
+          '
+
       - name: Scrape them into a manifest
         id: scrape
         working-directory: uspto-form-checker

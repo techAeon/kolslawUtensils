@@ -111,6 +111,12 @@ async function worker() {
     }
     results.push(r);
     console.log(`${r.state.padEnd(8)} ${file} ${r.forms ? r.forms.map((f) => f.code + " (" + f.printed + ")").join(", ") : r.error || ""}`);
+    if (r.state !== "current" && r.state !== "error") {
+      // Enough detail in the log to debug without downloading the artifact.
+      for (const f of r.forms || []) if (f.state !== "current") console.log(`    ${f.code}: ${f.why}`);
+      if (r.unreadablePages && r.unreadablePages.length) console.log(`    mentions: ${r.mentions.join(", ")}`);
+      console.log(`    xfa=${r.xfa} pages=${r.numPages} page1: ${JSON.stringify(r.page1Head.slice(0, 220))}`);
+    }
   }
 }
 await Promise.all(Array.from({ length: 6 }, worker));
