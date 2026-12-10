@@ -156,3 +156,21 @@ export function setStatus({number,from,to}) {
     return "Claim "+number+" is now ("+to+").";
   });
 }
+// Replace one phrase inside one claim, e.g. "The apparatus" with "The system".
+// The edit follows the document's Track Changes setting, so in an amendment it
+// shows up as a tracked revision that the TC Converter turns into markup.
+export function replaceInClaim({number,find,replace}) {
+  return Word.run(async ctx=>{
+    const {items,all}=await outline(ctx,false);
+    const matches=all.filter(c=>c.number===number);
+    if(matches.length!==1)throw Error("Claim "+number+" is missing or duplicated. Check the numbering first.");
+    const query=find.trim().replace(/\s+/g," ").replace(/\^/g,"^^").slice(0,240);
+    const hits=claimRange(items,matches[0]).search(query,{matchCase:false,matchWholeWord:false,matchWildcards:false});
+    hits.load("items/text");
+    await ctx.sync();
+    if(!hits.items.length)throw Error("“"+find+"” is no longer in claim "+number+". Refresh and check again.");
+    hits.items[0].insertText(replace,"Replace").select("Select");
+    await ctx.sync();
+    return "Claim "+number+": “"+find+"” is now “"+replace+"”.";
+  });
+}
