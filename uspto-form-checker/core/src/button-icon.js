@@ -18,25 +18,50 @@
   var NS = (typeof KOLSLAW !== "undefined" && KOLSLAW) ? KOLSLAW
     : (root.KOLSLAW = root.KOLSLAW || {});
 
-  // RGB hex per state. "idle" = not checked yet; "none" = not a USPTO form.
+  // Traffic lights (Kieran, 2026-12-10). RGB hex per state.
   var COLORS = {
-    current: "2E7D32",   // green
-    outdated: "C62828",  // red
-    unknown: "F9A825",   // amber: recognized, but could not be decided
-    none: "78909C",      // grey
-    idle: "78909C"
+    current: "2E7D32",    // green: latest revision, approval date not passed
+    attention: "F9A825",  // yellow: latest revision but approval passed / pre-2012 only
+    outdated: "C62828",   // red: an older revision
+    withdrawn: "C62828",  // red with a white X: USPTO no longer offers the form
+    unknown: "78909C",    // grey with a white "?": could not decide
+    none: "B0BEC5",       // light grey: no USPTO form in this PDF
+    idle: "78909C"        // grey: not checked yet
   };
+  var NAMES = { current: "Green", attention: "Yellow", outdated: "Red", withdrawn: "Red X",
+    unknown: "Grey", none: "No form" };
 
   var SIZE = 20;
+
+  // 5x7 question mark, drawn in white on "unknown".
+  var QMARK = ["01110", "10001", "00001", "00110", "00100", "00000", "00100"];
+
+  /** Is (x, y) on the white mark for this state, within a half [x0, x1)? */
+  function onMark(state, x, y, x0, x1) {
+    if (state === "withdrawn") {
+      // Two diagonal strokes, 2 px wide, inside the disc (and the half).
+      var cx = (x0 + x1 - 1) / 2, half = (x1 - x0) / 2 - 2;
+      var dx = x - cx, dy = y - 9.5;
+      if (Math.abs(dx) > half || Math.abs(dy) > half + 1) return false;
+      return Math.abs(Math.abs(dx) - Math.abs(dy) * (half / (half + 1))) < 1.1;
+    }
+    if (state === "unknown") {
+      var qx = x - Math.round((x0 + x1) / 2 - 2.5), qy = y - 6;
+      return qy >= 0 && qy < 7 && qx >= 0 && qx < 5 && QMARK[qy].charAt(qx) === "1";
+    }
+    return false;
+  }
 
   /**
    * @param {string} best  - state for the left half
    * @param {string} [worst] - state for the right half (defaults to best)
    * @returns {{width:number, height:number, hex:string}}
+   *   A disc in the verdict colour (white X for withdrawn, white ? for
+   *   unknown). Different best/worst: left half best, right half worst.
    */
   function buttonIcon(best, worst) {
-    var left = COLORS[best] || COLORS.idle;
-    var right = COLORS[worst || best] || left;
+    worst = worst || best;
+    var split = best !== worst;
     var hex = "";
     var c = (SIZE - 1) / 2;
     var r = SIZE / 2 - 1;
@@ -46,9 +71,13 @@
         var d = Math.sqrt(dx * dx + dy * dy);
         if (d > r + 0.5) { hex += "00000000"; continue; }
         // A 1-pixel white gap down the middle makes the split readable.
-        if (left !== right && x === SIZE / 2 - 1) { hex += "FFFFFFFF"; continue; }
+        if (split && x === SIZE / 2 - 1) { hex += "FFFFFFFF"; continue; }
+        var leftSide = x < SIZE / 2;
+        var state = split ? (leftSide ? best : worst) : best;
+        var x0 = split ? (leftSide ? 0 : SIZE / 2) : 0, x1 = split ? (leftSide ? SIZE / 2 - 1 : SIZE) : SIZE;
+        if (onMark(state, x, y, x0, x1)) { hex += "FFFFFFFF"; continue; }
         var alpha = d > r - 0.5 ? "B0" : "FF"; // soften the edge
-        hex += alpha + (x < SIZE / 2 ? left : right);
+        hex += alpha + (COLORS[state] || COLORS.idle);
       }
     }
     return { width: SIZE, height: SIZE, hex: hex };
@@ -57,14 +86,12 @@
   /** Short label for the button, so the state is not shown by colour alone. */
   function buttonLabel(doc) {
     if (!doc) return "USPTO Form Check";
-    var n = doc.items ? doc.items.length : 0;
     if (doc.state === "none") return "USPTO Form Check: no form";
+    var n = doc.items ? doc.items.length : 0;
     if (doc.mixed || n > 1) {
-      var bad = 0;
-      for (var i = 0; i < n; i++) if (doc.items[i].verdict.state === "outdated") bad++;
-      return "USPTO Forms: " + n + " found" + (bad ? ", " + bad + " outdated" : "");
+      return "USPTO Forms: " + n + " found, " + NAMES[doc.best] + " to " + NAMES[doc.worst];
     }
-    return "USPTO Form: " + doc.state.charAt(0).toUpperCase() + doc.state.slice(1);
+    return "USPTO Form: " + NAMES[doc.state];
   }
 
   NS.buttonIcon = buttonIcon;

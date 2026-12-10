@@ -141,7 +141,10 @@ results.sort((a, b) => a.file.localeCompare(b.file));
 const pdfRevisions = [];
 for (const r of results) {
   for (const f of (r.found && r.found.forms) || []) {
-    if (f.revision) pdfRevisions.push({ code: f.code, revision: f.revision, url: r.url });
+    if (f.revision && f.code) {
+      const omb = parseOmb(r.pages[f.pages[0] - 1] || "");
+      pdfRevisions.push({ code: f.code, revision: f.revision, url: r.url, approvedThrough: omb.expiryDate });
+    }
   }
 }
 const pageOnlyOutdated = results.filter((r) => r.forms && r.forms.some((f) => f.state === "outdated"))

@@ -12,7 +12,8 @@
  *   T0.2 — Net.HTTP trusted fetch on Acrobat Pro; clean failure in Reader
  * Until those pass, treat every runtime call below as provisional.
  *
- * UI (v0.4): the button recolours on its own for the document in focus
+ * UI (v0.5, traffic lights): green / yellow / red / red X / grey, see
+ * status-evaluator.js. The button recolours on its own for the document in focus
  * (local list only, no popup; see kolslawOnFocus). Clicking it checks every
  * form in the PDF and shows a
  * popup listing each form, its pages, the revision read from it and the
@@ -243,24 +244,25 @@ function kolslawRunCheck(targetDoc) {
 
   var show = function (result) {
     kolslawSetButton(result);
+    var name = { current: "GREEN", attention: "YELLOW", outdated: "RED", withdrawn: "RED X",
+      unknown: "GREY", none: "NO USPTO FORM" };
     var title = "Kolslaw USPTO Form Status Checker — " +
       (result.summary ? result.summary + ": " : "") +
-      (result.mixed ? result.best.toUpperCase() + " to " + result.worst.toUpperCase()
-                    : result.state.toUpperCase());
-    app.alert({
-      cMsg: result.message + "\n\nA Kolslaw Utensil — kolslaw.com",
+      (result.mixed ? name[result.best] + " to " + name[result.worst] : name[result.state]);
+    // One dialog: the explanation and data, then an offer to open the USPTO
+    // page for the form (its PDF when known, else the forms page at its
+    // code). For a mixed PDF, the link is for the worst form.
+    var hasForm = result.state !== "none";
+    var answer = app.alert({
+      cMsg: result.message + "\n\nA Kolslaw Utensil — kolslaw.com" +
+        (hasForm ? "\n\nOpen the USPTO page for " +
+          (result.mixed ? "the form that needs attention" : "this form") + " in your browser?" : ""),
       cTitle: title,
-      nIcon: result.state === "outdated" ? 1 : 3 // 1=warning, 3=status
+      nIcon: (result.state === "outdated" || result.state === "withdrawn") ? 1 : 3,
+      nType: hasForm ? 2 : 0 // 2 = Yes/No
     });
-    // Offer the browser jump the doc specifies (§8.4): USPTO forms page.
-    if (result.state === "outdated") {
-      var go = app.alert({
-        cMsg: "Open the USPTO forms page in your browser to download the current version?",
-        cTitle: "Open uspto.gov?", nIcon: 2, nType: 2 // yes/no
-      });
-      if (go === 4 /* Yes */) {
-        app.launchURL("https://www.uspto.gov/patents/apply/forms", true);
-      }
+    if (hasForm && answer === 4 /* Yes */) {
+      app.launchURL(result.url || "https://www.uspto.gov/patents/apply/forms", true);
     }
   };
 
