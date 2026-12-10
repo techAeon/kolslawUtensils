@@ -34,6 +34,7 @@
 
 <style>
   .light { width: 22px; height: 22px; vertical-align: -5px; flex: none; }
+  .legend .light { width: 34px; height: 34px; vertical-align: -11px; }
   .legend { width: 100%; border-collapse: collapse; margin: 0 0 1.5rem; font-size: 14.5px; }
   .legend td { padding: 0.65rem 0.75rem; border-bottom: 1px solid var(--rule); vertical-align: top; color: var(--slate); line-height: 1.6; }
   .legend td:first-child { width: 150px; white-space: nowrap; color: var(--ink); font-weight: 500; }
@@ -60,20 +61,20 @@
 
       <h2>Three buttons</h2>
       <ul>
-        <li><svg class="light" viewBox="0 0 20 20" aria-hidden="true" style="margin-right:0.4rem"><path d="M9.4 1A9 9 0 0 0 9.4 19Z" fill="#2E7D32"/><path d="M10.6 1A9 9 0 0 1 10.6 19Z" fill="#F9A825"/></svg><strong>USPTO Form Check</strong> shows the result for the PDF in front of you as soon as you switch to it. Click it for a plain-language explanation.</li>
+        <li><img class="btn-icon" src="/uspto-forms/img/button-current.svg" alt=""><strong>USPTO Form Check</strong> shows the result for the PDF in front of you as soon as you switch to it. Click it for a plain-language explanation.</li>
         <li><img class="btn-icon" src="/uspto-forms/img/button-uspto.svg" alt=""><strong>USPTO forms</strong> opens uspto.gov. If exactly one form in the PDF is outdated, it opens the current version of that form. Otherwise it opens USPTO&rsquo;s patent forms page.</li>
         <li><img class="btn-icon" src="/uspto-forms/img/button-feedback.svg" alt=""><strong>Feedback</strong> opens our feedback page, to report a problem or suggest an improvement. Nothing from your PDF is sent.</li>
       </ul>
 
       <h2>What the colours mean</h2>
       <table class="legend">
-        <tr><td><svg class="light" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#2E7D32"/></svg>Green</td><td>The latest version of the form, and its &ldquo;Approved for use through&rdquo; date has not passed.</td></tr>
-        <tr><td><svg class="light" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#F9A825"/></svg>Yellow</td><td>The latest version, but the approval date printed on your copy has passed. Either USPTO now serves the same form with a later date (download a fresh copy), or USPTO has not issued a newer one yet (it can still be used; check uspto.gov if unsure).</td></tr>
-        <tr><td><svg class="light" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#C62828"/></svg>Red</td><td>An older version. USPTO has a newer revision of this form: download it before filing.</td></tr>
-        <tr><td><svg class="light" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#C62828"/><path d="M6 6L14 14M14 6L6 14" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>Red X</td><td>The form is no longer used. Its approval has run out and USPTO no longer lists it.</td></tr>
-        <tr><td><svg class="light" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#78909C"/><text x="10" y="14.5" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" font-family="Arial">?</text></svg>Grey</td><td>It looks like a USPTO form, but the checker can&rsquo;t tell which one or which revision. For example, the form number is there but no revision can be read.</td></tr>
-        <tr><td><svg class="light" viewBox="0 0 20 20" aria-hidden="true"><path d="M9.4 1A9 9 0 0 0 9.4 19Z" fill="#2E7D32"/><path d="M10.6 1A9 9 0 0 1 10.6 19Z" fill="#C62828"/></svg>Split</td><td>The PDF holds several forms with different results. Left half is the best result, right half the worst.</td></tr>
-        <tr><td><img class="light" src="/uspto-forms/img/button-logoGrey.svg" alt="">No form</td><td>The greyed-out Kolslaw mark: no USPTO form in this PDF, or no PDF open. Nothing to check, so nothing pops up.</td></tr>
+        <tr><td><img class="light" src="/uspto-forms/img/button-current.svg" alt="">Green</td><td>The latest version of the form, and its &ldquo;Approved for use through&rdquo; date has not passed.</td></tr>
+        <tr><td><img class="light" src="/uspto-forms/img/button-attention.svg" alt="">Yellow</td><td>The latest version, but the approval date printed on your copy has passed. Either USPTO now serves the same form with a later date (download a fresh copy), or USPTO has not issued a newer one yet (it can still be used; check uspto.gov if unsure).</td></tr>
+        <tr><td><img class="light" src="/uspto-forms/img/button-outdated.svg" alt="">Red</td><td>An older version. USPTO has a newer revision of this form: download it before filing.</td></tr>
+        <tr><td><img class="light" src="/uspto-forms/img/button-withdrawn.svg" alt="">Red X</td><td>The form is no longer used. Its approval has run out and USPTO no longer lists it.</td></tr>
+        <tr><td><img class="light" src="/uspto-forms/img/button-unknown.svg" alt="">Grey</td><td>It looks like a USPTO form, but the checker can&rsquo;t tell which one or which revision. For example, the form number is there but no revision can be read.</td></tr>
+        <tr><td><img class="light" src="/uspto-forms/img/button-mixed.svg" alt="">Mixed</td><td>The PDF holds several forms with different results. The page in front shows the worst result; the page behind it, the best.</td></tr>
+        <tr><td><img class="light" src="/uspto-forms/img/button-none.svg" alt="">No form</td><td>A grey page with the Kolslaw mark: no USPTO form in this PDF, or no PDF open. Nothing to check, so nothing pops up.</td></tr>
       </table>
       <p>Clicking the button opens one window. It says what the colour means in plain words, then lists what the checker read from each form: the revision printed on it (for example 03-26, March 2026), its approval date and USPTO&rsquo;s latest revision. It then asks whether to open the form on uspto.gov. Yes opens your browser; No just closes the window.</p>
 

@@ -5,10 +5,12 @@
  * Pure function, so it is unit-tested in Node; the glue only wraps it in the
  * icon stream object.
  *
- * The icon is a disc in the verdict colour. When the PDF holds no USPTO
- * form (or nothing is open) it is the greyed-out Kolslaw mark instead. The
- * Kolslaw mark is NEVER a traffic light (Kieran, 2026-12-10): no brand
- * colour on a bad result. For a mixed PDF whose forms got
+ * The icon is a form page with a "USPTO" badge (Kieran, 2026-12-10), drawn
+ * by scripts/make-brand-icons.mjs into brand-icons.js: grey page with the
+ * Kolslaw mark = no USPTO form; green + check; yellow + clock; red + X; red
+ * crossed-out page = no longer used; grey + "?"; mixed = a page in the best
+ * colour behind one in the worst. The Kolslaw mark is NEVER shown with a
+ * result. The discs below are only a fallback if the drawn icons are missing. For a mixed PDF whose forms got
  * different verdicts, the disc is split: LEFT half = best verdict found,
  * RIGHT half = worst. So green|red means "several forms, at least one
  * outdated" at a glance.
@@ -70,10 +72,11 @@
    */
   function buttonIcon(best, worst) {
     worst = worst || best;
-    if ((best === "none" || best === "idle" || !best) && best === worst) {
-      var icons = brandIcons();
-      if (icons && icons.logoGrey) return { width: SIZE, height: SIZE, hex: icons.logoGrey };
-    }
+    // Drawn icons (form page + USPTO badge), see scripts/make-brand-icons.mjs.
+    var icons = brandIcons();
+    var b0 = (!best || best === "idle") ? "none" : best, w0 = (!worst || worst === "idle") ? "none" : worst;
+    var key = b0 === w0 ? "state_" + b0 : "mixed_" + b0 + "_" + w0;
+    if (icons && icons[key]) return { width: SIZE, height: SIZE, hex: icons[key] };
     var split = best !== worst;
     var hex = "";
     var c = (SIZE - 1) / 2;

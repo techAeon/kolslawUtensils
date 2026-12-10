@@ -188,11 +188,12 @@ function kolslawFieldNames(doc) {
 
 // ---- Toolbar buttons -------------------------------------------------------
 // Three buttons (Kieran, 2026-12-10):
-//  1. The check button. Its colour is the verdict, as a traffic light:
-//     green / yellow / red / red X / grey "?" disc. A mixed PDF shows a split
-//     disc (left = best, right = worst). When the PDF holds no USPTO form, or
-//     nothing is open, it shows the greyed-out Kolslaw mark. The Kolslaw mark
-//     is NEVER the traffic light.
+//  1. The check button: a form page with a USPTO badge, coloured as a
+//     traffic light (green check / yellow clock / red X / red crossed-out
+//     page / grey "?"). A mixed PDF shows the worst result's page in front of
+//     the best one's. When the PDF holds no USPTO form, or nothing is open,
+//     it is a grey page with the Kolslaw mark. The Kolslaw mark is NEVER
+//     shown with a result (see scripts/make-brand-icons.mjs).
 //  2. "USPTO forms": opens uspto.gov. When exactly one form in the PDF is
 //     outdated (red) it opens that form's current version; with several
 //     outdated forms, the forms page.

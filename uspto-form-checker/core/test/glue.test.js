@@ -170,7 +170,7 @@ test("glue: registers the check, USPTO forms and Feedback buttons, with icons", 
   assert.equal(g.button("kolslawUsptoForms").cLabel, "USPTO forms");
   // Nothing checked yet: the greyed Kolslaw mark.
   const check = g.button("kolslawFormStatusChecker");
-  assert.equal(check.oIcon.read(99999), g.KOLSLAW.BRAND_ICONS.logoGrey);
+  assert.equal(check.oIcon.read(99999), g.KOLSLAW.BRAND_ICONS.state_none);
 });
 
 test("glue: a PDF with no USPTO form -> greyed mark, no popup, never 'unknown'", () => {
@@ -180,12 +180,12 @@ test("glue: a PDF with no USPTO form -> greyed mark, no popup, never 'unknown'",
   const b = g.button("kolslawFormStatusChecker");
   assert.equal(b.cLabel, "USPTO Form Check: no USPTO form");
   assert.match(b.cTooltext, /^No USPTO form found in this PDF\./);
-  assert.equal(b.oIcon.read(99999), g.KOLSLAW.BRAND_ICONS.logoGrey);
+  assert.equal(b.oIcon.read(99999), g.KOLSLAW.BRAND_ICONS.state_none);
 });
 
 test("glue: the Kolslaw mark is never a traffic light", () => {
   const g = load({ http() { throw new Error("blocked"); } });
-  const logo = g.KOLSLAW.BRAND_ICONS.logoGrey;
+  const logo = g.KOLSLAW.BRAND_ICONS.state_none;
   for (const s of ["current", "attention", "outdated", "withdrawn", "unknown"]) {
     assert.notEqual(g.KOLSLAW.buttonIcon(s).hex, logo, s);
   }

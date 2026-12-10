@@ -23,9 +23,9 @@ shares the repo, the CI and the Netlify site, and nothing else.
 - **Grey**: it looks like a USPTO form (the page carries form wording: OMB
   box, "Approved for use through", Paperwork Reduction Act) but the checker
   can't tell which one or which revision.
-- **Greyed-out Kolslaw mark**: no USPTO form in this PDF (a letter or office
+- **Grey page with the Kolslaw mark**: no USPTO form in this PDF (a letter or office
   action that only cites form numbers counts as none). No popup. The Kolslaw
-  mark is never a traffic light: it appears only greyed and on Feedback.
+  mark is never shown with a result: only on the no-form icon and on Feedback.
 
 **Three buttons (v0.6).** *USPTO Form Check* (the traffic light),
 *USPTO forms* (opens the current version of the outdated form when exactly
@@ -72,9 +72,13 @@ a USPTO-style file name (`aia0001.pdf`). The popup says which.
 
 **The button shows the verdict.** The toolbar button colours itself for the
 document in focus (local list only, no popup, no network), and again after a
-click, in the traffic-light colours above (red X = red disc with a white X,
-grey = grey disc with a white ?, greyed Kolslaw mark = no USPTO form). If the forms in a mixed PDF got different verdicts, the disc is
-split: left = best, right = worst. The label says the same in words.
+click. The icon is a form page with a USPTO badge (Kieran, Dec 10 2026):
+green page + check, yellow page + clock, red page + X, red crossed-out page
+(no longer used), grey page + ? (unknown), grey page + Kolslaw mark (no USPTO
+form). If the forms in a mixed PDF got different verdicts, the worst result's
+page sits in front of the best one's. The label says the same in words. At
+Acrobat's fixed 20x20 px the badge runs the full width in a 3x5 pixel font so
+"USPTO" stays legible.
 
 **Built-in list.** The plugin carries a snapshot of USPTO's form list
 (`data/manifest-snapshot.json`, embedded at build time), so it works with no

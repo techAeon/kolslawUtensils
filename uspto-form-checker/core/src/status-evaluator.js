@@ -415,7 +415,7 @@
       for (var o = 0; o < order.length; o++) if (counts[order[o]]) bits.push(counts[order[o]] + " " + order[o]);
       parts.push("This PDF contains " + items.length + " USPTO form" + (items.length === 1 ? "" : "s") +
         (bits.length ? " (" + bits.join(", ") + ")" : "") +
-        ". The button shows the best (left) and worst (right) result.");
+        ". The button shows the worst result on the front page and the best on the page behind.");
     }
     for (var j = 0; j < items.length; j++) parts.push(block(items[j], items.length > 1 ? j + 1 : 0));
     if (unread.length) {
