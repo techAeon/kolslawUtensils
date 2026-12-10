@@ -1,4 +1,4 @@
-/* status-evaluator.js — KolsLaw USPTO Form Status Checker (core)
+/* status-evaluator.js — Kolslaw USPTO Form Status Checker (core)
  *
  * THE decision table (engineering doc §7.3). Implemented exactly; biased to
  * Unknown. Three states only. This module owns ALL user-facing wording so the

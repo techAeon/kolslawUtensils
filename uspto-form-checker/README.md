@@ -1,8 +1,8 @@
-# KolsLaw USPTO Form Status Checker
+# Kolslaw USPTO Form Status Checker
 
 A free plugin for **Adobe Acrobat** and **PDF-XChange Editor** that tells you
 whether the USPTO form you have open is a revision USPTO currently lists.
-A KolsLaw Utensil — [utensils.kolslaw.com](https://utensils.kolslaw.com).
+A Kolslaw Utensil — [utensils.kolslaw.com](https://utensils.kolslaw.com).
 
 This is a separate utensil from the Word add-ins in this repository. It
 shares the repo, the CI and the Netlify site, and nothing else.

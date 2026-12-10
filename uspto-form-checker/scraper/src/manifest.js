@@ -1,4 +1,4 @@
-/* manifest.js — KolsLaw USPTO Form Status Checker (scraper)
+/* manifest.js — Kolslaw USPTO Form Status Checker (scraper)
  *
  * Builds, validates, and safely merges manifest.v1.json. Encodes the §9
  * safety rails:

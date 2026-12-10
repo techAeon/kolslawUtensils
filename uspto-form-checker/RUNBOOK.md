@@ -1,4 +1,4 @@
-# RUNBOOK — KolsLaw USPTO Form Status Checker
+# RUNBOOK — Kolslaw USPTO Form Status Checker
 
 For the maintainer (a lawyer with amateur-programmer time budget). Each
 section is a symptom → what happened → what to do.

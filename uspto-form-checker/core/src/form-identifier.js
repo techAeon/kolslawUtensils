@@ -1,4 +1,4 @@
-/* form-identifier.js — KolsLaw USPTO Form Status Checker (core)
+/* form-identifier.js — Kolslaw USPTO Form Status Checker (core)
  *
  * Identifies which USPTO form (if any) the open document is, and extracts its
  * printed revision. Output "code" is the canonical join key shared with the

@@ -1,4 +1,4 @@
-/* glue.js — KolsLaw USPTO Form Status Checker (Acrobat/PDF-XChange glue)
+/* glue.js — Kolslaw USPTO Form Status Checker (Acrobat/PDF-XChange glue)
  *
  * ============================  READ ME FIRST  ============================
  * This is the ONLY file that touches the PDF-app runtime, and the ONLY file
@@ -111,8 +111,8 @@ function kolslawRunCheck(targetDoc) {
   }
   if (!doc) {
     app.alert({
-      cMsg: "Open a PDF first, then click the KolsLaw form checker.",
-      cTitle: "KolsLaw USPTO Form Status Checker", nIcon: 3
+      cMsg: "Open a PDF first, then click the Kolslaw form checker.",
+      cTitle: "Kolslaw USPTO Form Status Checker", nIcon: 3
     });
     return;
   }
@@ -124,10 +124,10 @@ function kolslawRunCheck(targetDoc) {
   kolslawFetchManifest(function (manifest) {
     var verdict = KOLSLAW.evaluate(formId, omb, manifest);
     var icon = verdict.state === "outdated" ? 1 : 3; // 1=warning, 3=status
-    var title = "KolsLaw USPTO Form Status Checker — " +
+    var title = "Kolslaw USPTO Form Status Checker — " +
       verdict.state.toUpperCase();
     app.alert({
-      cMsg: verdict.tooltip + "\n\nA KolsLaw Utensil — kolslaw.com",
+      cMsg: verdict.tooltip + "\n\nA Kolslaw Utensil — kolslaw.com",
       cTitle: title,
       nIcon: icon
     });
@@ -182,7 +182,7 @@ function kolslawReportProblem() {
 app.addToolButton({
   cName: "kolslawFormStatusChecker",
   cLabel: "USPTO Form Check",
-  cTooltext: "Check whether this USPTO form is the current revision — A KolsLaw Utensil (kolslaw.com)",
+  cTooltext: "Check whether this USPTO form is the current revision — A Kolslaw Utensil (kolslaw.com)",
   cExec: "kolslawRunCheck(event.target);",
   cEnable: "event.rc = (event.target != null);"
 });
@@ -190,7 +190,7 @@ app.addToolButton({
 app.addToolButton({
   cName: "kolslawReportProblem",
   cLabel: "Report a problem",
-  cTooltext: "Report a problem or send feedback about the KolsLaw USPTO form checker",
+  cTooltext: "Report a problem or send feedback about the Kolslaw USPTO form checker",
   cExec: "kolslawReportProblem();",
   cEnable: "event.rc = true;"
 });

@@ -7,10 +7,13 @@
   "scripts": {
     "test": "node --test \"tests/*.test.cjs\" \"tests/*.test.mjs\" && vitest run && npm --prefix uspto-form-checker test && node uspto-form-checker/build.js --check",
     "build": "node scripts/build.mjs",
-    "dev": "npm run build && npx http-server dist -p 5500 --cors"
+    "dev": "npm run build && npx http-server dist -p 5500 --cors",
+    "brand": "node scripts/brand/build-brand.mjs"
   },
   "devDependencies": {
+    "@fontsource/jost": "^5.3.1",
     "@xmldom/xmldom": "^0.9.12",
+    "opentype.js": "^2.0.0",
     "vitest": "^3.2.4"
   },
   "license": "UNLICENSED",

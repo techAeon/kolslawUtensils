@@ -1,4 +1,4 @@
-/* core.test.js — unit tests for the KolsLaw USPTO Form Status Checker core.
+/* core.test.js — unit tests for the Kolslaw USPTO Form Status Checker core.
  *
  * Run:  node --test core/test/   (no dependencies; uses Node's built-in runner)
  *

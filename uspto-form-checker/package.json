@@ -1,7 +1,7 @@
 {
   "name": "kolslaw-uspto-form-status-checker",
   "version": "0.2.0",
-  "description": "Checks whether an open PDF is the current revision of a USPTO form. A KolsLaw Utensil for Acrobat and PDF-XChange.",
+  "description": "Checks whether an open PDF is the current revision of a USPTO form. A Kolslaw Utensil for Acrobat and PDF-XChange.",
   "private": true,
   "type": "commonjs",
   "scripts": {
