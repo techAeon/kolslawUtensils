@@ -23,37 +23,43 @@ const FULL_D = master.match(/\sd="([^"]+)"/)[1];
 const FULL_BOX = [85.74, 83.71, 488, 488];
 const mark = {
   full: color => ({box: FULL_BOX, body: `<path fill="${color}" d="${FULL_D}"/>`}),
-  reduced: color => simplified(color, {ring: 10, nodes: [0.2, 0.45, 0.7], sw: 3.6, lenBase: 19, lenTip: 14, tipLen: 12}),
+  reduced: color => simplified(color, {ring: 10, scale: 0.94, nodes: [0.16, 0.42, 0.66], sw: 3.4, lenBase: 25, lenTip: 18, tipLen: 16}),
   micro: (color, fg = C.white) => ({box: [0, 0, 100, 100], body: `<circle cx="50" cy="50" r="50" fill="${color}"/><path fill="${fg}" d="${LEAF_D}"/>`}),
 };
 
-// Simplified sprig drawn on a 100 x 100 grid: pointed (vesica) leaves on a curved stem.
-// The stem keeps the master's curve (straight-ish diagonal below, bending upright and back
-// at the tip). That curve is the apostrophe of O'Leary and must survive at every size.
+// One leaf shape for every simplified mark, traced from the master artwork's leaves: a pointed
+// olive leaf, fuller on one side, flatter on the other. Unit leaf: base at (0, 0), tip at (0, -1);
+// u runs across the leaf, v along it. Pass mirror to flip it for the other side of the stem.
+const UNIT_LEAF = [[0, 0], [[0.1, -0.06], [0.18, -0.2], [0.17, -0.38]], [[0.16, -0.6], [0.1, -0.82], [0.03, -1]],
+  [[-0.1, -0.86], [-0.27, -0.72], [-0.29, -0.48]], [[-0.31, -0.24], [-0.15, -0.06], [0, 0]]];
+function leafPath(x, y, deg, len, mirror = false) {
+  const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  const T = ([u, v]) => { u *= len * (mirror ? -1 : 1); v *= len; return `${n(x + u * c - v * s)} ${n(y + u * s + v * c)}`; };
+  return "M" + T(UNIT_LEAF[0]) + UNIT_LEAF.slice(1).map(seg => "C" + seg.map(T).join(" ")).join("") + "Z";
+}
+
+// Simplified sprig on a 100 x 100 grid: the unit leaf in pairs on a curved stem, every leaf
+// rooted on the stem's centre line. The stem keeps the master's curve (diagonal below, bending
+// upright at the tip): the apostrophe of O'Leary.
 const STEM = [[32, 78.5], [47, 63], [60, 40], [54, 20]];
-// Micro mark (19 px and below): one leaf, no stem. Its spine follows the same curve, so the
-// leaf itself reads as the apostrophe.
-const LEAF_D = "M32 79C30 56 40 34 60 17C75 38 66 64 32 79Z";
+// Micro mark (19 px and below): the same leaf alone, no stem, leaning like the stem's top half.
+const LEAF_D = leafPath(42.7, 79.6, 24, 60);
 function simplified(color, o) {
-  const [P0, P1, P2, P3] = STEM, T = P3;
+  const [P0, P1, P2, P3] = STEM;
   const at = t => [0, 1].map(k => (1 - t) ** 3 * P0[k] + 3 * (1 - t) ** 2 * t * P1[k] + 3 * (1 - t) * t * t * P2[k] + t ** 3 * P3[k]);
   const angle = t => {
     const [dx, dy] = [0, 1].map(k => 3 * (1 - t) ** 2 * (P1[k] - P0[k]) + 6 * (1 - t) * t * (P2[k] - P1[k]) + 3 * t * t * (P3[k] - P2[k]));
     return Math.atan2(dx, -dy) * 180 / Math.PI;
   };
-  const leaf = (bx, by, deg, len, wide = 0.5) => {
-    const a = deg * Math.PI / 180, dx = Math.sin(a), dy = -Math.cos(a), w = len * wide;
-    const mx = bx + dx * len * 0.45, my = by + dy * len * 0.45;
-    return `M${n(bx)} ${n(by)}Q${n(mx - dy * w)} ${n(my + dx * w)} ${n(bx + dx * len)} ${n(by + dy * len)}Q${n(mx + dy * w)} ${n(my - dx * w)} ${n(bx)} ${n(by)}Z`;
-  };
+  const tipT = o.tipAt || 0.86;
   let d = "";
   o.nodes.forEach((t, i) => {
     const [x, y] = at(t), a = angle(t), len = o.lenBase + (o.lenTip - o.lenBase) * (i / (o.nodes.length - 1 || 1));
-    d += leaf(x, y, a + (o.spreadR || o.spread || 62), len, o.wide) + (o.rightOnly ? "" : leaf(x, y, a - (o.spreadL || o.spread || 40), len, o.wide));
+    d += leafPath(x, y, a + (o.spreadR || 60), len) + leafPath(x, y, a - (o.spreadL || 45), len, true);
   });
-  d += leaf(...at(0.9), angle(1), o.tipLen, o.wide);
+  d += leafPath(...at(tipT), angle(tipT), o.tipLen);
   const fg = o.disc || o.bare ? (o.fg || color) : color;
-  const stemD = "M" + Array.from({length: 19}, (_, i) => at(i * 0.05).map(n).join(" ")).join("L");
+  const stemD = "M" + Array.from({length: 21}, (_, i) => at(i * tipT / 20).map(n).join(" ")).join("L");
   const sprig = `<path d="${stemD}" fill="none" stroke="${fg}" stroke-width="${o.sw}" stroke-linecap="round" stroke-linejoin="round"/><path fill="${fg}" d="${d}"/>`;
   const sprigG = o.scale ? `<g transform="translate(50 50) scale(${o.scale}) translate(-50 -50)">${sprig}</g>` : sprig;
   if (o.bare) return {box: [0, 0, 100, 100], body: sprigG};
@@ -231,7 +237,7 @@ if (process.argv.includes("--png")) {
   // TC Converter app icon: the sprig between double brackets [[ ]], on a Kolslaw Green square.
   const tcApp = px => {
     const sprigOpts = px <= 19 ? {nodes: [0.4], sw: 10, lenBase: 30, lenTip: 30, tipLen: 28, wide: 0.62, spreadR: 60, spreadL: 38}
-      : {nodes: [0.25, 0.55], sw: 6, lenBase: 26, lenTip: 22, tipLen: 20, wide: 0.6};
+      : {nodes: [0.2, 0.52], sw: 5, lenBase: 28, lenTip: 22, tipLen: 24};
     const sprig = simplified(C.white, {bare: true, fg: C.white, ...sprigOpts}).body;
     const w = px <= 19 ? 1 : 0.75; // bracket stroke on the 16 grid
     const br = `M3 3H1.5V13H3M5 3H3.5V13H5M11 3H12.5V13H11M13 3H14.5V13H13`;
