@@ -1,0 +1,100 @@
+# uspto-forms-live-check.yml — tests the USPTO Form Status Checker against
+# the REAL forms on https://www.uspto.gov/patents/apply/forms.
+#
+# 1. Scrapes the live USPTO pages into a fresh manifest (same scraper as the
+#    weekly job, but nothing is committed here).
+# 2. Downloads every PDF linked from the forms page and runs the checker's
+#    core on each one (uspto-form-checker/scripts/live-forms-check.mjs).
+# 3. Puts the report in the run summary and uploads it, with the fresh
+#    manifest, as an artifact. The manifest artifact can be committed as
+#    uspto-form-checker/data/manifest-snapshot.json (the built-in list).
+#
+# Fails if any form downloaded from USPTO's current list is called OUTDATED
+# (after adding the PDFs' printed revisions, as the weekly scraper does).
+
+name: USPTO forms live check
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "uspto-form-checker/**"
+      - ".github/workflows/uspto-forms-live-check.yml"
+  schedule:
+    - cron: "47 6 * * 1"   # weekly, 30 minutes after the scraper
+
+permissions:
+  contents: read
+
+jobs:
+  live-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+
+      - name: Install pdf.js (test-only, not shipped)
+        working-directory: uspto-form-checker
+        run: npm i --no-save --no-package-lock pdfjs-dist@4.10.38
+
+      - name: Download the live USPTO form lists (kept as artifact for debugging)
+        run: |
+          mkdir -p live-check/pages
+          UA="Kolslaw-Form-Status-Checker live test (+https://utensils.kolslaw.com)"
+          curl -fsSL -A "$UA" -o live-check/pages/forms.html https://www.uspto.gov/patents/apply/forms
+          curl -fsSL -A "$UA" -o live-check/pages/pre-2012-forms.html https://www.uspto.gov/patents/apply/forms/pre-2012-forms
+
+      - name: Show the pre-2012 page as the scraper sees it (debug)
+        working-directory: uspto-form-checker
+        run: |
+          node -e '
+            const { htmlToText } = require("./scraper/src/parse.js");
+            const t = htmlToText(require("fs").readFileSync("../live-check/pages/pre-2012-forms.html", "utf8"));
+            const lines = t.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+            const i = lines.findIndex((l) => /SB\/0?6/.test(l));
+            console.log(lines.slice(Math.max(0, i - 15), i + 60).map((l) => JSON.stringify(l)).join("\n"));
+          '
+
+      - name: Scrape them into a manifest
+        id: scrape
+        working-directory: uspto-form-checker
+        # If the pre-2012 page no longer parses, still test the forms against
+        # the main page, and fail the run at the end so it is not missed.
+        run: |
+          set +e
+          node scraper/src/index.js --from-files ../live-check/pages/forms.html ../live-check/pages/pre-2012-forms.html \
+            --out ../live-check/live-manifest.json
+          code=$?
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          if [ $code -ne 0 ] && [ $code -ne 2 ]; then
+            echo "::error::Scraper exit $code on the live pages; testing against the main page only"
+            node scraper/src/index.js --from-files ../live-check/pages/forms.html --out ../live-check/live-manifest.json
+          fi
+
+      - name: Check every form PDF on the USPTO forms page
+        working-directory: uspto-form-checker
+        run: node scripts/live-forms-check.mjs --manifest ../live-check/live-manifest.json --out ../live-check
+
+      - name: Fail if the scraper could not read both pages
+        if: steps.scrape.outputs.exit_code != '0' && steps.scrape.outputs.exit_code != '2'
+        run: exit 1
+
+      - name: Print the manifest with PDF revisions (to refresh the built-in list without the artifact)
+        if: always()
+        run: |
+          test -f live-check/manifest-with-pdf-revisions.json || exit 0
+          echo "-----BEGIN MANIFEST-----"
+          gzip -9c live-check/manifest-with-pdf-revisions.json | base64 -w 0; echo
+          echo "-----END MANIFEST-----"
+
+      - name: Report
+        if: always()
+        run: test -f live-check/report.md && cat live-check/report.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: uspto-forms-live-check
+          path: live-check/

@@ -1,13 +1,14 @@
 {
   "name": "kolslaw-uspto-form-status-checker",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Checks whether an open PDF is the current revision of a USPTO form. A Kolslaw Utensil for Acrobat and PDF-XChange.",
   "private": true,
   "type": "commonjs",
   "scripts": {
-    "test": "node --test core/test/core.test.js scraper/test/scraper.test.js",
+    "test": "node --test core/test/core.test.js core/test/glue.test.js scraper/test/scraper.test.js",
     "build": "node build.js",
     "check": "node build.js --check",
+    "snapshot": "node scraper/src/index.js --out data/manifest-snapshot.json --previous data/manifest-snapshot.json && node build.js",
     "scrape:fixture": "node scraper/src/index.js --from-files scraper/test/fixtures/forms-page-after-2012.txt scraper/test/fixtures/forms-page-pre-2012.html --out /tmp/manifest.fixture.json",
     "scrape": "node scraper/src/index.js --out ../site/uspto-forms/manifest.v1.json --previous ../site/uspto-forms/manifest.v1.json"
   },

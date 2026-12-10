@@ -12,8 +12,8 @@
  *  2. Absent OMB data is the NORMAL case, not an error. Many live forms print
  *     no OMB number or date at all. Return { null, null } cleanly.
  *
- * The output is tooltip detail ONLY. It is never load-bearing for the
- * Current/Outdated verdict (doc §4).
+ * The approval date drives the evaluator's rules A-D (Kieran, 2026-12-10):
+ * not yet passed = current; passed + newer revision listed = outdated.
  *
  * ES5 only: also runs inside the Acrobat JavaScript interpreter.
  */
@@ -39,6 +39,18 @@
   function parseOmb(documentText) {
     var result = { ombNumber: null, expiryDate: null };
     if (typeof documentText !== "string" || !documentText) return result;
+    // Real USPTO PDFs extract as "Approved for use through   11 /3 0 /20 2 7"
+    // or "A pproved ... throug h", sometimes in garbled fonts: repair those
+    // (form-identifier's repairText) and close up digit runs first.
+    if (NS.repairText) documentText = NS.repairText(documentText);
+    else if (typeof require === "function") {
+      try { documentText = require("./form-identifier.js").repairText(documentText); } catch (e) {}
+    }
+    documentText = documentText
+      .replace(/(\d)[ \u00A0]+(?=\d)/g, "$1")
+      .replace(/(\d)[ \u00A0]*\/[ \u00A0]*(?=\d)/g, "$1/")
+      .replace(/A[ ]?p[ ]?p[ ]?r[ ]?o[ ]?v[ ]?e[ ]?d/gi, "Approved")
+      .replace(/t[ ]?h[ ]?r[ ]?o[ ]?u[ ]?g[ ]?h/gi, "through");
 
     // Control number: must be the explicit "OMB <No.|Number|Control No.> 0651-NNNN"
     // construct. USPTO's agency prefix is 0651; requiring it blocks stray numbers.

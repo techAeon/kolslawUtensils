@@ -1,3 +1,11 @@
+> **Update 2026-12-10 (Kieran):** the printed "Approved for use through" date
+> now decides first. Not yet passed = Current (no network); passed + newer
+> revision listed = Outdated; passed + still newest = Current with a note;
+> passed + nothing newer known = Unknown and fetch the live list. This
+> replaces the rule below that the OMB date never changes state. The plugin
+> is also local-first (saved list, then built-in list, then kolslaw.com).
+> See `core/src/status-evaluator.js` and the README.
+
 # USPTO Form Status Checker — Engineering Specification
 
 **Owner:** Kolslaw, P.C.

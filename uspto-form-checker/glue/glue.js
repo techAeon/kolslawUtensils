@@ -12,14 +12,16 @@
  *   T0.2 — Net.HTTP trusted fetch on Acrobat Pro; clean failure in Reader
  * Until those pass, treat every runtime call below as provisional.
  *
- * V1 UI NOTE: the engineering doc (§8.4) describes per-state icons. Dynamic
- * icon swapping in Acrobat JS is finicky across apps, so v1 shows the verdict
- * via a dialog on button click, and the doc's icon states are a Phase-2
- * refinement once T0.1 establishes what both apps support.
+ * UI (v0.3): clicking the button checks every form in the PDF and shows a
+ * popup listing each form, its pages, the revision read from it and the
+ * verdict. The button is then re-registered with a coloured icon (see
+ * core/src/button-icon.js). Swapping icons by remove + add is the portable
+ * way in Acrobat JS; if an app rejects custom icons, the button falls back
+ * to a text label that carries the same verdict.
  * =========================================================================
  */
 
-/* global app, Net, SOAP, util, event, KOLSLAW */
+/* global app, Net, SOAP, util, event, console, global, KOLSLAW */
 
 // ---- Trusted manifest fetch (the ONLY privileged code; doc §8.3) ----------
 // Folder-level trusted function: HTTPS only, hard-coded host, all errors
@@ -34,8 +36,81 @@ var kolslawManifestFetched = false;   // true only after a SUCCESSFUL fetch;
                                       // a failure (e.g. offline at startup)
                                       // is retried on the next click
 
+// LOCAL-FIRST (Kieran, 2026-12-10). The plugin checks against a list it
+// already has and only goes online when that cannot decide:
+//   1. the list saved on this computer by the last successful download
+//      (Acrobat's persistent "global" store), or
+//   2. the list built into the plugin at build time (data/manifest-snapshot.json),
+// whichever is newer. A form whose approval date has not passed needs no
+// list at all (evaluator rule A). The live list is fetched only when a form
+// stays UNKNOWN locally or the local list is over a week old, and every
+// successful fetch is saved for next time.
+var KOLSLAW_SAVED_KEY = "kolslawFormList";
+var KOLSLAW_REFRESH_DAYS = 7;
+
+function kolslawCopy(m, label) {
+  var copy = {};
+  for (var k in m) if (m.hasOwnProperty(k)) copy[k] = m[k];
+  copy.builtIn = true;            // "checked against a local list" note
+  copy.localLabel = label;
+  return copy;
+}
+
+function kolslawSavedList() {
+  try {
+    var raw = global[KOLSLAW_SAVED_KEY];
+    if (typeof raw !== "string" || !raw) return null;
+    var m = JSON.parse(raw);
+    return (m && m.schemaVersion === 1 && m.forms && m.forms.length) ? m : null;
+  } catch (e) { return null; }
+}
+
+function kolslawSaveList(m) {
+  try {
+    // Only what the checker needs, to keep the saved copy small.
+    var forms = [];
+    for (var i = 0; i < m.forms.length; i++) {
+      var f = m.forms[i];
+      forms.push({ code: f.code, currentRevision: f.currentRevision, listed: f.listed });
+    }
+    global[KOLSLAW_SAVED_KEY] = JSON.stringify({ schemaVersion: 1, generatedAt: m.generatedAt, forms: forms });
+    global.setPersistent(KOLSLAW_SAVED_KEY, true);
+  } catch (e) {}
+}
+
+/** The best list available without going online. */
+function kolslawLocalList() {
+  var saved = kolslawSavedList();
+  var snap = KOLSLAW.SNAPSHOT_MANIFEST || null;
+  if (saved && (!snap || String(saved.generatedAt) > String(snap.generatedAt))) {
+    return kolslawCopy(saved, "saved on this computer");
+  }
+  return snap ? kolslawCopy(snap, "built into this plugin") : null;
+}
+
+function kolslawListAgeDays(m) {
+  var t = m ? Date.parse(m.generatedAt) : NaN;
+  return isNaN(t) ? 9999 : (new Date().getTime() - t) / 86400000;
+}
+
+var kolslawPending = null;            // callback waiting for the live fetch
+var kolslawTimer = null;
+
+function kolslawFinishFetch(manifest) {
+  var cb = kolslawPending;
+  kolslawPending = null;
+  if (kolslawTimer) { try { app.clearTimeOut(kolslawTimer); } catch (eC) {} kolslawTimer = null; }
+  if (cb) cb(manifest || null);
+}
+
+// Some apps never call the response handler when a request is blocked, so
+// give up on the live list after 8 seconds either way.
+function kolslawFetchTimedOut() { kolslawFinishFetch(null); }
+
 var kolslawFetchManifest = app.trustedFunction(function (onDone) {
   if (kolslawManifestFetched) { onDone(kolslawManifestCache); return; }
+  kolslawPending = onDone;
+  try { kolslawTimer = app.setTimeOut("kolslawFetchTimedOut()", 8000); } catch (eT) {}
   app.beginPriv();
   try {
     Net.HTTP.request({
@@ -43,56 +118,59 @@ var kolslawFetchManifest = app.trustedFunction(function (onDone) {
       cURL: KOLSLAW_MANIFEST_URL,
       oHandler: {
         response: function (msg, uri, err) {
+          var parsed = null;
           try {
-            if (err !== undefined && err !== null) {
-              kolslawManifestCache = null;
-            } else {
+            if (err === undefined || err === null) {
               // msg is a ReadStream; convert to string then parse as JSON.
               // NEVER eval fetched data (doc §12.7).
-              // util.stringFromStream is the documented Acrobat call;
-              // SOAP.stringFromStream is the older spelling. Try both.
               var raw = (typeof util !== "undefined" && util.stringFromStream)
                 ? util.stringFromStream(msg, "utf-8")
                 : SOAP.stringFromStream(msg);
-              kolslawManifestCache = JSON.parse(raw);
-              kolslawManifestFetched = true;
+              parsed = JSON.parse(raw);
+              if (parsed && parsed.schemaVersion === 1 && parsed.forms && parsed.forms.length) {
+                kolslawManifestCache = parsed;
+                kolslawManifestFetched = true;
+                kolslawSaveList(parsed);
+              } else {
+                parsed = null;
+              }
             }
           } catch (e) {
-            kolslawManifestCache = null;
+            parsed = null;
           }
-          onDone(kolslawManifestCache);
+          kolslawFinishFetch(parsed);
         }
       }
     });
   } catch (e) {
-    // Free Reader (NotAllowedError), enterprise-blocked, offline, anything:
-    // fail closed to Unknown, never to an error dialog (doc §12.4).
-    kolslawManifestCache = null;
-    onDone(null);
+    // Free Reader (NotAllowedError), enterprise-blocked, no Net.HTTP:
+    // keep the local answer, never an error dialog (doc §12.4).
+    kolslawFinishFetch(null);
   }
   app.endPriv();
 });
 
 // ---- Document text extraction (unprivileged) ------------------------------
-function kolslawExtractText(doc, maxPages) {
-  // The identifying header (code + revision) is on page 1 of every USPTO
-  // form; we read a couple of pages so the combined-filing guard can see
-  // additional codes, but we do NOT need the whole document.
-  var text = "";
-  try {
-    var pages = Math.min(doc.numPages, maxPages || 4);
-    for (var p = 0; p < pages; p++) {
+function kolslawExtractPages(doc, maxPages) {
+  // Each page's text separately, so a combined PDF can be split into its
+  // forms. Capped so a 300-page file does not freeze the app.
+  var pages = [];
+  var count = 0;
+  try { count = Math.min(doc.numPages, maxPages || 60); } catch (e0) {}
+  for (var p = 0; p < count; p++) {
+    var text = "";
+    try {
       var n = doc.getPageNumWords(p);
       for (var w = 0; w < n; w++) {
         text += doc.getPageNthWord(p, w, false) + " ";
       }
-      text += "\n";
+    } catch (e) {
+      // Scanned/secured pages may refuse word extraction; an empty page is
+      // treated as a continuation or ignored, which is the safe outcome.
     }
-  } catch (e) {
-    // Scanned/secured docs may refuse word extraction; core returns
-    // confidence "none" for empty text, which is the correct outcome.
+    pages.push(text);
   }
-  return text;
+  return pages;
 }
 
 function kolslawFieldNames(doc) {
@@ -101,6 +179,43 @@ function kolslawFieldNames(doc) {
     for (var i = 0; i < doc.numFields; i++) names.push(String(doc.getNthFieldName(i)));
   } catch (e) {}
   return names;
+}
+
+// ---- Toolbar button ---------------------------------------------------------
+// The button's colour shows the last verdict: green current, red outdated,
+// amber recognized but undecided, grey no USPTO form / not checked yet. A
+// mixed PDF whose forms got different verdicts shows a split disc: left =
+// best, right = worst. The label says the same in words.
+var KOLSLAW_BUTTON = "kolslawFormStatusChecker";
+
+function kolslawIconStream(best, worst) {
+  var icon = KOLSLAW.buttonIcon(best, worst);
+  return {
+    count: 0, width: icon.width, height: icon.height,
+    read: function (nBytes) { return icon.hex.slice(this.count, this.count += nBytes); }
+  };
+}
+
+function kolslawSetButton(result) {
+  var tip = "Check whether the USPTO forms in this PDF are current revisions — A Kolslaw Utensil (kolslaw.com)";
+  if (result) tip = KOLSLAW.buttonLabel(result) + ". Click to check again. " + tip;
+  var spec = {
+    cName: KOLSLAW_BUTTON,
+    cLabel: KOLSLAW.buttonLabel(result),
+    cTooltext: tip,
+    cExec: "kolslawRunCheck(event.target);",
+    cEnable: "event.rc = (event.target != null);",
+    nPos: 0
+  };
+  try { app.removeToolButton({ cName: KOLSLAW_BUTTON }); } catch (e0) {}
+  try {
+    spec.oIcon = kolslawIconStream(result ? result.best : "idle", result ? result.worst : "idle");
+    app.addToolButton(spec);
+  } catch (e1) {
+    // An app that rejects custom icons still gets a working, labelled button.
+    delete spec.oIcon;
+    try { app.addToolButton(spec); } catch (e2) {}
+  }
 }
 
 // ---- The check -------------------------------------------------------------
@@ -117,22 +232,25 @@ function kolslawRunCheck(targetDoc) {
     return;
   }
 
-  var text = kolslawExtractText(doc, 4);
-  var formId = KOLSLAW.identifyForm(text, kolslawFieldNames(doc));
-  var omb = KOLSLAW.parseOmb(text);
+  var pages = kolslawExtractPages(doc, 60);
+  var found = KOLSLAW.identifyForms(pages);
+  var ombFor = function (pageNums) {
+    return KOLSLAW.parseOmb(pages[pageNums[0] - 1] || "");
+  };
 
-  kolslawFetchManifest(function (manifest) {
-    var verdict = KOLSLAW.evaluate(formId, omb, manifest);
-    var icon = verdict.state === "outdated" ? 1 : 3; // 1=warning, 3=status
+  var show = function (result) {
+    kolslawSetButton(result);
     var title = "Kolslaw USPTO Form Status Checker — " +
-      verdict.state.toUpperCase();
+      (result.summary ? result.summary + ": " : "") +
+      (result.mixed ? result.best.toUpperCase() + " to " + result.worst.toUpperCase()
+                    : result.state.toUpperCase());
     app.alert({
-      cMsg: verdict.tooltip + "\n\nA Kolslaw Utensil — kolslaw.com",
+      cMsg: result.message + "\n\nA Kolslaw Utensil — kolslaw.com",
       cTitle: title,
-      nIcon: icon
+      nIcon: result.state === "outdated" ? 1 : 3 // 1=warning, 3=status
     });
     // Offer the browser jump the doc specifies (§8.4): USPTO forms page.
-    if (verdict.state === "outdated") {
+    if (result.state === "outdated") {
       var go = app.alert({
         cMsg: "Open the USPTO forms page in your browser to download the current version?",
         cTitle: "Open uspto.gov?", nIcon: 2, nType: 2 // yes/no
@@ -141,6 +259,22 @@ function kolslawRunCheck(targetDoc) {
         app.launchURL("https://www.uspto.gov/patents/apply/forms", true);
       }
     }
+  };
+
+  // Local first: live list already fetched this session, else saved/built-in.
+  var local = kolslawManifestFetched ? kolslawManifestCache : kolslawLocalList();
+  var result = KOLSLAW.evaluateDocument(found, local, new Date(), ombFor);
+  var undecided = false;
+  for (var i = 0; i < result.items.length; i++) {
+    if (result.items[i].verdict.state === "unknown") undecided = true;
+  }
+  if (kolslawManifestFetched || (!undecided && kolslawListAgeDays(local) <= KOLSLAW_REFRESH_DAYS)) {
+    show(result);
+    return;
+  }
+  // Undecided locally (or the local list is old): ask kolslaw.com once.
+  kolslawFetchManifest(function (live) {
+    show(live ? KOLSLAW.evaluateDocument(found, live, new Date(), ombFor) : result);
   });
 }
 
@@ -151,15 +285,20 @@ function kolslawRunCheck(targetDoc) {
 function kolslawDiagnose(doc) {
   doc = doc || (app.activeDocs.length ? app.activeDocs[0] : null);
   if (!doc) { console.println("No document open."); return; }
-  var text = kolslawExtractText(doc, 4);
-  console.println("Pages: " + doc.numPages + ", extracted chars: " + text.length);
-  console.println("First 400 chars:\n" + text.slice(0, 400));
-  console.println("Normalized: " + KOLSLAW.normalizeExtractedText(text).slice(0, 200));
-  console.println("identifyForm: " + JSON.stringify(KOLSLAW.identifyForm(text)));
-  console.println("parseOmb: " + JSON.stringify(KOLSLAW.parseOmb(text)));
+  var pages = kolslawExtractPages(doc, 60);
+  console.println("Pages read: " + pages.length + " of " + doc.numPages);
+  console.println("Page 1, first 400 chars:\n" + (pages[0] || "").slice(0, 400));
+  for (var p = 0; p < pages.length && p < 10; p++) {
+    console.println("Page " + (p + 1) + ": " + JSON.stringify(KOLSLAW.identifyPage(pages[p])));
+  }
+  console.println("identifyForms: " + JSON.stringify(KOLSLAW.identifyForms(pages)));
+  var snap = KOLSLAW.SNAPSHOT_MANIFEST;
+  var saved = kolslawSavedList();
+  console.println("Built-in list: " + (snap ? (snap.forms.length + " forms, generated " + snap.generatedAt) : "none"));
+  console.println("Saved list: " + (saved ? (saved.forms.length + " forms, generated " + saved.generatedAt) : "none"));
   kolslawFetchManifest(function (m) {
-    console.println("Manifest: " + (m ? ("schema " + m.schemaVersion + ", " +
-      (m.forms ? m.forms.length : 0) + " forms, generated " + m.generatedAt) : "NOT AVAILABLE"));
+    console.println("Using: " + (m ? ((m.builtIn ? "BUILT-IN list, " : "LIVE list, ") +
+      m.forms.length + " forms, generated " + m.generatedAt) : "NO LIST"));
   });
 }
 
@@ -179,13 +318,7 @@ function kolslawReportProblem() {
 }
 
 // ---- Toolbar registration (works in Acrobat and PDF-XChange) --------------
-app.addToolButton({
-  cName: "kolslawFormStatusChecker",
-  cLabel: "USPTO Form Check",
-  cTooltext: "Check whether this USPTO form is the current revision — A Kolslaw Utensil (kolslaw.com)",
-  cExec: "kolslawRunCheck(event.target);",
-  cEnable: "event.rc = (event.target != null);"
-});
+kolslawSetButton(null);
 
 app.addToolButton({
   cName: "kolslawReportProblem",

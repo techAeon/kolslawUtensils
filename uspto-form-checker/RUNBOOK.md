@@ -51,8 +51,12 @@ out of date" after 30 days and otherwise keeps working.
 Expected whenever the manifest can't be fetched: free Reader (no `Net.HTTP`),
 offline, corporate network blocking kolslaw.com, or the manifest URL is down.
 Check `https://utensils.kolslaw.com/uspto-forms/manifest.v1.json` in a
-browser. Before the first scraper run after launch, that file does not exist
-yet, so every answer is Unknown: run the workflow once by hand. Unknown is the designed degraded mode, not a bug.
+browser. If it can't be fetched the plugin falls back to its built-in list
+(and says so in the popup), so "Unknown for everything" now means the built-in
+list is missing or very old: refresh `data/manifest-snapshot.json` (README,
+`npm run snapshot`, or the live-check artifact), rebuild, release. Run
+`kolslawDiagnose(this)` in the JS console (Ctrl+J) to see per-page codes and
+which list was used.
 
 ## "It called a current form Outdated" (the serious one)
 
