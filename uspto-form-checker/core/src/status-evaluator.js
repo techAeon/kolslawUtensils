@@ -154,8 +154,16 @@
       if (l.source === "pdf" && (!newestPdf || compareRevisions(l.revision, newestPdf.revision) > 0)) newestPdf = l;
     }
     var latest = newestPdf || newest;
-    data.push("Latest revision USPTO lists for " + code + ": " + revShort(latest.revision) +
-      (latest.approvedThrough ? ", approved through " + usDate(latest.approvedThrough) : "") + ".");
+    if (newestPdf && compareRevisions(newest.revision, newestPdf.revision) > 0) {
+      // USPTO's page date and the revision printed on its PDF can differ
+      // (SB/08a: page says 06-15, the PDF prints 07-09).
+      data.push("USPTO's forms page lists " + code + " as revision " + revShort(newest.revision) +
+        "; the PDF it serves prints " + revShort(newestPdf.revision) +
+        (newestPdf.approvedThrough ? ", approved through " + usDate(newestPdf.approvedThrough) : "") + ".");
+    } else {
+      data.push("Latest revision USPTO lists for " + code + ": " + revShort(latest.revision) +
+        (latest.approvedThrough ? ", approved through " + usDate(latest.approvedThrough) : "") + ".");
+    }
 
     if (!match) {
       if (compareRevisions(printed, newest.revision) < 0) {

@@ -165,15 +165,15 @@ for (const r of results) {
 }
 
 const count = (s) => results.filter((r) => r.state === s).length;
-const falseOutdated = results.filter((r) => r.forms && r.forms.some((f) => f.state === "outdated"));
+const falseOutdated = results.filter((r) => r.forms && r.forms.some((f) => f.state === "outdated" || f.state === "withdrawn"));
 const multi = results.filter((r) => r.distinctCodes && r.distinctCodes.length > 1);
 
 const md = [];
 md.push(`# Form checker vs the live USPTO forms page`);
 md.push(`Run ${new Date().toISOString()} against ${FORMS_PAGE}; manifest generated ${manifest.generatedAt} (${manifest.forms.length} codes).`);
-md.push(`**${results.length} PDFs: ${count("current")} current, ${count("outdated")} outdated, ` +
+md.push(`**${results.length} PDFs: ${count("current")} current, ${count("outdated")} outdated, ${count("attention")} yellow, ${count("withdrawn")} red X, ` +
   `${count("unknown")} unknown, ${count("none")} not a form, ${count("error")} download/parse errors.**`);
-md.push(`False alarms (outdated): ${falseOutdated.length}. PDFs holding several form codes: ${multi.map((r) => r.file + " (" + r.distinctCodes.join(", ") + ")").join("; ") || "none"}.`);
+md.push(`False alarms (red or red X): ${falseOutdated.length}. PDFs holding several form codes: ${multi.map((r) => r.file + " (" + r.distinctCodes.join(", ") + ")").join("; ") || "none"}.`);
 md.push(`Header read on ${results.filter((r) => r.forms && r.forms.length).length} of ${results.length} PDFs (the rest are guides/instructions or print no revision).`);
 md.push("");
 md.push(`Where USPTO's page date and the PDF's printed revision disagree (page-only manifest would say OUTDATED): ${pageOnlyOutdated.length}`);
