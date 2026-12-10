@@ -8,14 +8,14 @@ commercial marketplace certification policies (sections 100, 1100 and 1120), che
 
 1. Create the Partner Center account and enroll in the Microsoft 365 and Copilot program. The
    publisher name must be **Kolslaw**, because the manifest's `ProviderName` is `Kolslaw` and
-   reviewers reject a mismatch. (If the account has to be "Kolslaw, P.C.", change `ProviderName`
+   reviewers reject a mismatch. (If the account has to use another name, change `ProviderName`
    in `site/manifest.template.xml` to match.)
 2. Reserve the name **Patent Claim Amendment Converter**. It must match the manifest `DisplayName`.
 3. Merge the pull request so these URLs are live (reviewers fail broken links):
    - Support: https://utensils.kolslaw.com/support/
    - Privacy: https://utensils.kolslaw.com/privacy/
    - Terms (EULA): https://utensils.kolslaw.com/terms/ (or tick Microsoft's standard contract instead)
-4. Review the privacy policy and terms as counsel. They are drafts: check the entity name, add a
+4. Review the privacy policy and terms as counsel. They are drafts: add a
    governing-law clause if you want one, and confirm feedback@kolslaw.com is the right contact.
 5. Validate the built manifest with the same service AppSource uses (it is blocked from the build
    container): `npx office-addin-manifest validate -p dist/manifests/tc-converter.xml`
