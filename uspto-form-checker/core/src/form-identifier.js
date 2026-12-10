@@ -115,7 +115,8 @@
     // Close up header-shaped runs.
     return t.replace(/((?:PTOL?|SB|AIA)\s*[\/\-][^()\n\f]{0,24}?)\(([^()\n\f]{3,24})\)/g,
       function (all, pre, rev) {
-        var code = pre.replace(/\s+/g, "");
+        // "PTOL-85 Part B (08-25)" is printed for PTOL-85B.
+        var code = pre.replace(/\s+/g, "").replace(/^(PTOL-\d+)Part([A-Z])$/i, "$1$2");
         var r = rev.replace(/\s+/g, "").replace(/^Rev\.?/i, "");
         if (!/^(?:PTO\/)?(?:SB|AIA)\/\d+[A-Za-z]{0,4}$|^PTOL?-\d+[A-Za-z]{0,4}$/.test(code)) return all;
         if (!/^\d{1,2}[\/\-]\d{2,4}$/.test(r)) return all;

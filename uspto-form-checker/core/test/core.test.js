@@ -545,7 +545,8 @@ test("header text as extracted from the live USPTO PDFs (Dec 2026)", () => {
     ["USPTO/SB/460 (0 7 -2 6 )  NOTIFICATION", "SB/460", "07-26"],                // sb0460.pdf
     ["PTO/ A IA / 11   (06-1 2)  Approved", "AIA/11", "06-12"],                    // aia0011.pdf
     ["PTO-1390 (0 \u0014 -2 \u0018 ) Approved", "PTO-1390", "01-25"],              // pto1390.pdf
-    ["Form   PTO-1595   ( Rev . 6 -18 )  O M B", "PTO-1595", "6-18"]              // pto1595.pdf
+    ["Form   PTO-1595   ( Rev . 6 -18 )  O M B", "PTO-1595", "6-18"],             // pto1595.pdf
+    ["Page 2 of 3 PTOL-85 Part B (08/25) Approved for use", "PTOL-85B", "08/25"]   // ptol85b.pdf footer
   ];
   for (const [text, code, rev] of cases) {
     const r = identifyForms([text]);

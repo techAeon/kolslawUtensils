@@ -81,6 +81,14 @@ jobs:
         if: steps.scrape.outputs.exit_code != '0' && steps.scrape.outputs.exit_code != '2'
         run: exit 1
 
+      - name: Print the manifest with PDF revisions (to refresh the built-in list without the artifact)
+        if: always()
+        run: |
+          test -f live-check/manifest-with-pdf-revisions.json || exit 0
+          echo "-----BEGIN MANIFEST-----"
+          gzip -9c live-check/manifest-with-pdf-revisions.json | base64 -w 0; echo
+          echo "-----END MANIFEST-----"
+
       - name: Report
         if: always()
         run: test -f live-check/report.md && cat live-check/report.md >> "$GITHUB_STEP_SUMMARY" || true
