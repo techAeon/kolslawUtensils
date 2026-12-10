@@ -63,16 +63,31 @@ test("glue: live list fetched -> used, and no 'built-in' note", () => {
   assert.doesNotMatch(g.alerts[0].cMsg, /built into this plugin/);
 });
 
-test("glue: old SB/08a (01-10) -> OUTDATED via built-in list", () => {
+test("glue: SB/08a (01-10), Kieran's file -> UNKNOWN: USPTO's own PDF prints (07-09)", () => {
   const g = load({ http() { throw new Error("blocked"); } });
   g.kolslawRunCheck(fakeDoc(["PTO/SB/08a (01-10) Approved for use through 07/31/2012."]));
-  assert.match(g.alerts[0].cTitle, /OUTDATED$/);
+  assert.match(g.alerts[0].cTitle, /UNKNOWN$/);
   assert.match(g.alerts[0].cMsg, /01-10 = January 2010/);
+  assert.match(g.alerts[0].cMsg, /newer than the copy USPTO currently serves \(rev 2009-07\)/);
+});
+
+test("glue: an old SB/30 (07-09) -> OUTDATED via built-in list", () => {
+  const g = load({ http() { throw new Error("blocked"); } });
+  g.kolslawRunCheck(fakeDoc(["PTO/SB/30 (07-09) Request for Continued Examination"]));
+  assert.match(g.alerts[0].cTitle, /OUTDATED$/);
+});
+
+test("glue: AIA/01 declaration with garbled header text -> CURRENT, not 'multiple'", () => {
+  const g = load({ http() { throw new Error("blocked"); } });
+  g.kolslawRunCheck(fakeDoc(["PTO/ $,$\u0012\u0013\u0014 (06-12) Approved for use ... form PTO-2038 submitted for payment",
+    "Privacy Act Statement"]));
+  assert.match(g.alerts[0].cTitle, /PTO\/AIA\/01: CURRENT$/);
+  assert.doesNotMatch(g.alerts[0].cMsg, /Multiple/);
 });
 
 test("glue: mixed PDF -> one line per form and a split button", () => {
   const g = load({ http() { throw new Error("blocked"); } });
-  g.kolslawRunCheck(fakeDoc([...IDS_SB08, "PTO/SB/08a (01-10) old IDS",
+  g.kolslawRunCheck(fakeDoc([...IDS_SB08, "PTO/SB/30 (07-09) old RCE",
     "PTO/AIA/01 (06-12) DECLARATION ... form PTO-2038 submitted for payment", "Privacy Act Statement"]));
   assert.match(g.alerts[0].cTitle, /3 USPTO forms found: CURRENT to OUTDATED$/);
   assert.match(g.alerts[0].cMsg, /1\. PTO\/SB\/08 \(pages 1-2\)/);

@@ -43,6 +43,18 @@ list from utensils.kolslaw.com first; if that fails (offline, free Reader,
 PDF-XChange without `Net.HTTP`, firewall), it uses the built-in list and says
 so, with its date.
 
+**Printed revisions, not just page dates.** USPTO's "Updated" column is not
+always the revision printed on the form (Dec 2026: AIA/123 is listed 06/2015,
+its PDF prints 08-12; SB/08a/08b are listed 06/2015, their PDFs print 07-09).
+The weekly job therefore also downloads every PDF on the forms page and
+records its printed revision (listing `source: "pdf"`). When that is known,
+only a revision older than USPTO's own current PDF is called OUTDATED.
+
+**Tested on the real forms.** `uspto-forms-live-check.yml` runs the checker
+on all 144 PDFs linked from the USPTO forms page (Dec 10 2026: 121 forms read
+and CURRENT, 0 OUTDATED; the other 23 are guides, instructions, or print no
+revision).
+
 ## Layout
 
 ```
@@ -67,7 +79,8 @@ uspto-form-checker/
 site/uspto-forms/      what utensils.kolslaw.com/uspto-forms/ serves:
   kolslaw-uspto-form-checker.js   built plugin (generated, committed)
   install.ps1                      copy of the installer (generated, committed)
-  manifest.v1.json                 written ONLY by the weekly scraper workflow
+  manifest.v1.json                 refreshed by the weekly scraper workflow
+                                   (first copy committed by hand, Dec 2026)
 
 .github/workflows/uspto-forms-scraper.yml     weekly scrape + auto-issues
 .github/workflows/uspto-forms-live-check.yml  every form PDF on uspto.gov through
