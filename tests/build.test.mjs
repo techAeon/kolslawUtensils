@@ -11,7 +11,7 @@ const prod = {origin: "https://utensils.kolslaw.com", preview: false};
 
 test("The Suite keeps every control and the original add-in ID", () => {
   const xml = renderManifest(template, byKey("suite"), prod);
-  assert.deepEqual(controls(xml), ["ConvertChangesV2", "ConvertMenu23", "CopyMarkdownV2", "CheckStatusesV3", "ClaimStatusV3", "ConverterPaneV3", "SnippetsPaneV3", "ClaimToolsV2"]);
+  assert.deepEqual(controls(xml), ["ConvertChangesV2", "ConvertMenu23", "CopyMarkdownV2", "CheckStatusesV3", "ClaimStatusV3", "ConverterPaneV3", "SnippetsPaneV3", "InspectClaimsV3", "ClaimToolsV2"]);
   assert.match(xml, /<Id>57746133-6bf8-45cf-9c32-4ca32e92740e<\/Id>/);
   assert.doesNotMatch(xml, /\{\{/);
 });
@@ -32,6 +32,15 @@ test("The Snippet Inserter module has its own pane, name and description", () =>
   assert.match(xml, /<DisplayName DefaultValue="Kolslaw Snippet Inserter" \/>/);
   assert.match(xml, /<Description DefaultValue="Insert snippets from/);
   assert.match(renderManifest(template, byKey("suite"), prod), /<Description DefaultValue="Convert tracked changes/);
+  assert.doesNotMatch(xml, /\{\{/);
+});
+
+test("The Claim Inspector module has only its issues pane", () => {
+  const xml = renderManifest(template, byKey("claim-inspector"), prod);
+  assert.deepEqual(controls(xml), ["InspectClaimsV3"]);
+  assert.match(xml, /https:\/\/utensils\.kolslaw\.com\/word\/inspector\.html/);
+  assert.match(xml, /<DisplayName DefaultValue="Kolslaw Claim Inspector" \/>/);
+  assert.match(xml, /<Description DefaultValue="Find antecedent basis/);
   assert.doesNotMatch(xml, /\{\{/);
 });
 
@@ -58,7 +67,7 @@ test("Previews use preview IDs and must be HTTPS Netlify URLs", () => {
 });
 
 test("Add-in pages resolve their files under /word/, not the old kolslaw.com path", () => {
-  for (const page of ["tools", "settings", "dialog", "commands", "snippets"]) {
+  for (const page of ["tools", "settings", "dialog", "commands", "snippets", "inspector"]) {
     const html = readFileSync(new URL(`../word/${page}.html`, import.meta.url), "utf8");
     assert.match(html, /<base href="\/word\/">/, page);
     assert.doesNotMatch(html, /assets\/word-addin/, page);
