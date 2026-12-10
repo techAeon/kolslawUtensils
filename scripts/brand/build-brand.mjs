@@ -23,27 +23,29 @@ const FULL_D = master.match(/\sd="([^"]+)"/)[1];
 const FULL_BOX = [85.74, 83.71, 488, 488];
 const mark = {
   full: color => ({box: FULL_BOX, body: `<path fill="${color}" d="${FULL_D}"/>`}),
-  reduced: color => simplified(color, {ring: 10, scale: 0.94, nodes: [0.16, 0.42, 0.66], sw: 3.4, lenBase: 25, lenTip: 18, tipLen: 16}),
+  reduced: color => simplified(color, {ring: 10, scale: 0.94, nodes: [0.16, 0.42, 0.66], sw: 3.4, lenBase: 21, lenTip: 21, tipLen: 21}),
   micro: (color, fg = C.white) => ({box: [0, 0, 100, 100], body: `<circle cx="50" cy="50" r="50" fill="${color}"/><path fill="${fg}" d="${LEAF_D}"/>`}),
 };
 
 // One leaf shape for every simplified mark, traced from the master artwork's leaves: a pointed
 // olive leaf, fuller on one side, flatter on the other. Unit leaf: base at (0, 0), tip at (0, -1);
 // u runs across the leaf, v along it. Pass mirror to flip it for the other side of the stem.
-const UNIT_LEAF = [[0, 0], [[0.1, -0.06], [0.18, -0.2], [0.17, -0.38]], [[0.16, -0.6], [0.1, -0.82], [0.03, -1]],
-  [[-0.1, -0.86], [-0.27, -0.72], [-0.29, -0.48]], [[-0.31, -0.24], [-0.15, -0.06], [0, 0]]];
+// One olive leaf, symmetric about its midrib (base at 0,0, tip at 0,-1), so every copy is
+// identical whichever side of the stem it sits on. Every simplified mark and icon uses only this leaf.
+const UNIT_LEAF = [[0, 0], [[0.13, -0.05], [0.27, -0.2], [0.27, -0.42]], [[0.27, -0.66], [0.13, -0.86], [0, -1]],
+  [[-0.13, -0.86], [-0.27, -0.66], [-0.27, -0.42]], [[-0.27, -0.2], [-0.13, -0.05], [0, 0]]];
 function leafPath(x, y, deg, len, mirror = false) {
   const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
   const T = ([u, v]) => { u *= len * (mirror ? -1 : 1); v *= len; return `${n(x + u * c - v * s)} ${n(y + u * s + v * c)}`; };
   return "M" + T(UNIT_LEAF[0]) + UNIT_LEAF.slice(1).map(seg => "C" + seg.map(T).join(" ")).join("") + "Z";
 }
 
-// Simplified sprig on a 100 x 100 grid: the unit leaf in pairs on a curved stem, every leaf
+// Simplified sprig on a 100 x 100 grid: one leaf drawing, never mirrored and all the same size, in pairs on a curved stem, every leaf
 // rooted on the stem's centre line. The stem keeps the master's curve (diagonal below, bending
 // upright at the tip): the apostrophe of O'Leary.
 const STEM = [[32, 78.5], [47, 63], [60, 40], [54, 20]];
 // Micro mark (19 px and below): the same leaf alone, no stem, leaning like the stem's top half.
-const LEAF_D = leafPath(42.7, 79.6, 24, 60);
+const LEAF_D = leafPath(39, 80, 28, 64);
 function simplified(color, o) {
   const [P0, P1, P2, P3] = STEM;
   const at = t => [0, 1].map(k => (1 - t) ** 3 * P0[k] + 3 * (1 - t) ** 2 * t * P1[k] + 3 * (1 - t) * t * t * P2[k] + t ** 3 * P3[k]);
@@ -55,7 +57,7 @@ function simplified(color, o) {
   let d = "";
   o.nodes.forEach((t, i) => {
     const [x, y] = at(t), a = angle(t), len = o.lenBase + (o.lenTip - o.lenBase) * (i / (o.nodes.length - 1 || 1));
-    d += leafPath(x, y, a + (o.spreadR || 60), len) + leafPath(x, y, a - (o.spreadL || 45), len, true);
+    d += leafPath(x, y, a + (o.spreadR || 60), len) + leafPath(x, y, a - (o.spreadL || 45), len);
   });
   d += leafPath(...at(tipT), angle(tipT), o.tipLen);
   const fg = o.disc || o.bare ? (o.fg || color) : color;
@@ -237,7 +239,7 @@ if (process.argv.includes("--png")) {
   // TC Converter app icon: the sprig between double brackets [[ ]], on a Kolslaw Green square.
   const tcApp = px => {
     const sprigOpts = px <= 19 ? {nodes: [0.4], sw: 10, lenBase: 30, lenTip: 30, tipLen: 28, wide: 0.62, spreadR: 60, spreadL: 38}
-      : {nodes: [0.2, 0.52], sw: 5, lenBase: 28, lenTip: 22, tipLen: 24};
+      : {nodes: [0.2, 0.52], sw: 5, lenBase: 26, lenTip: 26, tipLen: 26};
     const sprig = simplified(C.white, {bare: true, fg: C.white, ...sprigOpts}).body;
     const w = px <= 19 ? 1 : 0.75; // bracket stroke on the 16 grid
     const br = `M3 3H1.5V13H3M5 3H3.5V13H5M11 3H12.5V13H11M13 3H14.5V13H13`;
