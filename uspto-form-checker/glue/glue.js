@@ -21,7 +21,7 @@
  * =========================================================================
  */
 
-/* global app, Net, SOAP, util, event, console, KOLSLAW */
+/* global app, Net, SOAP, util, event, console, global, KOLSLAW */
 
 // ---- Trusted manifest fetch (the ONLY privileged code; doc §8.3) ----------
 // Folder-level trusted function: HTTPS only, hard-coded host, all errors
@@ -36,18 +36,61 @@ var kolslawManifestFetched = false;   // true only after a SUCCESSFUL fetch;
                                       // a failure (e.g. offline at startup)
                                       // is retried on the next click
 
-// Built-in fallback: build.js embeds a snapshot of the USPTO form list
-// (KOLSLAW.SNAPSHOT_MANIFEST) so the checker still verifies when the live
-// list cannot be fetched (offline, free Reader, PDF-XChange without
-// Net.HTTP, a firewall). The verdict then says it used the built-in list
-// and how old it is.
-function kolslawSnapshot() {
-  var s = KOLSLAW.SNAPSHOT_MANIFEST;
-  if (!s) return null;
+// LOCAL-FIRST (Kieran, 2026-12-10). The plugin checks against a list it
+// already has and only goes online when that cannot decide:
+//   1. the list saved on this computer by the last successful download
+//      (Acrobat's persistent "global" store), or
+//   2. the list built into the plugin at build time (data/manifest-snapshot.json),
+// whichever is newer. A form whose approval date has not passed needs no
+// list at all (evaluator rule A). The live list is fetched only when a form
+// stays UNKNOWN locally or the local list is over a week old, and every
+// successful fetch is saved for next time.
+var KOLSLAW_SAVED_KEY = "kolslawFormList";
+var KOLSLAW_REFRESH_DAYS = 7;
+
+function kolslawCopy(m, label) {
   var copy = {};
-  for (var k in s) if (s.hasOwnProperty(k)) copy[k] = s[k];
-  copy.builtIn = true;
+  for (var k in m) if (m.hasOwnProperty(k)) copy[k] = m[k];
+  copy.builtIn = true;            // "checked against a local list" note
+  copy.localLabel = label;
   return copy;
+}
+
+function kolslawSavedList() {
+  try {
+    var raw = global[KOLSLAW_SAVED_KEY];
+    if (typeof raw !== "string" || !raw) return null;
+    var m = JSON.parse(raw);
+    return (m && m.schemaVersion === 1 && m.forms && m.forms.length) ? m : null;
+  } catch (e) { return null; }
+}
+
+function kolslawSaveList(m) {
+  try {
+    // Only what the checker needs, to keep the saved copy small.
+    var forms = [];
+    for (var i = 0; i < m.forms.length; i++) {
+      var f = m.forms[i];
+      forms.push({ code: f.code, currentRevision: f.currentRevision, listed: f.listed });
+    }
+    global[KOLSLAW_SAVED_KEY] = JSON.stringify({ schemaVersion: 1, generatedAt: m.generatedAt, forms: forms });
+    global.setPersistent(KOLSLAW_SAVED_KEY, true);
+  } catch (e) {}
+}
+
+/** The best list available without going online. */
+function kolslawLocalList() {
+  var saved = kolslawSavedList();
+  var snap = KOLSLAW.SNAPSHOT_MANIFEST || null;
+  if (saved && (!snap || String(saved.generatedAt) > String(snap.generatedAt))) {
+    return kolslawCopy(saved, "saved on this computer");
+  }
+  return snap ? kolslawCopy(snap, "built into this plugin") : null;
+}
+
+function kolslawListAgeDays(m) {
+  var t = m ? Date.parse(m.generatedAt) : NaN;
+  return isNaN(t) ? 9999 : (new Date().getTime() - t) / 86400000;
 }
 
 var kolslawPending = null;            // callback waiting for the live fetch
@@ -57,11 +100,11 @@ function kolslawFinishFetch(manifest) {
   var cb = kolslawPending;
   kolslawPending = null;
   if (kolslawTimer) { try { app.clearTimeOut(kolslawTimer); } catch (eC) {} kolslawTimer = null; }
-  if (cb) cb(manifest || kolslawSnapshot());
+  if (cb) cb(manifest || null);
 }
 
 // Some apps never call the response handler when a request is blocked, so
-// fall back to the built-in list after 8 seconds either way.
+// give up on the live list after 8 seconds either way.
 function kolslawFetchTimedOut() { kolslawFinishFetch(null); }
 
 var kolslawFetchManifest = app.trustedFunction(function (onDone) {
@@ -87,6 +130,7 @@ var kolslawFetchManifest = app.trustedFunction(function (onDone) {
               if (parsed && parsed.schemaVersion === 1 && parsed.forms && parsed.forms.length) {
                 kolslawManifestCache = parsed;
                 kolslawManifestFetched = true;
+                kolslawSaveList(parsed);
               } else {
                 parsed = null;
               }
@@ -100,7 +144,7 @@ var kolslawFetchManifest = app.trustedFunction(function (onDone) {
     });
   } catch (e) {
     // Free Reader (NotAllowedError), enterprise-blocked, no Net.HTTP:
-    // use the built-in list, never an error dialog (doc §12.4).
+    // keep the local answer, never an error dialog (doc §12.4).
     kolslawFinishFetch(null);
   }
   app.endPriv();
@@ -194,8 +238,7 @@ function kolslawRunCheck(targetDoc) {
     return KOLSLAW.parseOmb(pages[pageNums[0] - 1] || "");
   };
 
-  kolslawFetchManifest(function (manifest) {
-    var result = KOLSLAW.evaluateDocument(found, manifest, new Date(), ombFor);
+  var show = function (result) {
     kolslawSetButton(result);
     var title = "Kolslaw USPTO Form Status Checker — " +
       (result.summary ? result.summary + ": " : "") +
@@ -216,6 +259,22 @@ function kolslawRunCheck(targetDoc) {
         app.launchURL("https://www.uspto.gov/patents/apply/forms", true);
       }
     }
+  };
+
+  // Local first: live list already fetched this session, else saved/built-in.
+  var local = kolslawManifestFetched ? kolslawManifestCache : kolslawLocalList();
+  var result = KOLSLAW.evaluateDocument(found, local, new Date(), ombFor);
+  var undecided = false;
+  for (var i = 0; i < result.items.length; i++) {
+    if (result.items[i].verdict.state === "unknown") undecided = true;
+  }
+  if (kolslawManifestFetched || (!undecided && kolslawListAgeDays(local) <= KOLSLAW_REFRESH_DAYS)) {
+    show(result);
+    return;
+  }
+  // Undecided locally (or the local list is old): ask kolslaw.com once.
+  kolslawFetchManifest(function (live) {
+    show(live ? KOLSLAW.evaluateDocument(found, live, new Date(), ombFor) : result);
   });
 }
 
@@ -234,7 +293,9 @@ function kolslawDiagnose(doc) {
   }
   console.println("identifyForms: " + JSON.stringify(KOLSLAW.identifyForms(pages)));
   var snap = KOLSLAW.SNAPSHOT_MANIFEST;
+  var saved = kolslawSavedList();
   console.println("Built-in list: " + (snap ? (snap.forms.length + " forms, generated " + snap.generatedAt) : "none"));
+  console.println("Saved list: " + (saved ? (saved.forms.length + " forms, generated " + saved.generatedAt) : "none"));
   kolslawFetchManifest(function (m) {
     console.println("Using: " + (m ? ((m.builtIn ? "BUILT-IN list, " : "LIVE list, ") +
       m.forms.length + " forms, generated " + m.generatedAt) : "NO LIST"));

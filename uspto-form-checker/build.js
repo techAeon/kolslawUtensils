@@ -85,11 +85,12 @@ function sanityCheck(code) {
            beginPriv() {}, endPriv() {}, activeDocs: [] },
     Net: { HTTP: { request() {} } },
     SOAP: { stringFromStream: () => "{}" },
-    util: { stringFromStream: () => "{}" }
+    util: { stringFromStream: () => "{}" },
+    global: { setPersistent() {} }
   };
-  const fn = new Function("app", "Net", "SOAP", "util", "module", "require",
+  const fn = new Function("app", "Net", "SOAP", "util", "global", "module", "require",
     code + "\nreturn KOLSLAW;");
-  const ns = fn.call({}, stubs.app, stubs.Net, stubs.SOAP, stubs.util, undefined, undefined);
+  const ns = fn.call({}, stubs.app, stubs.Net, stubs.SOAP, stubs.util, stubs.global, undefined, undefined);
   for (const k of ["parseRevision", "compareRevisions", "parseOmb", "identifyForm",
                    "identifyForms", "normalizeExtractedText", "evaluate", "evaluateDocument",
                    "buttonIcon", "SNAPSHOT_MANIFEST", "DISCLAIMER"]) {

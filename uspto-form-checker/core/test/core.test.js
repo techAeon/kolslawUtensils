@@ -558,3 +558,51 @@ test("header text as extracted from the live USPTO PDFs (Dec 2026)", () => {
   assert.equal(identifyForms(["use form PTO/SB/81 in 37 CFR 1.32(01-25)"]).forms.length, 0);
   assert.equal(typeof repairText("x"), "string");
 });
+
+/* ------------------------------------------------------------------ */
+/* Approval-date rules A-D (Kieran, 2026-12-10)                        */
+/* ------------------------------------------------------------------ */
+const SNAP = manifest([
+  { code: "SB/08 – Patent Center", title: "IDS PC", currentRevision: "2026-03",
+    listed: [{ revision: "2026-03", page: "post-2012" }] },
+  { code: "SB/08A", title: "IDS p1", currentRevision: "2015-06", listed: [
+    { revision: "2015-06", page: "post-2012" }, { revision: "2009-07", page: "post-2012", source: "pdf" }] },
+  { code: "SB/17", title: "Fee transmittal", currentRevision: "2025-01",
+    listed: [{ revision: "2025-01", page: "post-2012", source: "pdf" }] }
+], "2026-12-10T06:00:00Z");
+
+// Text exactly as pdf.js extracts Kieran's two uploaded IDS files.
+const KIERAN_SB08 = "PTO/SB/08 (03-26) Approved for use through 11/30/2027. OMB 0651-0031   U.S. Patent and Trademark Office";
+const KIERAN_SB08A = "PTO/SB/08a (01-10) Approved for use through 07/31/2012. OMB 0651-0031 U.S. Patent and Trademark Office";
+
+test("rule A: SB/08 approved through 11/30/2027 => CURRENT with NO list at all", () => {
+  const d = evaluateDocument(identifyForms([KIERAN_SB08]), null, DEC, (p) => parseOmb(KIERAN_SB08));
+  assert.equal(d.state, "current");
+  assert.match(d.message, /Approved for use through 11\/30\/2027, which has not passed/);
+});
+
+test("rule B: SB/08a (01-10) approved through 07/31/2012 + newer listed => OUTDATED", () => {
+  const d = evaluateDocument(identifyForms([KIERAN_SB08A]), SNAP, DEC, () => parseOmb(KIERAN_SB08A));
+  assert.equal(d.state, "outdated");
+  assert.match(d.message, /07\/31\/2012, which has passed, and a newer revision of SB\/08A is listed/);
+});
+
+test("rule C: approval passed but still USPTO's newest revision => CURRENT with note", () => {
+  const omb = { ombNumber: null, expiryDate: "2026-09-01" };
+  const v = evaluate({ code: "SB/17", revision: "2025-01", confidence: "high" }, omb, SNAP, DEC);
+  assert.equal(v.state, "current");
+  assert.match(v.tooltip, /09\/01\/2026, which has passed, but rev 2025-01 is still the newest/);
+});
+
+test("rule D: approval passed, no list available => UNKNOWN (glue then fetches the live list)", () => {
+  const omb = { ombNumber: null, expiryDate: "2026-09-01" };
+  const v = evaluate({ code: "SB/17", revision: "2025-01", confidence: "high" }, omb, null, DEC);
+  assert.equal(v.state, "unknown");
+  assert.match(v.tooltip, /which has passed/);
+});
+
+test("parseOmb reads approval dates as extracted from real USPTO PDFs", () => {
+  assert.equal(parseOmb("Approved for use through   11 /3 0 /20 2 7 . OMB 0651-0031").expiryDate, "2027-11-30");
+  assert.equal(parseOmb("A pproved for use through   1 0 /31/202 6 . OMB 0651-00 6 3").expiryDate, "2026-10-31");
+  assert.equal(parseOmb("Approved for use through   \u0014\u0014 /3 \u0013 /20 \u0015 \u001a . OMB").expiryDate, "2027-11-30");
+});

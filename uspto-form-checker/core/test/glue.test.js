@@ -21,7 +21,7 @@ function fakeDoc(pages) {
   };
 }
 
-function load({ http }) {
+function load({ http, saved }) {
   const alerts = [];
   const buttons = [];
   const app = {
@@ -32,43 +32,72 @@ function load({ http }) {
   };
   const Net = { HTTP: { request: http } };
   const util = { stringFromStream: (s) => s };
-  const fn = new Function("app", "Net", "SOAP", "util", "console", "module", "require",
+  const persisted = [];
+  const glob = { setPersistent: (k) => persisted.push(k) };
+  if (saved) glob.kolslawFormList = saved;
+  let fetches = 0;
+  const countingNet = { HTTP: { request(o) { fetches++; return Net.HTTP.request(o); } } };
+  const fn = new Function("app", "Net", "SOAP", "util", "console", "global", "module", "require",
     BUNDLE + "\nreturn { KOLSLAW, kolslawRunCheck };");
-  const api = fn.call({}, app, Net, util, util, { println() {} }, undefined, undefined);
-  return { ...api, alerts, buttons };
+  const api = fn.call({}, app, countingNet, util, util, { println() {} }, glob, undefined, undefined);
+  return { ...api, alerts, buttons, glob, persisted, fetches: () => fetches };
 }
 
 const IDS_SB08 = ["Doc code: IDS PTO/SB/08 (03-26) Approved for use through 11/30/2027. OMB 0651-0031",
   "PTO/SB/08 (03-26) page 2 continued"];
 
-test("glue: fetch blocked (PDF-XChange case) -> built-in list verifies SB/08 (03-26) as current", () => {
-  const g = load({ http() { throw new Error("NotAllowedError"); } });
+test("glue: SB/08 approved through 11/30/2027 -> CURRENT without going online (rule A)", () => {
+  const g = load({ http() { throw new Error("should not be called"); } });
   g.kolslawRunCheck(fakeDoc(IDS_SB08));
+  assert.equal(g.fetches(), 0);
   assert.equal(g.alerts.length, 1);
   assert.match(g.alerts[0].cTitle, /^Kolslaw USPTO Form Status Checker — USPTO form PTO\/SB\/08: CURRENT$/);
   assert.match(g.alerts[0].cMsg, /Revision read from the form: 03-26 = March 2026/);
-  assert.match(g.alerts[0].cMsg, /built into this plugin/);
+  assert.match(g.alerts[0].cMsg, /Approved for use through 11\/30\/2027, which has not passed/);
   const btn = g.buttons[g.buttons.length - 1];
   assert.equal(btn.cName, "kolslawFormStatusChecker");
   assert.equal(btn.cLabel, "USPTO Form: Current");
   assert.ok(btn.oIcon && btn.oIcon.width === 20);
 });
 
-test("glue: live list fetched -> used, and no 'built-in' note", () => {
+test("glue: no approval date, fetch blocked -> built-in list decides SB/30 (11-23)", () => {
+  const g = load({ http() { throw new Error("NotAllowedError"); } });
+  g.kolslawRunCheck(fakeDoc(["PTO/SB/30 (11-23) Request for Continued Examination"]));
+  assert.match(g.alerts[0].cTitle, /CURRENT$/);
+  assert.match(g.alerts[0].cMsg, /built into this plugin/);
+});
+
+test("glue: a successful download is saved and used next time (local first)", () => {
+  const live = JSON.stringify({ schemaVersion: 1, generatedAt: "2099-01-01T00:00:00Z", sources: ["x"],
+    forms: [{ code: "SB/999", title: "t", currentRevision: "2026-05", listed: [{ revision: "2026-05", page: "post-2012" }] }] });
+  // SB/999 is unknown locally -> goes online -> saved.
+  const g = load({ http(o) { o.oHandler.response(live, o.cURL, undefined); } });
+  g.kolslawRunCheck(fakeDoc(["PTO/SB/999 (05-26) new form"]));
+  assert.equal(g.fetches(), 1);
+  assert.match(g.alerts[0].cTitle, /CURRENT$/);
+  assert.deepEqual(g.persisted, ["kolslawFormList"]);
+  // A new session with that saved list decides offline, and says it used the saved list.
+  const g2 = load({ http() { throw new Error("should not be called"); }, saved: g.glob.kolslawFormList });
+  g2.kolslawRunCheck(fakeDoc(["PTO/SB/999 (05-26) new form"]));
+  assert.equal(g2.fetches(), 0);
+  assert.match(g2.alerts[0].cMsg, /saved on this computer/);
+});
+
+test("glue: live list response is accepted", () => {
   const live = JSON.stringify({ schemaVersion: 1, generatedAt: new Date().toISOString(),
     sources: ["x"], forms: [{ code: "SB/08 – Patent Center", title: "IDS", currentRevision: "2026-03" }] });
   const g = load({ http(o) { o.oHandler.response(live, o.cURL, undefined); } });
   g.kolslawRunCheck(fakeDoc(IDS_SB08));
   assert.match(g.alerts[0].cTitle, /CURRENT$/);
-  assert.doesNotMatch(g.alerts[0].cMsg, /built into this plugin/);
 });
 
-test("glue: SB/08a (01-10), Kieran's file -> UNKNOWN: USPTO's own PDF prints (07-09)", () => {
+test("glue: Kieran's SB/08a (01-10), approved through 07/31/2012 -> OUTDATED offline (rule B)", () => {
   const g = load({ http() { throw new Error("blocked"); } });
-  g.kolslawRunCheck(fakeDoc(["PTO/SB/08a (01-10) Approved for use through 07/31/2012."]));
-  assert.match(g.alerts[0].cTitle, /UNKNOWN$/);
+  g.kolslawRunCheck(fakeDoc(["PTO/SB/08a (01-10) Approved for use through 07/31/2012. OMB 0651-0031"]));
+  assert.equal(g.fetches(), 0);
+  assert.match(g.alerts[0].cTitle, /OUTDATED$/);
   assert.match(g.alerts[0].cMsg, /01-10 = January 2010/);
-  assert.match(g.alerts[0].cMsg, /newer than the copy USPTO currently serves \(rev 2009-07\)/);
+  assert.match(g.alerts[0].cMsg, /07\/31\/2012, which has passed, and a newer revision/);
 });
 
 test("glue: an old SB/30 (07-09) -> OUTDATED via built-in list", () => {

@@ -126,8 +126,8 @@ KOLSLAW.SNAPSHOT_MANIFEST = {"schemaVersion":1,"generatedAt":"2026-12-10T09:56:3
  *  2. Absent OMB data is the NORMAL case, not an error. Many live forms print
  *     no OMB number or date at all. Return { null, null } cleanly.
  *
- * The output is tooltip detail ONLY. It is never load-bearing for the
- * Current/Outdated verdict (doc §4).
+ * The approval date drives the evaluator's rules A-D (Kieran, 2026-12-10):
+ * not yet passed = current; passed + newer revision listed = outdated.
  *
  * ES5 only: also runs inside the Acrobat JavaScript interpreter.
  */
@@ -153,6 +153,18 @@ KOLSLAW.SNAPSHOT_MANIFEST = {"schemaVersion":1,"generatedAt":"2026-12-10T09:56:3
   function parseOmb(documentText) {
     var result = { ombNumber: null, expiryDate: null };
     if (typeof documentText !== "string" || !documentText) return result;
+    // Real USPTO PDFs extract as "Approved for use through   11 /3 0 /20 2 7"
+    // or "A pproved ... throug h", sometimes in garbled fonts: repair those
+    // (form-identifier's repairText) and close up digit runs first.
+    if (NS.repairText) documentText = NS.repairText(documentText);
+    else if (typeof require === "function") {
+      try { documentText = require("./form-identifier.js").repairText(documentText); } catch (e) {}
+    }
+    documentText = documentText
+      .replace(/(\d)[ \u00A0]+(?=\d)/g, "$1")
+      .replace(/(\d)[ \u00A0]*\/[ \u00A0]*(?=\d)/g, "$1/")
+      .replace(/A[ ]?p[ ]?p[ ]?r[ ]?o[ ]?v[ ]?e[ ]?d/gi, "Approved")
+      .replace(/t[ ]?h[ ]?r[ ]?o[ ]?u[ ]?g[ ]?h/gi, "through");
 
     // Control number: must be the explicit "OMB <No.|Number|Control No.> 0651-NNNN"
     // construct. USPTO's agency prefix is 0651; requiring it blocks stray numbers.
@@ -469,10 +481,25 @@ KOLSLAW.SNAPSHOT_MANIFEST = {"schemaVersion":1,"generatedAt":"2026-12-10T09:56:3
  *     this code (listing source "pdf"), "newer" means newer than THAT. The
  *     page's "Updated" date alone is not trusted for a negative verdict then.
  *
+ * APPROVAL DATE RULES (Kieran, 2026-12-10; these come BEFORE the table and
+ * override the earlier "OMB date never matters" rule):
+ *   A. "Approved for use through" date not yet passed -> CURRENT. Decided
+ *      from the form alone: no list, no network.
+ *   B. Approval date passed AND a newer revision is listed -> OUTDATED.
+ *      (Here ANY newer listing counts, including the page's "Updated" date:
+ *      SB/08a (01-10), approved through 07/31/2012, is outdated by the
+ *      06/2015 listing.)
+ *   C. Approval date passed, no newer revision listed, printed revision is
+ *      listed -> CURRENT (still USPTO's newest), with a note.
+ *   D. Approval date passed, nothing newer known locally -> UNKNOWN until the
+ *      live list says otherwise (the glue then fetches it).
+ * Forms that print no approval date use the table below.
+ *
  * Non-negotiables encoded here (doc §4):
  *  - An old revision date NEVER by itself means outdated. SB/15A (07-14) and
  *    SB/453 (01-21) are current forms.
- *  - The OMB number/date NEVER changes state; it is tooltip flavor only.
+ *  - The OMB control NUMBER never changes state. The approval DATE does,
+ *    only through rules A-D above.
  *  - "Not in the manifest" is Unknown — never "retired"/"withdrawn".
  *  - "Printed newer than listed" is Unknown, guarding against a stale manifest
  *    wrongly flagging a brand-new form.
@@ -514,7 +541,7 @@ KOLSLAW.SNAPSHOT_MANIFEST = {"schemaVersion":1,"generatedAt":"2026-12-10T09:56:3
    * @param {{code:string|null, revision:string|null, confidence:string}} formId
    *        output of identifyForm().
    * @param {{ombNumber:string|null, expiryDate:string|null}|null} omb
-   *        output of parseOmb(). NEVER affects state; may flavor the tooltip.
+   *        output of parseOmb(). Its expiryDate drives rules A-D.
    * @param {object|null} manifest - parsed manifest JSON, or null when
    *        offline / Reader / fetch failed / schema-invalid.
    * @param {Date} [today] - injectable clock for tests.
@@ -547,12 +574,27 @@ KOLSLAW.SNAPSHOT_MANIFEST = {"schemaVersion":1,"generatedAt":"2026-12-10T09:56:3
     }
 
     var code = formId.code;
+    var expiry = omb && omb.expiryDate ? omb.expiryDate : null;
+
+    // Rule A — approval date not yet passed: current, from the form alone.
+    if (expiry && expiry >= isoDay(today)) {
+      var reasonsA = [
+        "Approved for use through " + usDate(expiry) + ", which has not passed, so this " +
+          code + (formId.revision ? " (rev " + formId.revision + ")" : "") + " is current."
+      ];
+      var newerA = (manifest && isUsableManifest(manifest)) ? newestListedAbove(manifest, code, formId.revision) : null;
+      if (newerA) {
+        reasonsA.push("USPTO also lists a newer revision (rev " + newerA + ").");
+      }
+      return verdict("current", reasonsA);
+    }
 
     // Row 2 — no usable manifest (offline / Reader / fetch failed / invalid).
     if (!manifest || !isUsableManifest(manifest)) {
       return verdict("unknown", [
-        "Recognized USPTO form " + code + ", but current-form data is unavailable " +
-        "(offline, or this PDF app cannot fetch it).",
+        "Recognized USPTO form " + code +
+          (expiry ? " (approved for use through " + usDate(expiry) + ", which has passed)" : "") +
+          ", but current-form data is unavailable (offline, or this PDF app cannot fetch it).",
         "Verify against uspto.gov."
       ]);
     }
@@ -561,7 +603,7 @@ KOLSLAW.SNAPSHOT_MANIFEST = {"schemaVersion":1,"generatedAt":"2026-12-10T09:56:3
     var entry = findByCode(manifest, code);
     if (manifest.builtIn) {
       staleNote = (staleNote ? staleNote + "; " : "") +
-        "checked against the form list built into this plugin" +
+        "checked against the form list " + (manifest.localLabel || "built into this plugin") +
         (manifest.generatedAt ? " (" + String(manifest.generatedAt).slice(0, 10) + ")" : "") +
         " because the live list could not be fetched";
     }
@@ -603,6 +645,35 @@ KOLSLAW.SNAPSHOT_MANIFEST = {"schemaVersion":1,"generatedAt":"2026-12-10T09:56:3
     }
     var newestRef = newestPdf || newest;
 
+    // Rules B-D — approval date has passed.
+    if (expiry) {
+      var passed = "Approved for use through " + usDate(expiry) + ", which has passed";
+      if (compareRevisions(printed, newest.revision) < 0) {
+        var reasonsB = [
+          passed + ", and a newer revision of " + code + " is listed on uspto.gov " +
+            "(this form: rev " + printed + "; listed: rev " + listedText(listings) + ").",
+          "Download the current version from uspto.gov before filing."
+        ];
+        if (match && match.page === "pre-2012") {
+          reasonsB.push("This revision is still listed for applications filed BEFORE September 16, 2012.");
+        }
+        if (staleNote) reasonsB.push(staleNote + ".");
+        return verdict("outdated", reasonsB);
+      }
+      if (match) {
+        var reasonsC = [
+          passed + ", but rev " + printed + " is still the newest revision USPTO lists for " + code + "."
+        ];
+        if (staleNote) reasonsC.push(staleNote + ".");
+        return verdict("current", reasonsC);
+      }
+      return verdict("unknown", [
+        passed + ", and rev " + printed + " of " + code + " is not in the USPTO form list" +
+          (staleNote ? " (" + staleNote + ")" : "") + ".",
+        "Verify against uspto.gov."
+      ]);
+    }
+
     // Row 4 — printed revision is one USPTO currently lists: current.
     if (match) {
       var reasons = [
@@ -618,14 +689,6 @@ KOLSLAW.SNAPSHOT_MANIFEST = {"schemaVersion":1,"generatedAt":"2026-12-10T09:56:3
         );
       }
       if (staleNote) reasons.push(staleNote + ".");
-      if (omb && omb.expiryDate) {
-        // PRA education, never a status signal (USPTO's own page says the
-        // printed expiration is an OMB artifact, not an invalidity date).
-        reasons.push(
-          "The printed OMB date is a Paperwork Reduction Act artifact and " +
-          "does not affect validity."
-        );
-      }
       return verdict("current", reasons);
     }
 
@@ -682,6 +745,27 @@ KOLSLAW.SNAPSHOT_MANIFEST = {"schemaVersion":1,"generatedAt":"2026-12-10T09:56:3
         (listings[i].page === "pre-2012" ? " for pre-Sept-2012 applications" : ""));
     }
     return parts.join(", ");
+  }
+
+  function isoDay(d) {
+    return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+  }
+  function pad2(n) { return n < 10 ? "0" + n : String(n); }
+  /** "2027-11-30" -> "11/30/2027", as printed on USPTO forms. */
+  function usDate(iso) {
+    var m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m ? m[2] + "/" + m[3] + "/" + m[1] : String(iso);
+  }
+  /** Newest listed revision of code that is newer than rev, or null. */
+  function newestListedAbove(manifest, code, rev) {
+    if (!rev) return null;
+    var entry = findByCode(manifest, code);
+    if (!entry) return null;
+    var ls = listingsOf(entry), best = null;
+    for (var i = 0; i < ls.length; i++) {
+      if (compareRevisions(ls[i].revision, rev) > 0 && (!best || compareRevisions(ls[i].revision, best) > 0)) best = ls[i].revision;
+    }
+    return best;
   }
 
   function isUsableManifest(m) {
@@ -949,7 +1033,7 @@ KOLSLAW.SNAPSHOT_MANIFEST = {"schemaVersion":1,"generatedAt":"2026-12-10T09:56:3
  * =========================================================================
  */
 
-/* global app, Net, SOAP, util, event, console, KOLSLAW */
+/* global app, Net, SOAP, util, event, console, global, KOLSLAW */
 
 // ---- Trusted manifest fetch (the ONLY privileged code; doc §8.3) ----------
 // Folder-level trusted function: HTTPS only, hard-coded host, all errors
@@ -964,18 +1048,61 @@ var kolslawManifestFetched = false;   // true only after a SUCCESSFUL fetch;
                                       // a failure (e.g. offline at startup)
                                       // is retried on the next click
 
-// Built-in fallback: build.js embeds a snapshot of the USPTO form list
-// (KOLSLAW.SNAPSHOT_MANIFEST) so the checker still verifies when the live
-// list cannot be fetched (offline, free Reader, PDF-XChange without
-// Net.HTTP, a firewall). The verdict then says it used the built-in list
-// and how old it is.
-function kolslawSnapshot() {
-  var s = KOLSLAW.SNAPSHOT_MANIFEST;
-  if (!s) return null;
+// LOCAL-FIRST (Kieran, 2026-12-10). The plugin checks against a list it
+// already has and only goes online when that cannot decide:
+//   1. the list saved on this computer by the last successful download
+//      (Acrobat's persistent "global" store), or
+//   2. the list built into the plugin at build time (data/manifest-snapshot.json),
+// whichever is newer. A form whose approval date has not passed needs no
+// list at all (evaluator rule A). The live list is fetched only when a form
+// stays UNKNOWN locally or the local list is over a week old, and every
+// successful fetch is saved for next time.
+var KOLSLAW_SAVED_KEY = "kolslawFormList";
+var KOLSLAW_REFRESH_DAYS = 7;
+
+function kolslawCopy(m, label) {
   var copy = {};
-  for (var k in s) if (s.hasOwnProperty(k)) copy[k] = s[k];
-  copy.builtIn = true;
+  for (var k in m) if (m.hasOwnProperty(k)) copy[k] = m[k];
+  copy.builtIn = true;            // "checked against a local list" note
+  copy.localLabel = label;
   return copy;
+}
+
+function kolslawSavedList() {
+  try {
+    var raw = global[KOLSLAW_SAVED_KEY];
+    if (typeof raw !== "string" || !raw) return null;
+    var m = JSON.parse(raw);
+    return (m && m.schemaVersion === 1 && m.forms && m.forms.length) ? m : null;
+  } catch (e) { return null; }
+}
+
+function kolslawSaveList(m) {
+  try {
+    // Only what the checker needs, to keep the saved copy small.
+    var forms = [];
+    for (var i = 0; i < m.forms.length; i++) {
+      var f = m.forms[i];
+      forms.push({ code: f.code, currentRevision: f.currentRevision, listed: f.listed });
+    }
+    global[KOLSLAW_SAVED_KEY] = JSON.stringify({ schemaVersion: 1, generatedAt: m.generatedAt, forms: forms });
+    global.setPersistent(KOLSLAW_SAVED_KEY, true);
+  } catch (e) {}
+}
+
+/** The best list available without going online. */
+function kolslawLocalList() {
+  var saved = kolslawSavedList();
+  var snap = KOLSLAW.SNAPSHOT_MANIFEST || null;
+  if (saved && (!snap || String(saved.generatedAt) > String(snap.generatedAt))) {
+    return kolslawCopy(saved, "saved on this computer");
+  }
+  return snap ? kolslawCopy(snap, "built into this plugin") : null;
+}
+
+function kolslawListAgeDays(m) {
+  var t = m ? Date.parse(m.generatedAt) : NaN;
+  return isNaN(t) ? 9999 : (new Date().getTime() - t) / 86400000;
 }
 
 var kolslawPending = null;            // callback waiting for the live fetch
@@ -985,11 +1112,11 @@ function kolslawFinishFetch(manifest) {
   var cb = kolslawPending;
   kolslawPending = null;
   if (kolslawTimer) { try { app.clearTimeOut(kolslawTimer); } catch (eC) {} kolslawTimer = null; }
-  if (cb) cb(manifest || kolslawSnapshot());
+  if (cb) cb(manifest || null);
 }
 
 // Some apps never call the response handler when a request is blocked, so
-// fall back to the built-in list after 8 seconds either way.
+// give up on the live list after 8 seconds either way.
 function kolslawFetchTimedOut() { kolslawFinishFetch(null); }
 
 var kolslawFetchManifest = app.trustedFunction(function (onDone) {
@@ -1015,6 +1142,7 @@ var kolslawFetchManifest = app.trustedFunction(function (onDone) {
               if (parsed && parsed.schemaVersion === 1 && parsed.forms && parsed.forms.length) {
                 kolslawManifestCache = parsed;
                 kolslawManifestFetched = true;
+                kolslawSaveList(parsed);
               } else {
                 parsed = null;
               }
@@ -1028,7 +1156,7 @@ var kolslawFetchManifest = app.trustedFunction(function (onDone) {
     });
   } catch (e) {
     // Free Reader (NotAllowedError), enterprise-blocked, no Net.HTTP:
-    // use the built-in list, never an error dialog (doc §12.4).
+    // keep the local answer, never an error dialog (doc §12.4).
     kolslawFinishFetch(null);
   }
   app.endPriv();
@@ -1122,8 +1250,7 @@ function kolslawRunCheck(targetDoc) {
     return KOLSLAW.parseOmb(pages[pageNums[0] - 1] || "");
   };
 
-  kolslawFetchManifest(function (manifest) {
-    var result = KOLSLAW.evaluateDocument(found, manifest, new Date(), ombFor);
+  var show = function (result) {
     kolslawSetButton(result);
     var title = "Kolslaw USPTO Form Status Checker — " +
       (result.summary ? result.summary + ": " : "") +
@@ -1144,6 +1271,22 @@ function kolslawRunCheck(targetDoc) {
         app.launchURL("https://www.uspto.gov/patents/apply/forms", true);
       }
     }
+  };
+
+  // Local first: live list already fetched this session, else saved/built-in.
+  var local = kolslawManifestFetched ? kolslawManifestCache : kolslawLocalList();
+  var result = KOLSLAW.evaluateDocument(found, local, new Date(), ombFor);
+  var undecided = false;
+  for (var i = 0; i < result.items.length; i++) {
+    if (result.items[i].verdict.state === "unknown") undecided = true;
+  }
+  if (kolslawManifestFetched || (!undecided && kolslawListAgeDays(local) <= KOLSLAW_REFRESH_DAYS)) {
+    show(result);
+    return;
+  }
+  // Undecided locally (or the local list is old): ask kolslaw.com once.
+  kolslawFetchManifest(function (live) {
+    show(live ? KOLSLAW.evaluateDocument(found, live, new Date(), ombFor) : result);
   });
 }
 
@@ -1162,7 +1305,9 @@ function kolslawDiagnose(doc) {
   }
   console.println("identifyForms: " + JSON.stringify(KOLSLAW.identifyForms(pages)));
   var snap = KOLSLAW.SNAPSHOT_MANIFEST;
+  var saved = kolslawSavedList();
   console.println("Built-in list: " + (snap ? (snap.forms.length + " forms, generated " + snap.generatedAt) : "none"));
+  console.println("Saved list: " + (saved ? (saved.forms.length + " forms, generated " + saved.generatedAt) : "none"));
   kolslawFetchManifest(function (m) {
     console.println("Using: " + (m ? ((m.builtIn ? "BUILT-IN list, " : "LIVE list, ") +
       m.forms.length + " forms, generated " + m.generatedAt) : "NO LIST"));

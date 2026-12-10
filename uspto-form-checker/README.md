@@ -10,12 +10,26 @@ shares the repo, the CI and the Netlify site, and nothing else.
 > Informational only. This tool does not file anything and does not guarantee
 > form validity. Always confirm the current form against uspto.gov before filing.
 
-**The one rule that governs everything here:** an old revision date on a USPTO
-form does **not** mean it's outdated (SB/453 is `(01-21)` and current; the
-printed corner expiration is an OMB/PRA artifact). The *only* negative verdict
-this tool gives is "this revision is not one USPTO lists for this code, and
-USPTO lists a **newer** one." Everything ambiguous is **Unknown**, on purpose.
-Full rationale: `docs/engineering-doc.md` §4.
+**The rules (Kieran, Dec 10 2026).** The "Approved for use through" date
+printed at the top of the form decides first:
+
+1. Approval date **not yet passed** → **Current**. No list, no network.
+2. Approval date **passed** and a **newer revision is listed** → **Outdated**
+   (e.g. SB/08a (01-10), approved through 07/31/2012).
+3. Approval date passed but it is still the newest listed revision → Current,
+   with a note.
+4. Approval date passed and nothing newer known → **Unknown**, and the plugin
+   asks kolslaw.com for the live list.
+
+Forms that print no approval date use the revision table: Outdated only if the
+revision is not one USPTO lists and a newer one is listed. An old revision date
+on its own never means outdated (SB/453 is `(01-21)` and current).
+
+**Local first.** The plugin checks against the newest list it already has: the
+one saved on this computer by its last download (Acrobat's persistent store),
+or the one built into the plugin. It goes online only when a form stays
+Unknown locally or the local list is over a week old, and saves every
+download for next time.
 
 **Two pages, two answers.** USPTO keeps a second forms page for applications
 filed *before* Sept 16, 2012, and it lists many of the same codes at older
@@ -38,10 +52,9 @@ USPTO form). If the forms in a mixed PDF got different verdicts, the disc is
 split: left = best, right = worst. The label says the same in words.
 
 **Built-in list.** The plugin carries a snapshot of USPTO's form list
-(`data/manifest-snapshot.json`, embedded at build time). It fetches the live
-list from utensils.kolslaw.com first; if that fails (offline, free Reader,
-PDF-XChange without `Net.HTTP`, firewall), it uses the built-in list and says
-so, with its date.
+(`data/manifest-snapshot.json`, embedded at build time), so it works with no
+network at all (free Reader, PDF-XChange without `Net.HTTP`, firewalls). The
+popup says which list it used, and its date.
 
 **Printed revisions, not just page dates.** USPTO's "Updated" column is not
 always the revision printed on the form (Dec 2026: AIA/123 is listed 06/2015,

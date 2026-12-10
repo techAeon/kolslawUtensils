@@ -28,6 +28,9 @@ const here = path.dirname(new URL(import.meta.url).pathname);
 const { identifyForms, identifyPage } = require(path.join(here, "../core/src/form-identifier.js"));
 const { evaluateDocument } = require(path.join(here, "../core/src/status-evaluator.js"));
 const { addPdfRevisions, validateManifest } = require(path.join(here, "../scraper/src/manifest.js"));
+const { parseOmb } = require(path.join(here, "../core/src/omb-parser.js"));
+// Same as the plugin: the approval date is read from each form's first page.
+const ombFor = (pages) => (pageNums) => parseOmb(pages[pageNums[0] - 1] || "");
 const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
 
 const FORMS_PAGE = "https://www.uspto.gov/patents/apply/forms";
@@ -103,7 +106,8 @@ async function worker() {
       Object.assign(r, info);
       const found = identifyForms(pages);
       r.found = found;
-      const d = evaluateDocument(found, manifest, new Date());
+      r.pages = pages;
+      const d = evaluateDocument(found, manifest, new Date(), ombFor(pages));
       r.pageOnlyState = d.state;
       r.state = d.state;
       r.forms = d.items.map((i) => ({ code: i.code, printed: i.printedRevision,
@@ -146,11 +150,12 @@ fs.writeFileSync(path.join(outDir, "manifest-with-pdf-revisions.json"), JSON.str
 if (writeManifest) fs.writeFileSync(writeManifest, JSON.stringify(merged, null, 2) + "\n");
 for (const r of results) {
   if (!r.found) continue;
-  const d = evaluateDocument(r.found, merged, new Date());
+  const d = evaluateDocument(r.found, merged, new Date(), ombFor(r.pages));
   r.state = d.state;
   r.forms = d.items.map((i) => ({ code: i.code, printed: i.printedRevision,
     pages: i.pages, state: i.verdict.state, why: i.verdict.reasons.join(" ") }));
   delete r.found;
+  delete r.pages;
 }
 
 const count = (s) => results.filter((r) => r.state === s).length;

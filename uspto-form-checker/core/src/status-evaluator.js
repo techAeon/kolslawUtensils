@@ -19,10 +19,25 @@
  *     this code (listing source "pdf"), "newer" means newer than THAT. The
  *     page's "Updated" date alone is not trusted for a negative verdict then.
  *
+ * APPROVAL DATE RULES (Kieran, 2026-12-10; these come BEFORE the table and
+ * override the earlier "OMB date never matters" rule):
+ *   A. "Approved for use through" date not yet passed -> CURRENT. Decided
+ *      from the form alone: no list, no network.
+ *   B. Approval date passed AND a newer revision is listed -> OUTDATED.
+ *      (Here ANY newer listing counts, including the page's "Updated" date:
+ *      SB/08a (01-10), approved through 07/31/2012, is outdated by the
+ *      06/2015 listing.)
+ *   C. Approval date passed, no newer revision listed, printed revision is
+ *      listed -> CURRENT (still USPTO's newest), with a note.
+ *   D. Approval date passed, nothing newer known locally -> UNKNOWN until the
+ *      live list says otherwise (the glue then fetches it).
+ * Forms that print no approval date use the table below.
+ *
  * Non-negotiables encoded here (doc §4):
  *  - An old revision date NEVER by itself means outdated. SB/15A (07-14) and
  *    SB/453 (01-21) are current forms.
- *  - The OMB number/date NEVER changes state; it is tooltip flavor only.
+ *  - The OMB control NUMBER never changes state. The approval DATE does,
+ *    only through rules A-D above.
  *  - "Not in the manifest" is Unknown — never "retired"/"withdrawn".
  *  - "Printed newer than listed" is Unknown, guarding against a stale manifest
  *    wrongly flagging a brand-new form.
@@ -64,7 +79,7 @@
    * @param {{code:string|null, revision:string|null, confidence:string}} formId
    *        output of identifyForm().
    * @param {{ombNumber:string|null, expiryDate:string|null}|null} omb
-   *        output of parseOmb(). NEVER affects state; may flavor the tooltip.
+   *        output of parseOmb(). Its expiryDate drives rules A-D.
    * @param {object|null} manifest - parsed manifest JSON, or null when
    *        offline / Reader / fetch failed / schema-invalid.
    * @param {Date} [today] - injectable clock for tests.
@@ -97,12 +112,27 @@
     }
 
     var code = formId.code;
+    var expiry = omb && omb.expiryDate ? omb.expiryDate : null;
+
+    // Rule A — approval date not yet passed: current, from the form alone.
+    if (expiry && expiry >= isoDay(today)) {
+      var reasonsA = [
+        "Approved for use through " + usDate(expiry) + ", which has not passed, so this " +
+          code + (formId.revision ? " (rev " + formId.revision + ")" : "") + " is current."
+      ];
+      var newerA = (manifest && isUsableManifest(manifest)) ? newestListedAbove(manifest, code, formId.revision) : null;
+      if (newerA) {
+        reasonsA.push("USPTO also lists a newer revision (rev " + newerA + ").");
+      }
+      return verdict("current", reasonsA);
+    }
 
     // Row 2 — no usable manifest (offline / Reader / fetch failed / invalid).
     if (!manifest || !isUsableManifest(manifest)) {
       return verdict("unknown", [
-        "Recognized USPTO form " + code + ", but current-form data is unavailable " +
-        "(offline, or this PDF app cannot fetch it).",
+        "Recognized USPTO form " + code +
+          (expiry ? " (approved for use through " + usDate(expiry) + ", which has passed)" : "") +
+          ", but current-form data is unavailable (offline, or this PDF app cannot fetch it).",
         "Verify against uspto.gov."
       ]);
     }
@@ -111,7 +141,7 @@
     var entry = findByCode(manifest, code);
     if (manifest.builtIn) {
       staleNote = (staleNote ? staleNote + "; " : "") +
-        "checked against the form list built into this plugin" +
+        "checked against the form list " + (manifest.localLabel || "built into this plugin") +
         (manifest.generatedAt ? " (" + String(manifest.generatedAt).slice(0, 10) + ")" : "") +
         " because the live list could not be fetched";
     }
@@ -153,6 +183,35 @@
     }
     var newestRef = newestPdf || newest;
 
+    // Rules B-D — approval date has passed.
+    if (expiry) {
+      var passed = "Approved for use through " + usDate(expiry) + ", which has passed";
+      if (compareRevisions(printed, newest.revision) < 0) {
+        var reasonsB = [
+          passed + ", and a newer revision of " + code + " is listed on uspto.gov " +
+            "(this form: rev " + printed + "; listed: rev " + listedText(listings) + ").",
+          "Download the current version from uspto.gov before filing."
+        ];
+        if (match && match.page === "pre-2012") {
+          reasonsB.push("This revision is still listed for applications filed BEFORE September 16, 2012.");
+        }
+        if (staleNote) reasonsB.push(staleNote + ".");
+        return verdict("outdated", reasonsB);
+      }
+      if (match) {
+        var reasonsC = [
+          passed + ", but rev " + printed + " is still the newest revision USPTO lists for " + code + "."
+        ];
+        if (staleNote) reasonsC.push(staleNote + ".");
+        return verdict("current", reasonsC);
+      }
+      return verdict("unknown", [
+        passed + ", and rev " + printed + " of " + code + " is not in the USPTO form list" +
+          (staleNote ? " (" + staleNote + ")" : "") + ".",
+        "Verify against uspto.gov."
+      ]);
+    }
+
     // Row 4 — printed revision is one USPTO currently lists: current.
     if (match) {
       var reasons = [
@@ -168,14 +227,6 @@
         );
       }
       if (staleNote) reasons.push(staleNote + ".");
-      if (omb && omb.expiryDate) {
-        // PRA education, never a status signal (USPTO's own page says the
-        // printed expiration is an OMB artifact, not an invalidity date).
-        reasons.push(
-          "The printed OMB date is a Paperwork Reduction Act artifact and " +
-          "does not affect validity."
-        );
-      }
       return verdict("current", reasons);
     }
 
@@ -232,6 +283,27 @@
         (listings[i].page === "pre-2012" ? " for pre-Sept-2012 applications" : ""));
     }
     return parts.join(", ");
+  }
+
+  function isoDay(d) {
+    return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+  }
+  function pad2(n) { return n < 10 ? "0" + n : String(n); }
+  /** "2027-11-30" -> "11/30/2027", as printed on USPTO forms. */
+  function usDate(iso) {
+    var m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m ? m[2] + "/" + m[3] + "/" + m[1] : String(iso);
+  }
+  /** Newest listed revision of code that is newer than rev, or null. */
+  function newestListedAbove(manifest, code, rev) {
+    if (!rev) return null;
+    var entry = findByCode(manifest, code);
+    if (!entry) return null;
+    var ls = listingsOf(entry), best = null;
+    for (var i = 0; i < ls.length; i++) {
+      if (compareRevisions(ls[i].revision, rev) > 0 && (!best || compareRevisions(ls[i].revision, best) > 0)) best = ls[i].revision;
+    }
+    return best;
   }
 
   function isUsableManifest(m) {
