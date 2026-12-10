@@ -23,16 +23,19 @@ const FULL_D = master.match(/\sd="([^"]+)"/)[1];
 const FULL_BOX = [85.74, 83.71, 488, 488];
 const mark = {
   full: color => ({box: FULL_BOX, body: `<path fill="${color}" d="${FULL_D}"/>`}),
-  reduced: color => simplified(color, {ring: 10, nodes: [0.22, 0.48, 0.74], sw: 3.4, lenBase: 20, lenTip: 14, tipLen: 15}),
-  micro: (color, fg = C.white) => simplified(color, {disc: true, fg, nodes: [0.5], sw: 8, lenBase: 30, lenTip: 30, tipLen: 30, spread: 60, wide: 0.66}),
+  reduced: color => simplified(color, {ring: 10, nodes: [0.2, 0.45, 0.7], sw: 3.6, lenBase: 19, lenTip: 14, tipLen: 12}),
+  micro: (color, fg = C.white) => simplified(color, {disc: true, fg, scale: 0.9, nodes: [0.4], sw: 9, lenBase: 27, lenTip: 27, tipLen: 26, wide: 0.55, spreadR: 60, spreadL: 38}),
 };
 
-// Simplified sprig drawn on a 100 x 100 grid: a quadratic stem with pointed (vesica) leaves.
+// Simplified sprig drawn on a 100 x 100 grid: pointed (vesica) leaves on a curved stem.
+// The stem keeps the master's curve (straight-ish diagonal below, bending upright and back
+// at the tip). That curve is the apostrophe of O'Leary and must survive at every size.
+const STEM = [[32, 78.5], [47, 63], [60, 40], [54, 20]];
 function simplified(color, o) {
-  const B = [35, 75], T = [58, 22], K = [49, 50];
-  const at = t => [(1 - t) ** 2 * B[0] + 2 * (1 - t) * t * K[0] + t * t * T[0], (1 - t) ** 2 * B[1] + 2 * (1 - t) * t * K[1] + t * t * T[1]];
+  const [P0, P1, P2, P3] = STEM, T = P3;
+  const at = t => [0, 1].map(k => (1 - t) ** 3 * P0[k] + 3 * (1 - t) ** 2 * t * P1[k] + 3 * (1 - t) * t * t * P2[k] + t ** 3 * P3[k]);
   const angle = t => {
-    const dx = 2 * (1 - t) * (K[0] - B[0]) + 2 * t * (T[0] - K[0]), dy = 2 * (1 - t) * (K[1] - B[1]) + 2 * t * (T[1] - K[1]);
+    const [dx, dy] = [0, 1].map(k => 3 * (1 - t) ** 2 * (P1[k] - P0[k]) + 6 * (1 - t) * t * (P2[k] - P1[k]) + 3 * t * t * (P3[k] - P2[k]));
     return Math.atan2(dx, -dy) * 180 / Math.PI;
   };
   const leaf = (bx, by, deg, len, wide = 0.5) => {
@@ -43,15 +46,17 @@ function simplified(color, o) {
   let d = "";
   o.nodes.forEach((t, i) => {
     const [x, y] = at(t), a = angle(t), len = o.lenBase + (o.lenTip - o.lenBase) * (i / (o.nodes.length - 1 || 1));
-    d += leaf(x, y, a + (o.spread || 42), len, o.wide) + leaf(x, y, a - (o.spread || 42), len, o.wide);
+    d += leaf(x, y, a + (o.spreadR || o.spread || 62), len, o.wide) + (o.rightOnly ? "" : leaf(x, y, a - (o.spreadL || o.spread || 40), len, o.wide));
   });
-  d += leaf(T[0], T[1] + o.tipLen * 0.35, angle(1), o.tipLen, o.wide);
+  d += leaf(...at(0.9), angle(1), o.tipLen, o.wide);
   const fg = o.disc || o.bare ? (o.fg || color) : color;
-  const sprig = `<path d="M${B[0]} ${B[1]}Q${K[0]} ${K[1]} ${T[0]} ${T[1] + 2}" fill="none" stroke="${fg}" stroke-width="${o.sw}" stroke-linecap="round"/><path fill="${fg}" d="${d}"/>`;
-  if (o.bare) return {box: [0, 0, 100, 100], body: sprig};
+  const stemD = "M" + Array.from({length: 19}, (_, i) => at(i * 0.05).map(n).join(" ")).join("L");
+  const sprig = `<path d="${stemD}" fill="none" stroke="${fg}" stroke-width="${o.sw}" stroke-linecap="round" stroke-linejoin="round"/><path fill="${fg}" d="${d}"/>`;
+  const sprigG = o.scale ? `<g transform="translate(50 50) scale(${o.scale}) translate(-50 -50)">${sprig}</g>` : sprig;
+  if (o.bare) return {box: [0, 0, 100, 100], body: sprigG};
   const base = o.disc ? `<circle cx="50" cy="50" r="50" fill="${color}"/>`
-    : `<circle cx="50" cy="50" r="${50 - o.ring / 2}" fill="none" stroke="${color}" stroke-width="${o.ring}"/>`;
-  return {box: [0, 0, 100, 100], body: base + sprig};
+    : `<circle cx="50" cy="50" r="${50 - (o.ring || 13) / 2}" fill="none" stroke="${color}" stroke-width="${o.ring || 13}"/>`;
+  return {box: [0, 0, 100, 100], body: base + sprigG};
 }
 
 // ---- Wordmark ----------------------------------------------------------
@@ -221,14 +226,14 @@ if (process.argv.includes("--png")) {
   };
   // TC Converter app icon: the sprig between double brackets [[ ]], on a Kolslaw Green square.
   const tcApp = px => {
-    const sprigOpts = px <= 19 ? {nodes: [0.5], sw: 9, lenBase: 32, lenTip: 32, tipLen: 32, spread: 60, wide: 0.66}
-      : {nodes: [0.3, 0.62], sw: 6, lenBase: 26, lenTip: 22, tipLen: 22, spread: 50, wide: 0.6};
+    const sprigOpts = px <= 19 ? {nodes: [0.4], sw: 10, lenBase: 30, lenTip: 30, tipLen: 28, wide: 0.62, spreadR: 60, spreadL: 38}
+      : {nodes: [0.25, 0.55], sw: 6, lenBase: 26, lenTip: 22, tipLen: 20, wide: 0.6};
     const sprig = simplified(C.white, {bare: true, fg: C.white, ...sprigOpts}).body;
     const w = px <= 19 ? 1 : 0.75; // bracket stroke on the 16 grid
     const br = `M3 3H1.5V13H3M5 3H3.5V13H5M11 3H12.5V13H11M13 3H14.5V13H13`;
     return iconSvg(`<rect width="16" height="16" rx="2.5" fill="${C.green}"/>` +
       `<path d="${br}" fill="none" stroke="${C.white}" stroke-width="${w}" stroke-linecap="square"/>` +
-      (px <= 19 ? `<path d="M5.6 12.4Q5.4 6.4 10.6 3.6Q10.8 9.6 5.6 12.4Z" fill="${C.white}"/>` : `<g transform="translate(1.6 1.9) scale(0.135)">${sprig}</g>`));
+      (px <= 19 ? `<g transform="translate(2.6 2.4) scale(0.112)">${sprig}</g>` : `<g transform="translate(1.6 1.9) scale(0.135)">${sprig}</g>`));
   };
   const word = join(root, "word");
   for (const px of [16, 32, 80]) {
