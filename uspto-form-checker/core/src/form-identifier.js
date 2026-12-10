@@ -1,7 +1,7 @@
-/* form-identifier.js — KolsLaw USPTO Form Status Checker (core)
+/* form-identifier.js — Kolslaw USPTO Form Status Checker (core)
  *
- * Identifies which USPTO form (if any) the open document is, and extracts its
- * printed revision. Output "code" is the canonical join key shared with the
+ * Identifies which USPTO form(s) the open document contains, and the printed
+ * revision of each. Output "code" is the canonical join key shared with the
  * manifest (doc §6):
  *
  *   printed on form        canonical code
@@ -18,12 +18,22 @@
  *    forms and must never collapse
  *  - PTOL-* and PTO-* are distinct families and keep their prefixes
  *
- * Confidence is CONSERVATIVE (doc §7.2): more than one distinct form HEADER
- * (a code printed with its revision, like "PTO/SB/30 (11-23)") suggests a
- * combined multi-form filing -> "low", which the evaluator turns into
- * Unknown. Cross-references in instructions ("use form PTO-2038") have no
- * revision marker and do not count. Zero codes -> "none". This is the
- * primary guard against false alerts, which erode trust faster than no tool.
+ * HEADERS vs MENTIONS. A form identifies itself with a code printed WITH its
+ * revision, like "PTO/SB/30 (11-23)", at the top of each page: a "header".
+ * A code WITHOUT a revision ("use form PTO-2038", "PTO/AIA/14 or
+ * equivalent") is a cross-reference: a "mention". Mentions never identify a
+ * form and never count as a second form.
+ *
+ * PAGES. identifyForms() works page by page: the FIRST header on a page is
+ * that page's form. Consecutive pages with the same header (or with no
+ * header at all, like a Privacy Act page) belong to one form. A different
+ * header on a later page starts a new form, so a combined PDF (IDS + ADS +
+ * declaration) is reported form by form instead of being refused.
+ *
+ * Some USPTO PDFs embed the header in a font whose text cannot be extracted
+ * cleanly (e.g. PTO/AIA/01 extracts as "PTO/$,$ (06-12)"). Then there is no
+ * header to read, only mentions. That is reported as "unreadable" — never as
+ * a combined filing, and never as the mentioned form.
  *
  * ES5 only: also runs inside the Acrobat JavaScript interpreter.
  */
@@ -43,19 +53,16 @@
     /(?:PTO\/)?(SB|AIA)\/(\d+[A-Za-z]*)\s*(\(\s*\d{1,2}[\/\-]\d{2,4}\s*\))?/g,
     // PTOL-85 (03-26), PTOL-413A
     /(PTOL)-(\d+[A-Za-z]*)\s*(\(\s*\d{1,2}[\/\-]\d{2,4}\s*\))?/g,
-    // PTO-2038 (11-23), PTO-1595, PTO-2042a  (but NOT "PTO/SB/..", handled above;
-    // the [^\/] guard below prevents matching the "PTO" inside "PTO/SB/")
+    // PTO-2038 (11-23), PTO-1595, PTO-2042a  (but NOT "PTO/SB/..", handled above)
     /(PTO)-(\d+[A-Za-z]*)\s*(\(\s*\d{1,2}[\/\-]\d{2,4}\s*\))?/g
   ];
 
-  /**
-   * @param {string} documentText - full extracted text of the PDF.
-   * @param {string[]} [docFields] - form field names (reserved for future
-   *        heuristics; accepted so the glue's call signature is stable).
-   * @returns {{code: string|null, revision: string|null,
-   *            confidence: "high"|"low"|"none"}}
-   *          revision is canonical "YYYY-MM" via revision-parser, or null.
-   */
+  function revisionParser() {
+    return NS.parseRevision
+      ? NS.parseRevision
+      : require("./revision-parser").parseRevision; // Node test path
+  }
+
   /**
    * Undo the spacing that PDF word extraction adds. Acrobat's
    * getPageNthWord() can split "PTO/SB/15A (07-14)" into separate words, and
@@ -65,102 +72,140 @@
    */
   function normalizeExtractedText(text) {
     return text
-      .replace(/[\u00A0\t ]+/g, " ")
-      .replace(/ ?([\/\-\u2010\u2011\u2013]) ?/g, function (all, dash) {
+      .replace(/[ \t ]+/g, " ")
+      .replace(/ ?([\/\-‐‑–]) ?/g, function (all, dash) {
         return dash === "/" ? "/" : "-";
       })
       .replace(/\( ?/g, "(")
       .replace(/ ?\)/g, ")");
   }
 
-  /**
-   * @param {string} documentText - full extracted text of the PDF.
-   * @param {string[]} [docFields] - form field names (reserved for future
-   *        heuristics; accepted so the glue's call signature is stable).
-   * @returns {{code: string|null, revision: string|null,
-   *            confidence: "high"|"low"|"none"}}
-   *          revision is canonical "YYYY-MM" via revision-parser, or null.
-   *
-   * How confidence is decided:
-   *  - A code printed WITH a revision marker, like "PTO/SB/30 (11-23)", is a
-   *    form header. A code WITHOUT one, like "attach form PTO-2038", is
-   *    usually a cross-reference in the instructions, so it does not count
-   *    as a second form.
-   *  - Exactly one distinct header code -> "high".
-   *  - Two or more distinct header codes -> "low" (combined filing).
-   *  - No header code but exactly one bare code -> "high" with revision null
-   *    (the evaluator then says it cannot compare revisions).
-   *  - No header code and several bare codes -> "low".
-   */
-  function identifyForm(documentText, docFields) {
-    var none = { code: null, revision: null, confidence: "none" };
-    if (typeof documentText !== "string" || !documentText) return none;
-
-    var parseRevision = NS.parseRevision
-      ? NS.parseRevision
-      : require("./revision-parser").parseRevision; // Node test path
-
-    var text = normalizeExtractedText(documentText);
-
-    var headers = {};      // code -> raw revision marker (first seen)
-    var headerOrder = [];  // header codes in order of position in the text
-    var bare = {};         // codes seen without a revision marker
-    var bareOrder = [];
-    var hits = [];         // {pos, code, rev} for every match, all families
-
+  /** Every code hit in reading order: {pos, code, rawRevision|null}. */
+  function scanCodes(text) {
+    var hits = [];
     for (var p = 0; p < FAMILY_PATTERNS.length; p++) {
       var re = FAMILY_PATTERNS[p];
       re.lastIndex = 0;
       var m;
       while ((m = re.exec(text)) !== null) {
         var family = m[1].toUpperCase();
-        // The bare "PTO-" pattern must not re-capture the "PTO" that begins
-        // "PTO/SB/..." (the "/" breaks "-\d" already; this is belt and braces).
         if (family === "PTO" && text.charAt(m.index + 3) === "/") continue;
         var number = m[2].toUpperCase();
         var code = (family === "SB" || family === "AIA")
           ? family + "/" + number
           : family + "-" + number;
-        hits.push({ pos: m.index, code: code, rev: m[3] || null });
+        hits.push({ pos: m.index, code: code, rawRevision: m[3] || null });
       }
     }
-    // Process in reading order so "first seen" means first on the page,
-    // not first in the list of patterns.
     hits.sort(function (a, b) { return a.pos - b.pos; });
+    return hits;
+  }
 
+  /** "(03- 26 )" -> "03-26": the revision exactly as printed, for display. */
+  function cleanRaw(raw) {
+    return raw ? raw.replace(/[()\s]/g, "") : null;
+  }
+
+  function pushUnique(list, item) {
+    for (var i = 0; i < list.length; i++) if (list[i] === item) return;
+    list.push(item);
+  }
+
+  /**
+   * One page: its header (first code printed with a revision) and the
+   * codes it merely mentions.
+   * @returns {{header: {code:string, revision:string|null, printedRevision:string}|null,
+   *            mentions: string[]}}
+   */
+  function identifyPage(pageText) {
+    var out = { header: null, mentions: [] };
+    if (typeof pageText !== "string" || !pageText) return out;
+    var hits = scanCodes(normalizeExtractedText(pageText));
     for (var i = 0; i < hits.length; i++) {
       var h = hits[i];
-      if (h.rev) {
-        if (!headers.hasOwnProperty(h.code)) {
-          headers[h.code] = h.rev;
-          headerOrder.push(h.code);
-        }
-      } else if (!bare.hasOwnProperty(h.code)) {
-        bare[h.code] = true;
-        bareOrder.push(h.code);
+      if (h.rawRevision && !out.header) {
+        out.header = {
+          code: h.code,
+          revision: revisionParser()(h.rawRevision),
+          printedRevision: cleanRaw(h.rawRevision)
+        };
+      } else if (!h.rawRevision) {
+        pushUnique(out.mentions, h.code);
       }
     }
+    return out;
+  }
 
-    if (headerOrder.length > 0) {
-      var code1 = headerOrder[0];
-      return {
-        code: code1,
-        revision: parseRevision(headers[code1]),
-        confidence: headerOrder.length === 1 ? "high" : "low"
-      };
+  /**
+   * Split a document into the USPTO forms it contains.
+   * @param {string[]} pageTexts - extracted text of each page, in order.
+   * @returns {{forms: Array<{code:string, revision:string|null,
+   *              printedRevision:string, pages:number[]}>,
+   *            unreadablePages: number[], mentions: string[]}}
+   *   pages are 1-based. unreadablePages are pages that come BEFORE any
+   *   header and mention USPTO codes (a form whose own header could not be
+   *   read). Pages with no codes at all and no form before them are ignored.
+   */
+  function identifyForms(pageTexts) {
+    var result = { forms: [], unreadablePages: [], mentions: [] };
+    if (Object.prototype.toString.call(pageTexts) !== "[object Array]") return result;
+    var current = null;
+    for (var p = 0; p < pageTexts.length; p++) {
+      var page = identifyPage(pageTexts[p]);
+      for (var k = 0; k < page.mentions.length; k++) pushUnique(result.mentions, page.mentions[k]);
+      var h = page.header;
+      if (h && current && current.code === h.code && current.printedRevision === h.printedRevision) {
+        current.pages.push(p + 1);
+      } else if (h) {
+        current = { code: h.code, revision: h.revision, printedRevision: h.printedRevision, pages: [p + 1] };
+        result.forms.push(current);
+      } else if (current) {
+        current.pages.push(p + 1); // continuation page (instructions, Privacy Act)
+      } else if (page.mentions.length) {
+        result.unreadablePages.push(p + 1);
+      }
     }
-    if (bareOrder.length === 0) return none;
+    return result;
+  }
+
+  /**
+   * Single-form view of a document, kept for the diagnostic and for callers
+   * that pass one string. Pages may be separated by "\f".
+   * @returns {{code: string|null, revision: string|null,
+   *            confidence: "high"|"low"|"unreadable"|"none"}}
+   *  - exactly one form           -> "high"
+   *  - several different forms    -> "low" (code = the first)
+   *  - only mentions, no header   -> "unreadable" (code null)
+   *  - nothing                    -> "none"
+   */
+  function identifyForm(documentText, docFields) {
+    var none = { code: null, revision: null, confidence: "none" };
+    if (typeof documentText !== "string" || !documentText) return none;
+    var r = identifyForms(documentText.split("\f"));
+    if (r.forms.length === 0) {
+      return r.mentions.length
+        ? { code: null, revision: null, confidence: "unreadable", mentions: r.mentions }
+        : none;
+    }
+    var codes = [];
+    for (var i = 0; i < r.forms.length; i++) pushUnique(codes, r.forms[i].code);
     return {
-      code: bareOrder[0],
-      revision: null,
-      confidence: bareOrder.length === 1 ? "high" : "low"
+      code: r.forms[0].code,
+      revision: r.forms[0].revision,
+      printedRevision: r.forms[0].printedRevision,
+      confidence: codes.length === 1 ? "high" : "low"
     };
   }
 
   NS.identifyForm = identifyForm;
+  NS.identifyForms = identifyForms;
+  NS.identifyPage = identifyPage;
   NS.normalizeExtractedText = normalizeExtractedText;
 
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { identifyForm: identifyForm, normalizeExtractedText: normalizeExtractedText };
+    module.exports = {
+      identifyForm: identifyForm, identifyForms: identifyForms,
+      identifyPage: identifyPage, normalizeExtractedText: normalizeExtractedText
+    };
   }
 })(this);

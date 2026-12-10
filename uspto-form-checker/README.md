@@ -1,8 +1,8 @@
-# KolsLaw USPTO Form Status Checker
+# Kolslaw USPTO Form Status Checker
 
 A free plugin for **Adobe Acrobat** and **PDF-XChange Editor** that tells you
 whether the USPTO form you have open is a revision USPTO currently lists.
-A KolsLaw Utensil — [utensils.kolslaw.com](https://utensils.kolslaw.com).
+A Kolslaw Utensil — [utensils.kolslaw.com](https://utensils.kolslaw.com).
 
 This is a separate utensil from the Word add-ins in this repository. It
 shares the repo, the CI and the Netlify site, and nothing else.
@@ -24,6 +24,25 @@ page). Both are usable for the right application, so the manifest keeps every
 listed revision and the checker calls a form current if it matches any of
 them, saying which page it matched.
 
+**Mixed PDFs.** The checker reads every page. Each page's first code printed
+with its revision (e.g. `PTO/SB/08 (03-26)`) is that page's form; pages
+without one (Privacy Act, instructions) belong to the form before them. A
+combined PDF is reported form by form: code, pages, the revision read from the
+form (e.g. `03-26 = March 2026`, so you can cross-check) and a verdict. Codes
+mentioned in body text without a revision ("form PTO-2038") never count as a
+form.
+
+**The button shows the verdict.** After a check the toolbar button turns
+green (current), red (outdated), amber (recognized but undecided) or grey (no
+USPTO form). If the forms in a mixed PDF got different verdicts, the disc is
+split: left = best, right = worst. The label says the same in words.
+
+**Built-in list.** The plugin carries a snapshot of USPTO's form list
+(`data/manifest-snapshot.json`, embedded at build time). It fetches the live
+list from utensils.kolslaw.com first; if that fails (offline, free Reader,
+PDF-XChange without `Net.HTTP`, firewall), it uses the built-in list and says
+so, with its date.
+
 ## Layout
 
 ```
@@ -31,8 +50,13 @@ uspto-form-checker/
   core/        Pure ES5 logic (form-identifier, revision-parser, omb-parser,
                status-evaluator). No dependencies. Runs in Node (tests) and
                inside the Acrobat JS interpreter (deployed).
+  core/src/button-icon.js  the coloured / split toolbar icon (pure, tested)
   glue/        The ONLY app-dependent file: toolbar button, trusted manifest
-               fetch, verdict dialog, console diagnostic. Not testable in CI.
+               fetch, verdict dialog, console diagnostic. Exercised in CI
+               against a fake Acrobat runtime (core/test/glue.test.js).
+  data/        manifest-snapshot.json, the built-in form list.
+  scripts/     live-forms-check.mjs: runs the checker on every PDF on the
+               live USPTO forms page (GitHub Actions only; uspto.gov).
   scraper/     Node scraper for BOTH USPTO forms pages -> manifest.v1.json.
                Safety rails refuse to publish garbage.
   installer/   install.ps1 for Acrobat + PDF-XChange (per-user, -Silent, -Uninstall).
@@ -45,16 +69,21 @@ site/uspto-forms/      what utensils.kolslaw.com/uspto-forms/ serves:
   install.ps1                      copy of the installer (generated, committed)
   manifest.v1.json                 written ONLY by the weekly scraper workflow
 
-.github/workflows/uspto-forms-scraper.yml   weekly scrape + auto-issues
+.github/workflows/uspto-forms-scraper.yml     weekly scrape + auto-issues
+.github/workflows/uspto-forms-live-check.yml  every form PDF on uspto.gov through
+                                              the checker (PRs, weekly, by hand)
 ```
 
 ## Maintainer quickstart
 
 ```bash
 cd uspto-form-checker
-npm test               # 63 tests, nothing to install
+npm test               # unit + fake-Acrobat tests, nothing to install
 node build.js          # rebuild the plugin into ../site/uspto-forms/
 npm run scrape:fixture # dry-run the scraper on the committed page snapshots
+npm run snapshot       # refresh the built-in list from uspto.gov + rebuild
+                       # (needs uspto.gov access; or copy live-manifest.json
+                       #  from the "USPTO forms live check" run's artifact)
 ```
 
 The repo's root `npm test` also runs these tests and `node build.js --check`,

@@ -1,6 +1,6 @@
 # USPTO Form Status Checker — Engineering Specification
 
-**Owner:** KolsLaw, P.C.
+**Owner:** Kolslaw, P.C.
 **Status:** v0.2 built; Phase 0 (real Acrobat / PDF-XChange) not yet run.
 
 > **December 2026 update.** This spec was written in July 2026. Checking the
@@ -79,7 +79,7 @@ Each decision records the choice, why, and what was rejected. Implementers must 
 - *Document-level scripts* — would require modifying each PDF; wrong model entirely and a security non-starter.
 
 ### ADR-2 — Code/data split via a fetched manifest
-**Decision:** The set of "current" USPTO forms is a versioned static JSON file (the **manifest**, §6) hosted on KolsLaw's static site (Netlify). Clients fetch it; they never scrape USPTO directly.
+**Decision:** The set of "current" USPTO forms is a versioned static JSON file (the **manifest**, §6) hosted on Kolslaw's static site (Netlify). Clients fetch it; they never scrape USPTO directly.
 **Why:** Avoids every client breaking at once when USPTO changes its page; lets the maintainer fix "the data" centrally without shipping installers; avoids pointing thousands of client requests at USPTO. A static file is not a "server" — it preserves the no-backend privacy posture.
 **Rejected:** *Client-side scraping of USPTO* (the original plan) — fragile, un-fixable without a new installer, and leaks every user's traffic to USPTO.
 
@@ -389,7 +389,7 @@ Keep this section current; it is the thing that lets one non-engineer own this.
 
 ## 15. Branding & distribution (engineering notes only; copy lives elsewhere)
 
-- KolsLaw mark on the toolbar icon; tooltip footer "A KolsLaw Utensil — kolslaw.com"; installer shows KolsLaw name + site. Icon click opens the relevant USPTO page; secondary tooltip link → kolslaw.com.
+- Kolslaw mark on the toolbar icon; tooltip footer "A Kolslaw Utensil — kolslaw.com"; installer shows Kolslaw name + site. Icon click opens the relevant USPTO page; secondary tooltip link → kolslaw.com.
 - **Primary distribution channel: kolslaw.com download page**, for both the Acrobat and PDF-XChange versions (same MSI). No account/registration required. Optional voluntary "notify me of updates" email field.
 - Document the silent-install command for firm IT on the download page.
 - **Adobe Exchange:** pursue only if Phase-0 T0.3 confirms folder-level-script utilities are listable; otherwise drop it from the plan and rely on kolslaw.com. Do not block launch on Exchange.

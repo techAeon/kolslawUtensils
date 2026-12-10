@@ -1,0 +1,60 @@
+# uspto-forms-live-check.yml — tests the USPTO Form Status Checker against
+# the REAL forms on https://www.uspto.gov/patents/apply/forms.
+#
+# 1. Scrapes the live USPTO pages into a fresh manifest (same scraper as the
+#    weekly job, but nothing is committed here).
+# 2. Downloads every PDF linked from the forms page and runs the checker's
+#    core on each one (uspto-form-checker/scripts/live-forms-check.mjs).
+# 3. Puts the report in the run summary and uploads it, with the fresh
+#    manifest, as an artifact. The manifest artifact can be committed as
+#    uspto-form-checker/data/manifest-snapshot.json (the built-in list).
+#
+# Fails if any form downloaded from USPTO's current list is called OUTDATED,
+# or if a single PDF is split into several forms.
+
+name: USPTO forms live check
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "uspto-form-checker/**"
+      - ".github/workflows/uspto-forms-live-check.yml"
+  schedule:
+    - cron: "47 6 * * 1"   # weekly, 30 minutes after the scraper
+
+permissions:
+  contents: read
+
+jobs:
+  live-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+
+      - name: Install pdf.js (test-only, not shipped)
+        working-directory: uspto-form-checker
+        run: npm i --no-save --no-package-lock pdfjs-dist@4.10.38
+
+      - name: Scrape the live USPTO form lists
+        working-directory: uspto-form-checker
+        run: |
+          mkdir -p ../live-check
+          node scraper/src/index.js --out ../live-check/live-manifest.json
+
+      - name: Check every form PDF on the USPTO forms page
+        working-directory: uspto-form-checker
+        run: node scripts/live-forms-check.mjs --manifest ../live-check/live-manifest.json --out ../live-check
+
+      - name: Report
+        if: always()
+        run: test -f live-check/report.md && cat live-check/report.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: uspto-forms-live-check
+          path: live-check/

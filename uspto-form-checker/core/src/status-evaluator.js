@@ -1,4 +1,4 @@
-/* status-evaluator.js — KolsLaw USPTO Form Status Checker (core)
+/* status-evaluator.js — Kolslaw USPTO Form Status Checker (core)
  *
  * THE decision table (engineering doc §7.3). Implemented exactly; biased to
  * Unknown. Three states only. This module owns ALL user-facing wording so the
@@ -75,6 +75,16 @@
         "This document does not appear to be a USPTO form."
       ]);
     }
+    if (formId.confidence === "unreadable") {
+      return verdict("unknown", [
+        "Could not read a form number with its revision at the top of this PDF " +
+          "(its text may not be extractable)" +
+          (formId.mentions && formId.mentions.length
+            ? "; it only mentions " + formId.mentions.join(", ")
+            : "") + ".",
+        "Verify against uspto.gov."
+      ]);
+    }
     if (formId.confidence === "low") {
       return verdict("unknown", [
         "Multiple form codes detected (combined filing?) — cannot assess a single form.",
@@ -95,6 +105,12 @@
 
     var staleNote = staleness(manifest, today);
     var entry = findByCode(manifest, code);
+    if (manifest.builtIn) {
+      staleNote = (staleNote ? staleNote + "; " : "") +
+        "checked against the form list built into this plugin" +
+        (manifest.generatedAt ? " (" + String(manifest.generatedAt).slice(0, 10) + ")" : "") +
+        " because the live list could not be fetched";
+    }
 
     // Row 3 — code not listed. Unknown, NEVER "retired".
     if (!entry) {
@@ -203,12 +219,27 @@
     return m && m.schemaVersion === 1 && Object.prototype.toString.call(m.forms) === "[object Array]";
   }
 
+  /**
+   * The manifest entry for a code, with the listings of its qualified
+   * variants folded in. USPTO lists some forms only under a qualified code,
+   * e.g. "SB/08 – Patent Center" (rev 03/2026) or "SB/30 Patent Center",
+   * while the PDF itself prints plain "PTO/SB/08 (03-26)". A variant is
+   * "<code> <qualifier>"; the space keeps SB/08 apart from SB/08A.
+   */
   function findByCode(manifest, code) {
+    var base = null;
+    var listed = [];
     for (var i = 0; i < manifest.forms.length; i++) {
       var f = manifest.forms[i];
-      if (f && typeof f.code === "string" && f.code.toUpperCase() === code) return f;
+      if (!f || typeof f.code !== "string") continue;
+      var c = f.code.toUpperCase();
+      if (c !== code && c.indexOf(code + " ") !== 0) continue;
+      if (c === code || !base) base = f;
+      var ls = listingsOf(f);
+      for (var j = 0; j < ls.length; j++) listed.push(ls[j]);
     }
-    return null;
+    if (!base) return null;
+    return { code: code, title: base.title, currentRevision: base.currentRevision, listed: listed };
   }
 
   function staleness(manifest, today) {
@@ -223,10 +254,125 @@
     return null;
   }
 
+  var MONTHS = ["January", "February", "March", "April", "May", "June", "July",
+    "August", "September", "October", "November", "December"];
+
+  /** "2026-03" -> "March 2026" (for the popup, so users can cross-check). */
+  function revisionInWords(rev) {
+    var m = typeof rev === "string" && rev.match(/^(\d{4})-(\d{2})$/);
+    return m ? MONTHS[parseInt(m[2], 10) - 1] + " " + m[1] : null;
+  }
+
+  function pagesText(pages) {
+    if (!pages || !pages.length) return "";
+    var first = pages[0], last = pages[pages.length - 1];
+    return first === last ? "page " + first : "pages " + first + "-" + last;
+  }
+
+  /**
+   * Evaluate EVERY form found in a document (identifyForms output), so a
+   * combined PDF gets one line per form instead of a refusal.
+   * @param {object} found - identifyForms() result.
+   * @param {object|null} manifest - live manifest, or the built-in snapshot
+   *        marked {builtIn: true}, or null.
+   * @param {Date} [today]
+   * @param {function(number[]):object} [ombFor] - OMB data for a form's pages
+   *        (tooltip flavour only).
+   * @returns {{state:"current"|"outdated"|"unknown"|"none",
+   *            items: Array<{code:string, pages:number[], printedRevision:string,
+   *                          revision:string|null, verdict:object}>,
+   *            best:string, worst:string, mixed:boolean,
+   *            summary:string, message:string}}
+   *   best/worst are the best and worst item states (the toolbar icon shows
+   *   both halves when they differ, so a mixed PDF with a problem is visible
+   *   at a glance).
+   *   state is the WORST of the items: any outdated -> outdated; all
+   *   current -> current; otherwise unknown. "none" = no USPTO form at all.
+   */
+  function evaluateDocument(found, manifest, today, ombFor) {
+    found = found || { forms: [], unreadablePages: [], mentions: [] };
+    var items = [];
+    var lines = [];
+    var forms = found.forms || [];
+    for (var i = 0; i < forms.length; i++) {
+      var f = forms[i];
+      var v = evaluate({ code: f.code, revision: f.revision, confidence: "high" },
+        ombFor ? ombFor(f.pages) : null, manifest, today);
+      items.push({ code: f.code, pages: f.pages, printedRevision: f.printedRevision,
+        revision: f.revision, verdict: v });
+      var words = revisionInWords(f.revision);
+      lines.push(
+        (forms.length > 1 ? (i + 1) + ". " : "") +
+        printedCode(f.code) + " (" + pagesText(f.pages) + ")\n" +
+        "   Revision read from the form: " + (f.printedRevision || "none") +
+        (words ? " = " + words : "") + "\n" +
+        "   " + v.state.toUpperCase() + ": " + v.reasons.join(" ")
+      );
+    }
+
+    var state;
+    var unread = found.unreadablePages || [];
+    if (unread.length) {
+      lines.push(
+        (forms.length ? "Also: " : "") + pagesText(unread) +
+        ": could not read a form number with its revision (the PDF's text may not be " +
+        "extractable). Mentions " + (found.mentions || []).join(", ") +
+        ". Verify against uspto.gov."
+      );
+    }
+    if (!forms.length && !unread.length) {
+      state = "none";
+      lines.push("This document does not appear to be a USPTO form.");
+    } else {
+      var anyOutdated = false, allCurrent = !unread.length;
+      for (var k = 0; k < items.length; k++) {
+        if (items[k].verdict.state === "outdated") anyOutdated = true;
+        if (items[k].verdict.state !== "current") allCurrent = false;
+      }
+      state = anyOutdated ? "outdated" : (allCurrent ? "current" : "unknown");
+    }
+
+    // Best and worst verdict among the forms, for the split toolbar icon.
+    // RANK: higher = better. "unknown" covers unreadable pages too.
+    var RANK = { outdated: 0, unknown: 1, current: 2 };
+    var best = null, worst = null;
+    for (var b = 0; b < items.length; b++) {
+      var st = items[b].verdict.state;
+      if (best === null || RANK[st] > RANK[best]) best = st;
+      if (worst === null || RANK[st] < RANK[worst]) worst = st;
+    }
+    if (unread.length) {
+      if (best === null || RANK.unknown > RANK[best]) best = "unknown";
+      if (worst === null || RANK.unknown < RANK[worst]) worst = "unknown";
+    }
+    if (state === "none") { best = "none"; worst = "none"; }
+
+    var summary = forms.length > 1
+      ? forms.length + " USPTO forms found"
+      : (forms.length === 1 ? "USPTO form " + printedCode(forms[0].code) : "");
+    return {
+      state: state,
+      best: best,
+      worst: worst,
+      mixed: best !== worst,
+      items: items,
+      summary: summary,
+      message: lines.join("\n\n") + "\n\n" + DISCLAIMER
+    };
+  }
+
+  /** Canonical "SB/08" -> "PTO/SB/08", as printed on the form. */
+  function printedCode(code) {
+    return /^(SB|AIA)\//.test(code) ? "PTO/" + code : code;
+  }
+
+  NS.evaluateDocument = evaluateDocument;
+  NS.revisionInWords = revisionInWords;
   NS.evaluate = evaluate;
   NS.DISCLAIMER = DISCLAIMER;
 
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { evaluate: evaluate, DISCLAIMER: DISCLAIMER };
+    module.exports = { evaluate: evaluate, evaluateDocument: evaluateDocument,
+      revisionInWords: revisionInWords, DISCLAIMER: DISCLAIMER };
   }
 })(this);

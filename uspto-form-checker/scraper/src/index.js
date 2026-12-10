@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* index.js — KolsLaw USPTO Form Status Checker (scraper entrypoint)
+/* index.js — Kolslaw USPTO Form Status Checker (scraper entrypoint)
  *
  * Usage:
  *   node scraper/src/index.js --out manifest.v1.json [--previous old.json]
@@ -33,7 +33,7 @@ const SOURCES = [
 
 async function fetchText(url) {
   const res = await fetch(url, {
-    headers: { "user-agent": "KolsLaw-Form-Status-Checker scraper (+https://utensils.kolslaw.com)" },
+    headers: { "user-agent": "Kolslaw-Form-Status-Checker scraper (+https://utensils.kolslaw.com)" },
     signal: AbortSignal.timeout(60000)
   });
   if (!res.ok) throw new Error(`GET ${url} -> HTTP ${res.status}`);

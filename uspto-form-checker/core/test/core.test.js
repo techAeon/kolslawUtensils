@@ -1,4 +1,4 @@
-/* core.test.js — unit tests for the KolsLaw USPTO Form Status Checker core.
+/* core.test.js — unit tests for the Kolslaw USPTO Form Status Checker core.
  *
  * Run:  node --test core/test/   (no dependencies; uses Node's built-in runner)
  *
@@ -14,8 +14,8 @@ const path = require("node:path");
 
 const { parseRevision, compareRevisions } = require("../src/revision-parser.js");
 const { parseOmb } = require("../src/omb-parser.js");
-const { identifyForm } = require("../src/form-identifier.js");
-const { evaluate } = require("../src/status-evaluator.js");
+const { identifyForm, identifyForms } = require("../src/form-identifier.js");
+const { evaluate, evaluateDocument, revisionInWords } = require("../src/status-evaluator.js");
 
 const FIX = (name) =>
   fs.readFileSync(path.join(__dirname, "fixtures", name), "utf8");
@@ -160,7 +160,7 @@ test("form-identifier: letter-run suffix like SB/64PCT survives", () => {
 
 test("form-identifier: multiple distinct codes => low confidence (combined filing guard)", () => {
   const text =
-    "PTO/SB/15A (07-14) certification...\n" +
+    "PTO/SB/15A (07-14) certification...\f" +
     "PTO/AIA/14 (01-22) application data sheet...\n";
   const r = identifyForm(text);
   assert.equal(r.confidence, "low");
@@ -367,9 +367,10 @@ test("form-identifier: the form's own header wins even if a PTOL/PTO code is mat
   assert.equal(r.confidence, "high");
 });
 
-test("form-identifier: bare codes only, several of them => low", () => {
+test("form-identifier: bare codes only => unreadable, never a combined filing", () => {
   const r = identifyForm("Instructions: see PTO/SB/81 and PTO-2038 and PTO/AIA/14.");
-  assert.equal(r.confidence, "low");
+  assert.equal(r.confidence, "unreadable");
+  assert.equal(r.code, null);
 });
 
 const BOTH_PAGES = (rows) => manifest(rows);
@@ -408,4 +409,113 @@ test("evaluator: invalid entries inside listed[] are ignored, not guessed", () =
     TODAY
   );
   assert.equal(v.state, "current");
+});
+
+/* ------------------------------------------------------------------ */
+/* Bugs Kieran hit in PDF-XChange (Dec 2026) + mixed PDFs              */
+/* ------------------------------------------------------------------ */
+
+// Rows as they are on the live USPTO page (Dec 2026): the recommended SB/08
+// is listed ONLY as "SB/08 – Patent Center", but the PDF prints PTO/SB/08.
+const IDS_MANIFEST = manifest([
+  { code: "SB/08 – Patent Center", title: "IDS - Patent Center", currentRevision: "2026-03",
+    listed: [{ revision: "2026-03", page: "post-2012" }] },
+  { code: "SB/08A", title: "IDS page 1", currentRevision: "2015-06",
+    listed: [{ revision: "2015-06", page: "post-2012" }] },
+  { code: "AIA/01", title: "Declaration", currentRevision: "2012-06",
+    listed: [{ revision: "2012-06", page: "post-2012" }] },
+  { code: "SB/30 Patent Center", title: "RCE", currentRevision: "2023-11",
+    listed: [{ revision: "2023-11", page: "post-2012" }] }
+], "2026-12-09T06:17:00Z");
+const DEC = new Date("2026-12-10T00:00:00Z");
+
+test("SB/08 (03-26) matches USPTO's 'SB/08 – Patent Center' row => current", () => {
+  const id = identifyForm("Doc code: IDS PTO/SB/08 (03-26) Approved for use through 11/30/2027.");
+  assert.equal(id.code, "SB/08");
+  const v = evaluate(id, NO_OMB, IDS_MANIFEST, DEC);
+  assert.equal(v.state, "current");
+});
+
+test("a qualified row never matches a longer code (SB/08 row does not cover SB/08A)", () => {
+  const v = evaluate({ code: "SB/08A", revision: "2010-01", confidence: "high" }, NO_OMB, IDS_MANIFEST, DEC);
+  assert.equal(v.state, "outdated"); // SB/08a (01-10): 06/2015 is listed
+});
+
+test("AIA/01 with a cross-reference to PTO-2038 is ONE form, not a combined filing", () => {
+  const page1 = "PTO/AIA/01 (06-12) Approved for use through 11/30/2027. OMB 0651-0032 " +
+    "DECLARATION (37 CFR 1.63) ... (other than a check or credit card authorization form " +
+    "PTO-2038 submitted for payment purposes) ... application data sheet (PTO/AIA/14 or equivalent)";
+  const page2 = "Privacy Act Statement ... Office of Management and Budget (OMB) ...";
+  const r = identifyForms([page1, page2]);
+  assert.equal(r.forms.length, 1);
+  assert.deepEqual(r.forms[0].pages, [1, 2]);
+  const d = evaluateDocument(r, IDS_MANIFEST, DEC);
+  assert.equal(d.state, "current");
+  assert.doesNotMatch(d.message, /Multiple|combined/i);
+});
+
+test("AIA/01 whose header font does not extract => unknown 'could not read', not 'multiple'", () => {
+  // What text extraction actually returns for the live aia0001.pdf header.
+  const page1 = "PTO/$,$ (06-12) Approved for use through /3/20. ... Use an additional " +
+    "PTO/A,$ form ... (PTO/$,$/14 or equivalent) ... form PTO-2038 submitted for payment";
+  const r = identifyForms([page1]);
+  assert.equal(r.forms.length, 0);
+  assert.deepEqual(r.unreadablePages, [1]);
+  const d = evaluateDocument(r, IDS_MANIFEST, DEC);
+  assert.equal(d.state, "unknown");
+  assert.match(d.message, /could not read a form number/i);
+  assert.doesNotMatch(d.message, /Multiple|combined/i);
+});
+
+test("mixed PDF: each form gets its own line with pages and the revision read", () => {
+  const pages = [
+    "PTO/SB/08 (03-26) IDS page one", "PTO/SB/08 (03-26) IDS page two",
+    "PTO/SB/08a (01-10) old IDS", "PTO/AIA/01 (06-12) Declaration", "Privacy Act Statement"
+  ];
+  const r = identifyForms(pages);
+  assert.deepEqual(r.forms.map((f) => [f.code, f.printedRevision, f.pages.join(",")]), [
+    ["SB/08", "03-26", "1,2"], ["SB/08A", "01-10", "3"], ["AIA/01", "06-12", "4,5"]
+  ]);
+  const d = evaluateDocument(r, IDS_MANIFEST, DEC);
+  assert.equal(d.state, "outdated"); // worst wins
+  assert.deepEqual(d.items.map((i) => i.verdict.state), ["current", "outdated", "current"]);
+  assert.match(d.message, /PTO\/SB\/08 \(pages 1-2\)/);
+  assert.match(d.message, /Revision read from the form: 03-26 = March 2026/);
+  assert.match(d.message, /PTO\/SB\/08A \(page 3\)/);
+  assert.match(d.message, /Revision read from the form: 01-10 = January 2010/);
+  assert.equal(d.summary, "3 USPTO forms found");
+});
+
+test("evaluateDocument: all current => current; no forms => none", () => {
+  const ok = evaluateDocument(identifyForms(["PTO/SB/08 (03-26) IDS"]), IDS_MANIFEST, DEC);
+  assert.equal(ok.state, "current");
+  const none = evaluateDocument(identifyForms(["A lease agreement."]), IDS_MANIFEST, DEC);
+  assert.equal(none.state, "none");
+});
+
+test("evaluateDocument: no manifest at all => unknown (never current)", () => {
+  const d = evaluateDocument(identifyForms(["PTO/SB/08 (03-26) IDS"]), null, DEC);
+  assert.equal(d.state, "unknown");
+});
+
+test("built-in snapshot is used and SAID to be used", () => {
+  const snap = Object.assign({}, IDS_MANIFEST, { builtIn: true });
+  const v = evaluate({ code: "SB/08", revision: "2026-03", confidence: "high" }, NO_OMB, snap, DEC);
+  assert.equal(v.state, "current");
+  assert.match(v.tooltip, /built into this plugin \(2026-12-09\)/);
+});
+
+test("revisionInWords", () => {
+  assert.equal(revisionInWords("2026-03"), "March 2026");
+  assert.equal(revisionInWords(null), null);
+});
+
+test("evaluateDocument: best and worst verdict for the split button", () => {
+  const mixed = evaluateDocument(identifyForms(["PTO/SB/08 (03-26)", "PTO/SB/08a (01-10)"]), IDS_MANIFEST, DEC);
+  assert.equal(mixed.best, "current");
+  assert.equal(mixed.worst, "outdated");
+  assert.equal(mixed.mixed, true);
+  const same = evaluateDocument(identifyForms(["PTO/SB/08 (03-26)", "PTO/AIA/01 (06-12)"]), IDS_MANIFEST, DEC);
+  assert.equal(same.mixed, false);
+  assert.equal(same.best, "current");
 });

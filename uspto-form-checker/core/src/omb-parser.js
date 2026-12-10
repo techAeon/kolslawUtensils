@@ -1,4 +1,4 @@
-/* omb-parser.js — KolsLaw USPTO Form Status Checker (core)
+/* omb-parser.js — Kolslaw USPTO Form Status Checker (core)
  *
  * Extracts the OMB control number and printed approved-through date, ONLY when
  * they appear as a real control-number construct. Two hard rules (doc §7.1):

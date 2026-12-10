@@ -1,4 +1,4 @@
-/* parse.js — KolsLaw USPTO Form Status Checker (scraper, pure logic)
+/* parse.js — Kolslaw USPTO Form Status Checker (scraper, pure logic)
  *
  * Turns the TEXT of a USPTO forms page into manifest entries. Runs in Node
  * (GitHub Action), so modern JS is fine here — only the client core must be ES5.
