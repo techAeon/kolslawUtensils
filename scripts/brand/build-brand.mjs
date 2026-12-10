@@ -24,13 +24,16 @@ const FULL_BOX = [85.74, 83.71, 488, 488];
 const mark = {
   full: color => ({box: FULL_BOX, body: `<path fill="${color}" d="${FULL_D}"/>`}),
   reduced: color => simplified(color, {ring: 10, nodes: [0.2, 0.45, 0.7], sw: 3.6, lenBase: 19, lenTip: 14, tipLen: 12}),
-  micro: (color, fg = C.white) => simplified(color, {disc: true, fg, scale: 0.9, nodes: [0.4], sw: 9, lenBase: 27, lenTip: 27, tipLen: 26, wide: 0.55, spreadR: 60, spreadL: 38}),
+  micro: (color, fg = C.white) => ({box: [0, 0, 100, 100], body: `<circle cx="50" cy="50" r="50" fill="${color}"/><path fill="${fg}" d="${LEAF_D}"/>`}),
 };
 
 // Simplified sprig drawn on a 100 x 100 grid: pointed (vesica) leaves on a curved stem.
 // The stem keeps the master's curve (straight-ish diagonal below, bending upright and back
 // at the tip). That curve is the apostrophe of O'Leary and must survive at every size.
 const STEM = [[32, 78.5], [47, 63], [60, 40], [54, 20]];
+// Micro mark (19 px and below): one leaf, no stem. Its spine follows the same curve, so the
+// leaf itself reads as the apostrophe.
+const LEAF_D = "M32 79C30 56 40 34 60 17C75 38 66 64 32 79Z";
 function simplified(color, o) {
   const [P0, P1, P2, P3] = STEM, T = P3;
   const at = t => [0, 1].map(k => (1 - t) ** 3 * P0[k] + 3 * (1 - t) ** 2 * t * P1[k] + 3 * (1 - t) * t * t * P2[k] + t ** 3 * P3[k]);
@@ -234,7 +237,7 @@ if (process.argv.includes("--png")) {
     const br = `M3 3H1.5V13H3M5 3H3.5V13H5M11 3H12.5V13H11M13 3H14.5V13H13`;
     return iconSvg(`<rect width="16" height="16" rx="2.5" fill="${C.green}"/>` +
       `<path d="${br}" fill="none" stroke="${C.white}" stroke-width="${w}" stroke-linecap="square"/>` +
-      (px <= 19 ? `<g transform="translate(2.6 2.4) scale(0.112)">${sprig}</g>` : `<g transform="translate(1.6 1.9) scale(0.135)">${sprig}</g>`));
+      (px <= 19 ? `<g transform="translate(2.4 2.4) scale(0.112)"><path fill="${C.white}" d="${LEAF_D}"/></g>` : `<g transform="translate(1.6 1.9) scale(0.135)">${sprig}</g>`));
   };
   const word = join(root, "word");
   for (const px of [16, 32, 80]) {
