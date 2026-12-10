@@ -197,20 +197,7 @@ test("evaluator row 1b: confidence low => unknown", () => {
   assert.match(v.tooltip, /Multiple form codes/);
 });
 
-test("evaluator row 2: no manifest (offline/Reader) => unknown, never current/outdated", () => {
-  const v = evaluate(SB453_ID, NO_OMB, null, TODAY);
-  assert.equal(v.state, "unknown");
-  assert.match(v.tooltip, /unavailable/);
-});
 
-test("evaluator row 3: code not in manifest => unknown, wording never says retired/withdrawn (doc §11 required)", () => {
-  const v = evaluate(SB453_ID, NO_OMB, manifest([
-    { code: "SB/15A", title: "x", currentRevision: "2014-07" }
-  ]), TODAY);
-  assert.equal(v.state, "unknown");
-  assert.match(v.tooltip, /verify on uspto\.gov/i);
-  assert.doesNotMatch(v.tooltip, /retired|withdrawn|discontinued/i);
-});
 
 test("evaluator row 4: SB/453 old COVID-era date, listed with same rev => CURRENT (doc §11 required)", () => {
   const v = evaluate(SB453_ID, NO_OMB, manifest([
@@ -240,16 +227,6 @@ test("evaluator row 5: printed OLDER than listed => outdated", () => {
   assert.match(v.tooltip, /newer revision/i);
 });
 
-test("evaluator row 6: printed NEWER than listed => unknown (stale-manifest guard, doc §11 required)", () => {
-  const v = evaluate(
-    { code: "SB/30", revision: "2026-06", confidence: "high" },
-    NO_OMB,
-    manifest([{ code: "SB/30", title: "RCE Transmittal", currentRevision: "2023-11" }]),
-    TODAY
-  );
-  assert.equal(v.state, "unknown");
-  assert.match(v.tooltip, /newer than.*our data/i);
-});
 
 test("evaluator row 7: unparseable revision on either side => unknown", () => {
   const noRev = evaluate(
@@ -269,16 +246,6 @@ test("evaluator row 7: unparseable revision on either side => unknown", () => {
   assert.equal(badListed.state, "unknown");
 });
 
-test("evaluator: OMB data NEVER changes state (doc §4 critical rule)", () => {
-  const pastOmb = { ombNumber: "0651-0031", expiryDate: "2015-01-31" }; // long past
-  const v = evaluate(
-    { code: "SB/15A", revision: "2014-07", confidence: "high" },
-    pastOmb,
-    manifest([{ code: "SB/15A", title: "x", currentRevision: "2014-07" }]),
-    TODAY
-  );
-  assert.equal(v.state, "current"); // an expired OMB date does not demote
-});
 
 test("evaluator: stale manifest (>30 days) still evaluates but warns", () => {
   const old = new Date(TODAY.getTime() - 45 * 86400000).toISOString();
@@ -367,38 +334,20 @@ test("form-identifier: the form's own header wins even if a PTOL/PTO code is mat
   assert.equal(r.confidence, "high");
 });
 
-test("form-identifier: bare codes only => unreadable, never a combined filing", () => {
-  const r = identifyForm("Instructions: see PTO/SB/81 and PTO-2038 and PTO/AIA/14.");
+test("form-identifier: bare codes on a form page => unreadable, never a combined filing", () => {
+  const r = identifyForm("OMB 0651-0032 Instructions: see PTO/SB/81 and PTO-2038 and PTO/AIA/14.");
   assert.equal(r.confidence, "unreadable");
   assert.equal(r.code, null);
 });
 
+test("form-identifier: a letter that only cites form numbers is not a form", () => {
+  const r = identifyForm("Applicant submits PTO/SB/08 and PTO/AIA/01 herewith.");
+  assert.equal(r.confidence, "none");
+});
+
 const BOTH_PAGES = (rows) => manifest(rows);
 
-test("evaluator: code listed on BOTH pages, form matches the pre-2012 revision => current with a pre-2012 note", () => {
-  const v = evaluate(
-    { code: "SB/36", revision: "2009-07", confidence: "high" },
-    NO_OMB,
-    BOTH_PAGES([{ code: "SB/36", title: "x", currentRevision: "2023-11",
-      listed: [{ revision: "2023-11", page: "post-2012" }, { revision: "2009-07", page: "pre-2012" }] }]),
-    TODAY
-  );
-  assert.equal(v.state, "current");
-  assert.match(v.tooltip, /BEFORE September 16, 2012/);
-  assert.match(v.tooltip, /2023-11/);
-});
 
-test("evaluator: code listed on both pages, form matches neither and is older than the newest => outdated", () => {
-  const v = evaluate(
-    { code: "SB/15A", revision: "2020-01", confidence: "high" },
-    NO_OMB,
-    BOTH_PAGES([{ code: "SB/15A", title: "x", currentRevision: "2026-11",
-      listed: [{ revision: "2026-11", page: "post-2012" }, { revision: "2014-07", page: "pre-2012" }] }]),
-    TODAY
-  );
-  assert.equal(v.state, "outdated");
-  assert.match(v.tooltip, /2014-07 for pre-Sept-2012 applications/);
-});
 
 test("evaluator: invalid entries inside listed[] are ignored, not guessed", () => {
   const v = evaluate(
@@ -454,38 +403,7 @@ test("AIA/01 with a cross-reference to PTO-2038 is ONE form, not a combined fili
   assert.doesNotMatch(d.message, /Multiple|combined/i);
 });
 
-test("AIA/01 whose header font does not extract => unknown 'could not read', not 'multiple'", () => {
-  // What text extraction actually returns for the live aia0001.pdf header.
-  const page1 = "PTO/$,$ (06-12) Approved for use through /3/20. ... Use an additional " +
-    "PTO/A,$ form ... (PTO/$,$/14 or equivalent) ... form PTO-2038 submitted for payment";
-  const r = identifyForms([page1]);
-  assert.equal(r.forms.length, 1);
-  assert.equal(r.forms[0].code, null);       // revision read, code not
-  assert.equal(r.forms[0].printedRevision, "06-12");
-  const d = evaluateDocument(r, IDS_MANIFEST, DEC);
-  assert.equal(d.state, "unknown");
-  assert.match(d.message, /could not read a form number/i);
-  assert.doesNotMatch(d.message, /Multiple|combined/i);
-});
 
-test("mixed PDF: each form gets its own line with pages and the revision read", () => {
-  const pages = [
-    "PTO/SB/08 (03-26) IDS page one", "PTO/SB/08 (03-26) IDS page two",
-    "PTO/SB/08a (01-10) old IDS", "PTO/AIA/01 (06-12) Declaration", "Privacy Act Statement"
-  ];
-  const r = identifyForms(pages);
-  assert.deepEqual(r.forms.map((f) => [f.code, f.printedRevision, f.pages.join(",")]), [
-    ["SB/08", "03-26", "1,2"], ["SB/08A", "01-10", "3"], ["AIA/01", "06-12", "4,5"]
-  ]);
-  const d = evaluateDocument(r, IDS_MANIFEST, DEC);
-  assert.equal(d.state, "outdated"); // worst wins
-  assert.deepEqual(d.items.map((i) => i.verdict.state), ["current", "outdated", "current"]);
-  assert.match(d.message, /PTO\/SB\/08 \(pages 1-2\)/);
-  assert.match(d.message, /Revision read from the form: 03-26 = March 2026/);
-  assert.match(d.message, /PTO\/SB\/08A \(page 3\)/);
-  assert.match(d.message, /Revision read from the form: 01-10 = January 2010/);
-  assert.equal(d.summary, "3 USPTO forms found");
-});
 
 test("evaluateDocument: all current => current; no forms => none", () => {
   const ok = evaluateDocument(identifyForms(["PTO/SB/08 (03-26) IDS"]), IDS_MANIFEST, DEC);
@@ -521,19 +439,6 @@ test("evaluateDocument: best and worst verdict for the split button", () => {
   assert.equal(same.best, "current");
 });
 
-test("PDF-printed revision decides OUTDATED when known (USPTO page date != printed date)", () => {
-  // Live Dec 2026: page lists SB/08a as 06/2015, but USPTO's PDF prints (07-09).
-  const m = manifest([{ code: "SB/08A", title: "IDS p1", currentRevision: "2015-06", listed: [
-    { revision: "2015-06", page: "post-2012" },
-    { revision: "2009-07", page: "post-2012", source: "pdf" }] }], "2026-12-09T06:17:00Z");
-  const served = evaluate({ code: "SB/08A", revision: "2009-07", confidence: "high" }, NO_OMB, m, DEC);
-  assert.equal(served.state, "current");
-  const newerThanServed = evaluate({ code: "SB/08A", revision: "2010-01", confidence: "high" }, NO_OMB, m, DEC);
-  assert.equal(newerThanServed.state, "unknown");
-  assert.match(newerThanServed.tooltip, /newer than the copy USPTO currently serves \(rev 2009-07\)/);
-  const older = evaluate({ code: "SB/08A", revision: "2007-01", confidence: "high" }, NO_OMB, m, DEC);
-  assert.equal(older.state, "outdated");
-});
 
 const { repairText } = require("../src/form-identifier.js");
 test("header text as extracted from the live USPTO PDFs (Dec 2026)", () => {
@@ -576,31 +481,9 @@ const SNAP = manifest([
 const KIERAN_SB08 = "PTO/SB/08 (03-26) Approved for use through 11/30/2027. OMB 0651-0031   U.S. Patent and Trademark Office";
 const KIERAN_SB08A = "PTO/SB/08a (01-10) Approved for use through 07/31/2012. OMB 0651-0031 U.S. Patent and Trademark Office";
 
-test("rule A: SB/08 approved through 11/30/2027 => CURRENT with NO list at all", () => {
-  const d = evaluateDocument(identifyForms([KIERAN_SB08]), null, DEC, (p) => parseOmb(KIERAN_SB08));
-  assert.equal(d.state, "current");
-  assert.match(d.message, /Approved for use through 11\/30\/2027, which has not passed/);
-});
 
-test("rule B: SB/08a (01-10) approved through 07/31/2012 + newer listed => OUTDATED", () => {
-  const d = evaluateDocument(identifyForms([KIERAN_SB08A]), SNAP, DEC, () => parseOmb(KIERAN_SB08A));
-  assert.equal(d.state, "outdated");
-  assert.match(d.message, /07\/31\/2012, which has passed, and a newer revision of SB\/08A is listed/);
-});
 
-test("rule C: approval passed but still USPTO's newest revision => CURRENT with note", () => {
-  const omb = { ombNumber: null, expiryDate: "2026-09-01" };
-  const v = evaluate({ code: "SB/17", revision: "2025-01", confidence: "high" }, omb, SNAP, DEC);
-  assert.equal(v.state, "current");
-  assert.match(v.tooltip, /09\/01\/2026, which has passed, but rev 2025-01 is still the newest/);
-});
 
-test("rule D: approval passed, no list available => UNKNOWN (glue then fetches the live list)", () => {
-  const omb = { ombNumber: null, expiryDate: "2026-09-01" };
-  const v = evaluate({ code: "SB/17", revision: "2025-01", confidence: "high" }, omb, null, DEC);
-  assert.equal(v.state, "unknown");
-  assert.match(v.tooltip, /which has passed/);
-});
 
 test("parseOmb reads approval dates as extracted from real USPTO PDFs", () => {
   assert.equal(parseOmb("Approved for use through   11 /3 0 /20 2 7 . OMB 0651-0031").expiryDate, "2027-11-30");
@@ -618,17 +501,6 @@ const AIA01_XCHANGE = "PTO/ ☐☐☐☐☐☐ (06-12) Approved for use through 
   "UTILITY OR DESIGN APPLICATION USING AN APPLICATION DATA SHEET (37 CFR 1.76) Title of Invention ... " +
   "application data sheet (PTO/AIA/14 or equivalent) ... form PTO-2038 submitted for payment purposes";
 
-test("AIA/01 with unreadable form number: identified from its printed title", () => {
-  const pages = [AIA01_XCHANGE, "Privacy Act Statement"];
-  const r = resolveUnreadCodes(identifyForms(pages), pages, FULL_SNAPSHOT, "Declaration.pdf");
-  assert.equal(r.forms.length, 1);
-  assert.equal(r.forms[0].code, "AIA/01");   // not AIA/01 Translations, not AIA/08
-  assert.equal(r.forms[0].codeSource, "title");
-  const d = evaluateDocument(r, FULL_SNAPSHOT, DEC, () => parseOmb(AIA01_XCHANGE));
-  assert.equal(d.state, "current");
-  assert.match(d.message, /identified from its title/);
-  assert.match(d.message, /Revision read from the form: 06-12 = June 2012/);
-});
 
 test("unreadable form number and no title match: falls back to USPTO file name, else unreadable", () => {
   const page = "PTO/ ☐☐☐ (06-12) Approved for use through 11/30/2027. Something untitled";
@@ -646,4 +518,110 @@ test("codeFromFileName follows USPTO's file naming", () => {
   assert.equal(codeFromFileName("aia0123.pdf"), "AIA/123");
   assert.equal(codeFromFileName("sb0008pc (2).pdf"), "SB/08PC");
   assert.equal(codeFromFileName("updated_IDS.pdf"), null);
+});
+
+
+/* ------------------------------------------------------------------ */
+/* Traffic lights (Kieran, 2026-12-10)                                 */
+/* ------------------------------------------------------------------ */
+const TL = manifest([
+  { code: "SB/08", title: "IDS", currentRevision: "2026-03", url: "https://www.uspto.gov/sites/default/files/documents/sb0008pc.pdf",
+    listed: [{ revision: "2026-03", page: "post-2012", source: "pdf", approvedThrough: "2027-11-30" }] },
+  { code: "SB/08A", title: "IDS p1", currentRevision: "2015-06", listed: [
+    { revision: "2015-06", page: "post-2012" }, { revision: "2009-07", page: "post-2012", source: "pdf", approvedThrough: "2027-11-30" }] },
+  { code: "SB/21", title: "Transmittal Form", currentRevision: "2009-07",
+    listed: [{ revision: "2009-07", page: "post-2012", source: "pdf", approvedThrough: "2027-11-30" }] },
+  { code: "SB/99", title: "Made-up form, no newer copy", currentRevision: "2019-01",
+    listed: [{ revision: "2019-01", page: "post-2012", source: "pdf", approvedThrough: "2020-06-30" }] },
+  { code: "SB/36", title: "Two pages", currentRevision: "2023-11",
+    listed: [{ revision: "2023-11", page: "post-2012" }, { revision: "2009-07", page: "pre-2012" }] }
+], "2026-12-09T06:17:00Z");
+const ev = (code, rev, expiry, m) =>
+  evaluate({ code, revision: rev, confidence: "high" }, { ombNumber: null, expiryDate: expiry || null }, m === undefined ? TL : m, DEC);
+
+test("GREEN: latest revision, approval date not passed (Kieran's SB/08 (03-26))", () => {
+  const v = ev("SB/08", "2026-03", "2027-11-30");
+  assert.equal(v.state, "current");
+  assert.match(v.headline, /^Green: this is the current SB\/08/);
+  assert.equal(v.url, "https://www.uspto.gov/sites/default/files/documents/sb0008pc.pdf");
+  assert.ok(v.data.some((d) => /Revision printed on the form: 03-26 \(March 2026\)/.test(d)));
+});
+
+test("YELLOW: latest revision, this copy expired, USPTO serves a newer-dated copy (SB/21 07-09 through 11/30/2020)", () => {
+  const v = ev("SB/21", "2009-07", "2020-11-30");
+  assert.equal(v.state, "attention");
+  assert.match(v.headline, /^Yellow: .*approved through 11\/30\/2027/);
+});
+
+test("YELLOW: latest revision, approval passed, no newer version issued", () => {
+  const v = ev("SB/99", "2019-01", "2020-06-30");
+  assert.equal(v.state, "attention");
+  assert.match(v.headline, /has not issued a newer one yet/);
+});
+
+test("RED: older version (Kieran's SB/08a (01-10), approved through 07/31/2012)", () => {
+  const v = ev("SB/08A", "2010-01", "2012-07-31");
+  assert.equal(v.state, "outdated");
+  assert.match(v.headline, /^Red: this is an older version of SB\/08A/);
+  // An older revision is red even if its approval date has not passed.
+  assert.equal(ev("SB/08A", "2007-01", "2030-01-01").state, "outdated");
+});
+
+test("RED X: no longer used (SB/17P, approved through 11/30/2020, on neither USPTO page)", () => {
+  const v = ev("SB/17P", "2020-10", "2020-11-30");
+  assert.equal(v.state, "withdrawn");
+  assert.match(v.headline, /^Red X: USPTO no longer offers SB\/17P/);
+  // Unlisted with no (or a future) approval date: grey, never "withdrawn".
+  assert.equal(ev("SB/17P", "2020-10", null).state, "unknown");
+  assert.equal(ev("SB/17P", "2020-10", "2030-01-01").state, "unknown");
+});
+
+test("YELLOW: a revision listed only for pre-Sept-2012 applications", () => {
+  const v = ev("SB/36", "2009-07", null);
+  assert.equal(v.state, "attention");
+  assert.match(v.headline, /BEFORE September 16, 2012/);
+  assert.equal(ev("SB/36", "2023-11", null).state, "current");
+});
+
+test("GREY: printed revision newer than the list, or no list at all", () => {
+  assert.equal(ev("SB/08", "2027-01", null).state, "unknown");
+  assert.equal(ev("SB/08", "2026-03", "2027-11-30", null).state, "unknown");
+});
+
+test("USPTO's served copy (pdf) counts as latest even if the page date is newer (SB/08a 07-09)", () => {
+  assert.equal(ev("SB/08A", "2009-07", "2027-11-30").state, "current");
+});
+
+test("popup message: colour explained first, then the data, per form; worst link first", () => {
+  const pages = ["PTO/SB/08 (03-26) Approved for use through 11/30/2027.",
+    "PTO/SB/08a (01-10) Approved for use through 07/31/2012.",
+    "PTO/SB/17p (10-20) Approved for use through 11/30/2020."];
+  const d = evaluateDocument(identifyForms(pages), TL, DEC, (pg) => parseOmb(pages[pg[0] - 1]));
+  assert.equal(d.state, "withdrawn");
+  assert.equal(d.best, "current");
+  assert.equal(d.worst, "withdrawn");
+  assert.match(d.message, /^This PDF contains 3 USPTO forms \(1 red X, 1 red, 1 green\)/);
+  assert.match(d.message, /1\. PTO\/SB\/08, page 1 - Green:/);
+  assert.match(d.message, /What the checker read:\n   - Revision printed on the form: 03-26/);
+  assert.match(d.message, /3\. PTO\/SB\/17P, page 3 - Red X:/);
+  assert.equal(d.url, "https://www.uspto.gov/patents/apply/forms");
+});
+
+test("AIA/01 with unreadable form number: identified by title, GREEN", () => {
+  const pages = [AIA01_XCHANGE, "Privacy Act Statement"];
+  const r = resolveUnreadCodes(identifyForms(pages), pages, FULL_SNAPSHOT, "Declaration.pdf");
+  const d = evaluateDocument(r, FULL_SNAPSHOT, DEC, () => parseOmb(AIA01_XCHANGE));
+  assert.equal(d.state, "current");
+  assert.match(d.message, /identified from its title/);
+});
+
+test("unreadable pages only => grey with an explanation", () => {
+  const d = evaluateDocument(identifyForms(["Paperwork Reduction Act Statement. see PTO-2038 and PTO/AIA/14"]), TL, DEC);
+  assert.equal(d.state, "unknown");
+  assert.match(d.message, /^Grey: page 1: a USPTO form number/);
+});
+
+test("a PDF that only cites form numbers is 'none', never grey/unknown", () => {
+  const d = evaluateDocument(identifyForms(["The Examiner considered the PTO/SB/08 filed 3/1/2026."]), TL, DEC);
+  assert.equal(d.state, "none");
 });

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-10T09:56:38.257Z",
+  "generatedAt": "2026-12-10T10:58:48.072Z",
   "sources": [
     "file://../live-check/pages/forms.html",
     "file://../live-check/pages/pre-2012-forms.html"
@@ -14,9 +14,11 @@
         {
           "revision": "2012-06",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0001.pdf"
     },
     {
       "code": "AIA/01 Translations",
@@ -37,9 +39,11 @@
         {
           "revision": "2015-06",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0002.pdf"
     },
     {
       "code": "AIA/02 Translations",
@@ -60,9 +64,11 @@
         {
           "revision": "2022-09",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0003.pdf"
     },
     {
       "code": "AIA/04",
@@ -72,9 +78,11 @@
         {
           "revision": "2015-06",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0004.pdf"
     },
     {
       "code": "AIA/05",
@@ -84,9 +92,11 @@
         {
           "revision": "2012-06",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2026-03-31"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0005.pdf"
     },
     {
       "code": "AIA/06",
@@ -96,9 +106,11 @@
         {
           "revision": "2020-09",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2026-03-31"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0006.pdf"
     },
     {
       "code": "AIA/07",
@@ -108,9 +120,11 @@
         {
           "revision": "2015-06",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2026-03-31"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0007.pdf"
     },
     {
       "code": "AIA/08",
@@ -120,9 +134,11 @@
         {
           "revision": "2015-11",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0008.pdf"
     },
     {
       "code": "AIA/09",
@@ -132,9 +148,11 @@
         {
           "revision": "2012-06",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0009.pdf"
     },
     {
       "code": "AIA/10",
@@ -144,9 +162,11 @@
         {
           "revision": "2012-06",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0010.pdf"
     },
     {
       "code": "AIA/11",
@@ -156,9 +176,11 @@
         {
           "revision": "2012-06",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0011.pdf"
     },
     {
       "code": "AIA/122",
@@ -170,7 +192,8 @@
           "page": "post-2012",
           "source": "pdf"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0122.pdf"
     },
     {
       "code": "AIA/123",
@@ -186,7 +209,8 @@
           "page": "post-2012",
           "source": "pdf"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0123.pdf"
     },
     {
       "code": "AIA/14",
@@ -207,9 +231,11 @@
         {
           "revision": "2017-10",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0015.pdf"
     },
     {
       "code": "AIA/17P",
@@ -219,9 +245,11 @@
         {
           "revision": "2025-01",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-09-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0017p.pdf"
     },
     {
       "code": "AIA/18",
@@ -231,9 +259,11 @@
         {
           "revision": "2017-10",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0018.pdf"
     },
     {
       "code": "AIA/19",
@@ -243,9 +273,11 @@
         {
           "revision": "2017-10",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0019.pdf"
     },
     {
       "code": "AIA/22",
@@ -255,9 +287,11 @@
         {
           "revision": "2026-02",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0022.pdf"
     },
     {
       "code": "AIA/22P",
@@ -267,9 +301,11 @@
         {
           "revision": "2026-02",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0022p.pdf"
     },
     {
       "code": "AIA/24",
@@ -279,9 +315,11 @@
         {
           "revision": "2022-05",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0024.pdf"
     },
     {
       "code": "AIA/24A",
@@ -291,9 +329,11 @@
         {
           "revision": "2022-05",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-09-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0024a.pdf"
     },
     {
       "code": "AIA/24B",
@@ -303,9 +343,11 @@
         {
           "revision": "2025-01",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0024b.pdf"
     },
     {
       "code": "AIA/25",
@@ -315,9 +357,11 @@
         {
           "revision": "2026-11",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0025.pdf"
     },
     {
       "code": "AIA/25JRA",
@@ -327,9 +371,11 @@
         {
           "revision": "2026-11",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0025jra.pdf"
     },
     {
       "code": "AIA/26",
@@ -339,9 +385,11 @@
         {
           "revision": "2026-11",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0026.pdf"
     },
     {
       "code": "AIA/26JRA",
@@ -351,9 +399,11 @@
         {
           "revision": "2026-11",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0026jra.pdf"
     },
     {
       "code": "AIA/31",
@@ -363,9 +413,11 @@
         {
           "revision": "2023-11",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2026-10-31"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0031.pdf"
     },
     {
       "code": "AIA/32",
@@ -375,9 +427,11 @@
         {
           "revision": "2023-11",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2026-10-31"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0032.pdf"
     },
     {
       "code": "AIA/33",
@@ -387,9 +441,11 @@
         {
           "revision": "2023-11",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0033.pdf"
     },
     {
       "code": "AIA/34",
@@ -405,7 +461,8 @@
           "revision": "2022-12",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0034.pdf"
     },
     {
       "code": "AIA/40",
@@ -415,13 +472,15 @@
         {
           "revision": "2026-07",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         },
         {
           "revision": "2018-04",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0040.pdf"
     },
     {
       "code": "AIA/41",
@@ -431,9 +490,11 @@
         {
           "revision": "2026-07",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0041.pdf"
     },
     {
       "code": "AIA/424",
@@ -445,7 +506,8 @@
           "page": "post-2012",
           "source": "pdf"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0424.pdf"
     },
     {
       "code": "AIA/440",
@@ -457,7 +519,8 @@
           "page": "post-2012",
           "source": "pdf"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0440.pdf"
     },
     {
       "code": "AIA/47",
@@ -469,7 +532,8 @@
           "page": "post-2012",
           "source": "pdf"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0047.pdf"
     },
     {
       "code": "AIA/50",
@@ -479,9 +543,11 @@
         {
           "revision": "2017-10",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2026-03-31"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0050.pdf"
     },
     {
       "code": "AIA/53",
@@ -491,9 +557,11 @@
         {
           "revision": "2026-09",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2029-07-31"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0053.pdf"
     },
     {
       "code": "AIA/63",
@@ -503,9 +571,11 @@
         {
           "revision": "2026-11",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0063.pdf"
     },
     {
       "code": "AIA/67",
@@ -515,9 +585,11 @@
         {
           "revision": "2015-11",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0067.pdf"
     },
     {
       "code": "AIA/80",
@@ -527,9 +599,11 @@
         {
           "revision": "2017-07",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2028-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0080.pdf"
     },
     {
       "code": "AIA/81",
@@ -539,9 +613,11 @@
         {
           "revision": "2012-07",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2025-09-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia00081.pdf"
     },
     {
       "code": "AIA/81A",
@@ -551,9 +627,11 @@
         {
           "revision": "2025-02",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2028-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0081a.pdf"
     },
     {
       "code": "AIA/81B",
@@ -563,9 +641,11 @@
         {
           "revision": "2013-07",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2028-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0081b.pdf"
     },
     {
       "code": "AIA/82",
@@ -597,9 +677,11 @@
         {
           "revision": "2013-07",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2028-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0082.pdf"
     },
     {
       "code": "AIA/82B",
@@ -609,9 +691,11 @@
         {
           "revision": "2013-07",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2028-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0082.pdf"
     },
     {
       "code": "AIA/82C",
@@ -621,9 +705,11 @@
         {
           "revision": "2013-07",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2028-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0082.pdf"
     },
     {
       "code": "AIA/83",
@@ -633,9 +719,11 @@
         {
           "revision": "2013-04",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2028-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0083.pdf"
     },
     {
       "code": "AIA/96",
@@ -645,9 +733,11 @@
         {
           "revision": "2023-11",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/aia0096.pdf"
     },
     {
       "code": "PTO-1382",
@@ -668,9 +758,11 @@
         {
           "revision": "2025-01",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2025-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/pto1390.pdf"
     },
     {
       "code": "PTO-1595",
@@ -686,7 +778,8 @@
           "revision": "2012-06",
           "page": "post-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/pto1595.pdf"
     },
     {
       "code": "PTO-2038",
@@ -702,7 +795,8 @@
           "revision": "2023-11",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/PTO-2038.pdf"
     },
     {
       "code": "PTO-2042A",
@@ -714,7 +808,8 @@
           "page": "post-2012",
           "source": "pdf"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/pto-2042a.pdf"
     },
     {
       "code": "PTO-2326",
@@ -730,7 +825,8 @@
           "revision": "2025-09",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/Refund_Request_Form.pdf"
     },
     {
       "code": "PTOL-413A",
@@ -740,13 +836,15 @@
         {
           "revision": "2016-07",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         },
         {
           "revision": "2016-07",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/PTOL413A.pdf"
     },
     {
       "code": "PTOL-85",
@@ -767,13 +865,15 @@
         {
           "revision": "2026-03",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2026-03-31"
         },
         {
           "revision": "2023-11",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/ptol85b.pdf"
     },
     {
       "code": "SB/01",
@@ -970,13 +1070,15 @@
         {
           "revision": "2025-01",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         },
         {
           "revision": "2025-01",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0006.pdf"
     },
     {
       "code": "SB/07",
@@ -986,13 +1088,15 @@
         {
           "revision": "2007-07",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         },
         {
           "revision": "2007-07",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0007.pdf"
     },
     {
       "code": "SB/08",
@@ -1002,13 +1106,15 @@
         {
           "revision": "2026-03",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         },
         {
           "revision": "2025-01",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0008pc.pdf"
     },
     {
       "code": "SB/08 – Patent Center",
@@ -1033,9 +1139,11 @@
         {
           "revision": "2009-07",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0008a.pdf"
     },
     {
       "code": "SB/08B",
@@ -1049,9 +1157,11 @@
         {
           "revision": "2009-07",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0008b.pdf"
     },
     {
       "code": "SB/08C",
@@ -1061,9 +1171,11 @@
         {
           "revision": "2025-01",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2028-01-31"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0008c.pdf"
     },
     {
       "code": "SB/09",
@@ -1079,7 +1191,8 @@
           "revision": "2025-01",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0009.pdf"
     },
     {
       "code": "SB/101",
@@ -1258,9 +1371,11 @@
         {
           "revision": "2008-12",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2025-09-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0124.pdf"
     },
     {
       "code": "SB/124B",
@@ -1270,9 +1385,11 @@
         {
           "revision": "2008-12",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2025-09-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0124.pdf"
     },
     {
       "code": "SB/125",
@@ -1297,9 +1414,11 @@
         {
           "revision": "2025-11",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2028-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0125.pdf"
     },
     {
       "code": "SB/125B",
@@ -1309,9 +1428,11 @@
         {
           "revision": "2025-11",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2028-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0125.pdf"
     },
     {
       "code": "SB/130",
@@ -1321,13 +1442,15 @@
         {
           "revision": "2019-01",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2024-05-31"
         },
         {
           "revision": "2019-01",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0130.pdf"
     },
     {
       "code": "SB/133",
@@ -1343,7 +1466,8 @@
           "revision": "2023-02",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0133.pdf"
     },
     {
       "code": "SB/134",
@@ -1355,7 +1479,8 @@
           "page": "post-2012",
           "source": "pdf"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0134.pdf"
     },
     {
       "code": "SB/142",
@@ -1367,7 +1492,8 @@
           "page": "post-2012",
           "source": "pdf"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0142.pdf"
     },
     {
       "code": "SB/143",
@@ -1379,7 +1505,8 @@
           "page": "post-2012",
           "source": "pdf"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0143.pdf"
     },
     {
       "code": "SB/15A",
@@ -1395,7 +1522,8 @@
           "revision": "2014-07",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0015a.pdf"
     },
     {
       "code": "SB/15B",
@@ -1411,7 +1539,8 @@
           "revision": "2014-07",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0015b.pdf"
     },
     {
       "code": "SB/16",
@@ -1421,14 +1550,17 @@
         {
           "revision": "2026-03",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         },
         {
           "revision": "2025-01",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0016.pdf"
     },
     {
       "code": "SB/16 – Patent Center",
@@ -1449,13 +1581,15 @@
         {
           "revision": "2025-01",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         },
         {
           "revision": "2025-01",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0017.pdf"
     },
     {
       "code": "SB/17I",
@@ -1465,13 +1599,15 @@
         {
           "revision": "2025-01",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         },
         {
           "revision": "2025-01",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0017i.pdf"
     },
     {
       "code": "SB/2048A",
@@ -1496,13 +1632,15 @@
         {
           "revision": "2009-07",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         },
         {
           "revision": "2009-07",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0021.pdf"
     },
     {
       "code": "SB/22",
@@ -1523,13 +1661,15 @@
         {
           "revision": "2025-11",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-09-30"
         },
         {
           "revision": "2009-07",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0023.pdf"
     },
     {
       "code": "SB/24",
@@ -1583,13 +1723,15 @@
         {
           "revision": "2026-11",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         },
         {
           "revision": "2026-11",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0025a.pdf"
     },
     {
       "code": "SB/25AJRA",
@@ -1599,9 +1741,11 @@
         {
           "revision": "2026-11",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0025ajra.pdf"
     },
     {
       "code": "SB/26",
@@ -1622,13 +1766,15 @@
         {
           "revision": "2026-11",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         },
         {
           "revision": "2026-11",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0026a.pdf"
     },
     {
       "code": "SB/26AJRA",
@@ -1638,9 +1784,11 @@
         {
           "revision": "2026-11",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0026ajra.pdf"
     },
     {
       "code": "SB/28",
@@ -1650,9 +1798,11 @@
         {
           "revision": "2026-03",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-09-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0028pc.pdf"
     },
     {
       "code": "SB/29",
@@ -1662,9 +1812,11 @@
         {
           "revision": "2023-11",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0029.pdf"
     },
     {
       "code": "SB/29A",
@@ -1674,9 +1826,11 @@
         {
           "revision": "2007-07",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0029a.pdf"
     },
     {
       "code": "SB/30",
@@ -1686,9 +1840,11 @@
         {
           "revision": "2023-11",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0030.pdf"
     },
     {
       "code": "SB/30 – Patent Center",
@@ -1709,9 +1865,11 @@
         {
           "revision": "2026-03",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0030pc.pdf"
     },
     {
       "code": "SB/31",
@@ -1754,13 +1912,15 @@
         {
           "revision": "2009-07",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         },
         {
           "revision": "2009-07",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0035.pdf"
     },
     {
       "code": "SB/36",
@@ -1770,13 +1930,15 @@
         {
           "revision": "2023-11",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         },
         {
           "revision": "2009-07",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0036.pdf"
     },
     {
       "code": "SB/37",
@@ -1786,13 +1948,15 @@
         {
           "revision": "2012-07",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         },
         {
           "revision": "2012-07",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0037.pdf"
     },
     {
       "code": "SB/38",
@@ -1802,13 +1966,15 @@
         {
           "revision": "2023-02",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         },
         {
           "revision": "2014-10",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0038.pdf"
     },
     {
       "code": "SB/39",
@@ -1818,13 +1984,15 @@
         {
           "revision": "2015-11",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         },
         {
           "revision": "2015-11",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0039.pdf"
     },
     {
       "code": "SB/42",
@@ -1834,13 +2002,15 @@
         {
           "revision": "2009-07",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         },
         {
           "revision": "2009-07",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0042.pdf"
     },
     {
       "code": "SB/424",
@@ -1861,13 +2031,15 @@
         {
           "revision": "2021-11",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-10-31"
         },
         {
           "revision": "2021-11",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0429.pdf"
     },
     {
       "code": "SB/43",
@@ -1894,7 +2066,8 @@
           "revision": "2015-11",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0439.pdf"
     },
     {
       "code": "SB/43A",
@@ -1904,9 +2077,11 @@
         {
           "revision": "2026-11",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0043a.pdf"
     },
     {
       "code": "SB/43B",
@@ -1916,9 +2091,11 @@
         {
           "revision": "2026-11",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0043b.pdf"
     },
     {
       "code": "SB/44",
@@ -1928,13 +2105,15 @@
         {
           "revision": "2007-09",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2026-03-31"
         },
         {
           "revision": "2007-09",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0044.pdf"
     },
     {
       "code": "SB/445",
@@ -1944,13 +2123,15 @@
         {
           "revision": "2026-08",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         },
         {
           "revision": "2025-01",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0445.pdf"
     },
     {
       "code": "SB/448",
@@ -1962,7 +2143,8 @@
           "page": "post-2012",
           "source": "pdf"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0448.pdf"
     },
     {
       "code": "SB/45",
@@ -1978,7 +2160,8 @@
           "revision": "2022-05",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0045.pdf"
     },
     {
       "code": "SB/451",
@@ -1990,7 +2173,8 @@
           "page": "post-2012",
           "source": "pdf"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0451.pdf"
     },
     {
       "code": "SB/453",
@@ -2002,7 +2186,8 @@
           "page": "post-2012",
           "source": "pdf"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0453.pdf"
     },
     {
       "code": "SB/458",
@@ -2012,9 +2197,11 @@
         {
           "revision": "2026-08",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0458.pdf"
     },
     {
       "code": "SB/459",
@@ -2024,9 +2211,11 @@
         {
           "revision": "2026-08",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0459.pdf"
     },
     {
       "code": "SB/460",
@@ -2038,7 +2227,8 @@
           "page": "post-2012",
           "source": "pdf"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0460.pdf"
     },
     {
       "code": "SB/469",
@@ -2050,7 +2240,8 @@
           "page": "post-2012",
           "source": "pdf"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0469.pdf"
     },
     {
       "code": "SB/47",
@@ -2073,7 +2264,8 @@
           "page": "post-2012",
           "source": "pdf"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0474.pdf"
     },
     {
       "code": "SB/477",
@@ -2085,7 +2277,8 @@
           "page": "post-2012",
           "source": "pdf"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0477.pdf"
     },
     {
       "code": "SB/478",
@@ -2097,7 +2290,8 @@
           "page": "post-2012",
           "source": "pdf"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0478.pdf"
     },
     {
       "code": "SB/479A",
@@ -2107,9 +2301,11 @@
         {
           "revision": "2026-06",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-09-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb479a.pdf"
     },
     {
       "code": "SB/479B",
@@ -2119,9 +2315,11 @@
         {
           "revision": "2026-06",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2026-10-31"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb479b.pdf"
     },
     {
       "code": "SB/51",
@@ -2175,9 +2373,11 @@
         {
           "revision": "2025-01",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2026-03-31"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0056.pdf"
     },
     {
       "code": "SB/57",
@@ -2187,13 +2387,15 @@
         {
           "revision": "2025-11",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         },
         {
           "revision": "2018-01",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0057.pdf"
     },
     {
       "code": "SB/59",
@@ -2203,9 +2405,11 @@
         {
           "revision": "2016-09",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0059.pdf"
     },
     {
       "code": "SB/63",
@@ -2226,13 +2430,15 @@
         {
           "revision": "2026-08",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         },
         {
           "revision": "2025-01",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0064.pdf"
     },
     {
       "code": "SB/64A",
@@ -2242,13 +2448,15 @@
         {
           "revision": "2026-08",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         },
         {
           "revision": "2025-01",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0064a.pdf"
     },
     {
       "code": "SB/64PCT",
@@ -2258,13 +2466,15 @@
         {
           "revision": "2026-08",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         },
         {
           "revision": "2025-01",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0064pct.pdf"
     },
     {
       "code": "SB/66",
@@ -2274,13 +2484,15 @@
         {
           "revision": "2026-08",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         },
         {
           "revision": "2025-01",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0066.pdf"
     },
     {
       "code": "SB/67",
@@ -2301,13 +2513,15 @@
         {
           "revision": "2025-08",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         },
         {
           "revision": "2014-10",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0068.pdf"
     },
     {
       "code": "SB/69",
@@ -2323,7 +2537,8 @@
           "revision": "2015-11",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0069.pdf"
     },
     {
       "code": "SB/80",
@@ -2377,13 +2592,15 @@
         {
           "revision": "2008-12",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2028-11-30"
         },
         {
           "revision": "2008-12",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0081c.pdf"
     },
     {
       "code": "SB/83",
@@ -2404,13 +2621,15 @@
         {
           "revision": "2009-07",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         },
         {
           "revision": "2009-07",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0091.pdf"
     },
     {
       "code": "SB/92",
@@ -2420,13 +2639,15 @@
         {
           "revision": "2023-11",
           "page": "post-2012",
-          "source": "pdf"
+          "source": "pdf",
+          "approvedThrough": "2027-11-30"
         },
         {
           "revision": "2022-05",
           "page": "pre-2012"
         }
-      ]
+      ],
+      "url": "https://www.uspto.gov/sites/default/files/documents/sb0092.pdf"
     },
     {
       "code": "SB/95",

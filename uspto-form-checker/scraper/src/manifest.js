@@ -125,12 +125,12 @@ function mergeWithPrevious(newManifest, previousManifest) {
  * PDF-printed revision when it has one for that code.
  *
  * @param {object} manifest - a built (and validated) manifest; modified in place.
- * @param {Array<{code:string, revision:string, url?:string}>} pdfRevisions
+ * @param {Array<{code:string, revision:string, url?:string, approvedThrough?:string}>} pdfRevisions
  * @returns {object} the same manifest
  */
 function addPdfRevisions(manifest, pdfRevisions) {
   const byCode = new Map(manifest.forms.map((f) => [f.code, f]));
-  for (const { code, revision, url } of pdfRevisions) {
+  for (const { code, revision, url, approvedThrough } of pdfRevisions) {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(revision || "")) continue;
     let entry = byCode.get(code);
     if (!entry) {
@@ -142,9 +142,17 @@ function addPdfRevisions(manifest, pdfRevisions) {
     if (!Array.isArray(entry.listed)) {
       entry.listed = [{ revision: entry.currentRevision, page: "post-2012" }];
     }
-    const same = entry.listed.find((l) => l.revision === revision && l.page === "post-2012");
+    // The served PDF is the pinpoint link for this form (first one wins).
+    if (url && !entry.url) entry.url = url;
+    let same = entry.listed.find((l) => l.revision === revision && l.page === "post-2012");
     if (same) same.source = "pdf";
-    else entry.listed.push({ revision, page: "post-2012", source: "pdf" });
+    else entry.listed.push(same = { revision, page: "post-2012", source: "pdf" });
+    // "Approved for use through" printed on USPTO's current copy: lets the
+    // checker tell a stale copy of the latest form from the fresh one.
+    if (/^\d{4}-\d{2}-\d{2}$/.test(approvedThrough || "") &&
+        (!same.approvedThrough || approvedThrough > same.approvedThrough)) {
+      same.approvedThrough = approvedThrough;
+    }
     entry.listed.sort((a, b) => (a.revision < b.revision ? 1 : a.revision > b.revision ? -1 : 0));
   }
   manifest.forms.sort((a, b) => a.code.localeCompare(b.code));

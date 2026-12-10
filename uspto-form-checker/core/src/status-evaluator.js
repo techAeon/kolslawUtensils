@@ -1,46 +1,28 @@
 /* status-evaluator.js — Kolslaw USPTO Form Status Checker (core)
  *
- * THE decision table (engineering doc §7.3). Implemented exactly; biased to
- * Unknown. Three states only. This module owns ALL user-facing wording so the
- * UI can never drift from the logic.
+ * TRAFFIC LIGHTS (Kieran, 2026-12-10). This module owns ALL user-facing
+ * wording so the UI can never drift from the logic. "Latest" = the newest
+ * revision USPTO currently serves as a PDF (listing source "pdf"), else the
+ * newest listed.
  *
- * | form-identifier | manifest | code in manifest | printed vs listed | state    |
- * |-----------------|----------|------------------|-------------------|----------|
- * | none / low      |    —     |        —         |         —         | unknown  |
- * | high            |   no     |        —         |         —         | unknown  |
- * | high            |   yes    |    not found     |         —         | unknown  |
- * | high            |   yes    |      found       | equals ANY listed | current  |
- * | high            |   yes    |      found       | unlisted, a newer | outdated |
- * |                 |          |                  | one is listed (*) |          |
- * | high            |   yes    |      found       | newer than ALL    | unknown  |
- * | high            |   yes    |      found       |    unparseable    | unknown  |
+ *   state      colour  when
+ *   ---------  ------  -------------------------------------------------------
+ *   current    green   the printed revision is listed (the latest one) and the
+ *                      form's "Approved for use through" date has not passed
+ *                      (or the form prints none)
+ *   attention  yellow  latest revision, approval date passed, and USPTO now
+ *                      serves the same form with a later approval date
+ *              yellow  latest revision, approval date passed, no newer one
+ *              yellow  revision listed only for pre-Sept-16-2012 applications
+ *   outdated   red     an older revision than one USPTO lists (any listing,
+ *                      page date included: SB/08a (01-10) vs 06/2015)
+ *   withdrawn  red X   USPTO lists the code on neither forms page AND the
+ *                      approval date has passed (SB/17P through 11/30/2020)
+ *   unknown    grey    not identified; not listed and not expired; printed
+ *                      newer than anything listed; no list
  *
- * (*) When the manifest has the revision printed on USPTO's current PDF of
- *     this code (listing source "pdf"), "newer" means newer than THAT. The
- *     page's "Updated" date alone is not trusted for a negative verdict then.
- *
- * APPROVAL DATE RULES (Kieran, 2026-12-10; these come BEFORE the table and
- * override the earlier "OMB date never matters" rule):
- *   A. "Approved for use through" date not yet passed -> CURRENT. Decided
- *      from the form alone: no list, no network.
- *   B. Approval date passed AND a newer revision is listed -> OUTDATED.
- *      (Here ANY newer listing counts, including the page's "Updated" date:
- *      SB/08a (01-10), approved through 07/31/2012, is outdated by the
- *      06/2015 listing.)
- *   C. Approval date passed, no newer revision listed, printed revision is
- *      listed -> CURRENT (still USPTO's newest), with a note.
- *   D. Approval date passed, nothing newer known locally -> UNKNOWN until the
- *      live list says otherwise (the glue then fetches it).
- * Forms that print no approval date use the table below.
- *
- * Non-negotiables encoded here (doc §4):
- *  - An old revision date NEVER by itself means outdated. SB/15A (07-14) and
- *    SB/453 (01-21) are current forms.
- *  - The OMB control NUMBER never changes state. The approval DATE does,
- *    only through rules A-D above.
- *  - "Not in the manifest" is Unknown — never "retired"/"withdrawn".
- *  - "Printed newer than listed" is Unknown, guarding against a stale manifest
- *    wrongly flagging a brand-new form.
+ * The OMB control NUMBER never changes the result. An old revision date on
+ * its own never means red (SB/453 (01-21) is current).
  *
  * ES5 only: also runs inside the Acrobat JavaScript interpreter.
  */
@@ -68,11 +50,7 @@
   }
 
   function verdict(state, reasons) {
-    return {
-      state: state,
-      reasons: reasons,
-      tooltip: reasons.join(" ") + " — " + DISCLAIMER
-    };
+    return colour(state, "Grey: " + reasons[0], reasons.slice(1));
   }
 
   /**
@@ -113,145 +91,145 @@
 
     var code = formId.code;
     var expiry = omb && omb.expiryDate ? omb.expiryDate : null;
+    var expired = !!(expiry && expiry < isoDay(today));
+    var printed = formId.revision;
+    var approvalLine = expiry
+      ? "Approved for use through " + usDate(expiry) + (expired ? " (passed)." : " (not passed).")
+      : "No \"Approved for use through\" date found on the form.";
+    var revLine = printed ? "Revision printed on the form: " + revShort(printed) + "." : "No revision found on the form.";
 
-    // Rule A — approval date not yet passed: current, from the form alone.
-    if (expiry && expiry >= isoDay(today)) {
-      var reasonsA = [
-        "Approved for use through " + usDate(expiry) + ", which has not passed, so this " +
-          code + (formId.revision ? " (rev " + formId.revision + ")" : "") + " is current."
-      ];
-      var newerA = (manifest && isUsableManifest(manifest)) ? newestListedAbove(manifest, code, formId.revision) : null;
-      if (newerA) {
-        reasonsA.push("USPTO also lists a newer revision (rev " + newerA + ").");
-      }
-      return verdict("current", reasonsA);
-    }
-
-    // Row 2 — no usable manifest (offline / Reader / fetch failed / invalid).
+    // No list at all (should not happen: the plugin carries one).
     if (!manifest || !isUsableManifest(manifest)) {
-      return verdict("unknown", [
-        "Recognized USPTO form " + code +
-          (expiry ? " (approved for use through " + usDate(expiry) + ", which has passed)" : "") +
-          ", but current-form data is unavailable (offline, or this PDF app cannot fetch it).",
-        "Verify against uspto.gov."
-      ]);
+      return colour("unknown",
+        "Grey: recognized " + code + ", but no USPTO form list was available to compare it with.",
+        [revLine, approvalLine], formsPageLink(code));
     }
 
     var staleNote = staleness(manifest, today);
     var entry = findByCode(manifest, code);
-    if (manifest.builtIn) {
-      staleNote = (staleNote ? staleNote + "; " : "") +
-        "Checked against the form list " + (manifest.localLabel || "built into this plugin") +
-        (manifest.generatedAt ? " (" + String(manifest.generatedAt).slice(0, 10) + ")" : "");
+    var listNote = manifest.builtIn
+      ? "Compared with the USPTO form list " + (manifest.localLabel || "built into this plugin") +
+        (manifest.generatedAt ? " (" + String(manifest.generatedAt).slice(0, 10) + ")" : "") + "."
+      : "Compared with the latest USPTO form list" +
+        (manifest.generatedAt ? " (" + String(manifest.generatedAt).slice(0, 10) + ")" : "") + ".";
+    var data = [revLine, approvalLine];
+    function done(state, headline, extra, url) {
+      var d = data.concat(extra || []);
+      d.push(listNote);
+      if (staleNote) d.push(staleNote.charAt(0).toUpperCase() + staleNote.slice(1) + ".");
+      return colour(state, headline, d, url);
     }
 
-    // Row 3 — code not listed. Unknown, NEVER "retired".
+    // RED X — USPTO no longer lists this form code at all, and its approval
+    // has run out (Kieran, 2026-12-10).
     if (!entry) {
-      return verdict("unknown", [
-        code + " was not found in the USPTO form lists we track" +
-          (staleNote ? " (" + staleNote + ")" : "") + ".",
-        "This does not mean the form is invalid — verify on uspto.gov."
-      ]);
+      if (expired) {
+        return done("withdrawn",
+          "Red X: USPTO no longer offers " + code + ". Its approval has run out and it is not on " +
+            "either USPTO forms page, so it has probably been withdrawn or replaced.",
+          [code + " is not listed on USPTO's forms pages."], FORMS_PAGE);
+      }
+      return done("unknown",
+        "Grey: " + code + " is not in USPTO's form lists, so its status can't be confirmed. " +
+          "That does not mean it is invalid.",
+        [code + " is not listed on USPTO's forms pages."], formsPageLink(code));
     }
 
-    var printed = formId.revision;
     var listings = listingsOf(entry);
-
-    // Row 7 — either side unparseable.
+    var link = entry.url || formsPageLink(code);
     if (!printed || listings.length === 0) {
-      return verdict("unknown", [
-        "Recognized " + code + " but could not compare revisions" +
-          (printed ? "" : " (no revision marker found on the form)") + ".",
-        "Verify against uspto.gov."
-      ]);
+      return done("unknown",
+        "Grey: recognized " + code + ", but its revision could not be compared.", [], link);
     }
 
-    // newest: newest listing overall. newestRef: the newest one we may call
-    // a form OUTDATED against. When we know the revision PRINTED on the PDF
-    // USPTO currently serves (source "pdf"), only those count, because the
-    // page's "Updated" date is not always a printed revision (AIA/123 is
-    // listed 06/2015 but USPTO's own PDF prints 08-12).
-    var match = null;
-    var newest = null;
-    var newestPdf = null;
+    // The latest revision: newest one USPTO currently serves as a PDF when
+    // known, else the newest listed. "Older version" is judged against the
+    // newest listing of any kind (a page date counts: SB/08a (01-10) is
+    // older than the 06/2015 listing).
+    var match = null, newest = null, newestPdf = null;
     for (var i = 0; i < listings.length; i++) {
       var l = listings[i];
       if (compareRevisions(printed, l.revision) === 0 && !match) match = l;
       if (!newest || compareRevisions(l.revision, newest.revision) > 0) newest = l;
       if (l.source === "pdf" && (!newestPdf || compareRevisions(l.revision, newestPdf.revision) > 0)) newestPdf = l;
     }
-    var newestRef = newestPdf || newest;
+    var latest = newestPdf || newest;
+    if (newestPdf && compareRevisions(newest.revision, newestPdf.revision) > 0) {
+      // USPTO's page date and the revision printed on its PDF can differ
+      // (SB/08a: page says 06-15, the PDF prints 07-09).
+      data.push("USPTO's forms page lists " + code + " as revision " + revShort(newest.revision) +
+        "; the PDF it serves prints " + revShort(newestPdf.revision) +
+        (newestPdf.approvedThrough ? ", approved through " + usDate(newestPdf.approvedThrough) : "") + ".");
+    } else {
+      data.push("Latest revision USPTO lists for " + code + ": " + revShort(latest.revision) +
+        (latest.approvedThrough ? ", approved through " + usDate(latest.approvedThrough) : "") + ".");
+    }
 
-    // Rules B-D — approval date has passed.
-    if (expiry) {
-      var passed = "Approved for use through " + usDate(expiry) + ", which has passed";
+    if (!match) {
       if (compareRevisions(printed, newest.revision) < 0) {
-        var reasonsB = [
-          passed + ", and a newer revision of " + code + " is listed on uspto.gov " +
-            "(this form: rev " + printed + "; newest listed: rev " + newest.revision + ").",
-          "Download the current version from uspto.gov before filing."
-        ];
-        if (match && match.page === "pre-2012") {
-          reasonsB.push("This revision is still listed for applications filed BEFORE September 16, 2012.");
-        }
-        if (staleNote) reasonsB.push(staleNote + ".");
-        return verdict("outdated", reasonsB);
+        return done("outdated",
+          "Red: this is an older version of " + code + ". USPTO has a newer revision (" +
+            revShort(newest.revision) + "). Download the current form before filing.", [], link);
       }
-      if (match) {
-        var reasonsC = [
-          passed + ", but rev " + printed + " is still the newest revision USPTO lists for " + code + "."
-        ];
-        if (staleNote) reasonsC.push(staleNote + ".");
-        return verdict("current", reasonsC);
-      }
-      return verdict("unknown", [
-        passed + ", and rev " + printed + " of " + code + " is not in the USPTO form list" +
-          (staleNote ? " (" + staleNote + ")" : "") + ".",
-        "Verify against uspto.gov."
-      ]);
+      return done("unknown",
+        "Grey: this " + code + " (" + revShort(printed) + ") is newer than anything in our USPTO " +
+          "form list, so it can't be confirmed yet.", [], link);
     }
 
-    // Row 4 — printed revision is one USPTO currently lists: current.
-    if (match) {
-      var reasons = [
-        "Current USPTO form (" + code + ", rev " + printed + ")."
-      ];
-      if (match.page === "pre-2012") {
-        reasons.push(
-          "This revision is listed on USPTO's page for applications filed " +
-          "BEFORE September 16, 2012" +
-          (compareRevisions(newest.revision, printed) > 0
-            ? "; a newer revision (rev " + newest.revision + ") is listed for later applications."
-            : ".")
-        );
-      }
-      if (staleNote) reasons.push(staleNote + ".");
-      return verdict("current", reasons);
+    // Listed, but only for applications filed before Sept 16, 2012.
+    if (match.page === "pre-2012" && compareRevisions(latest.revision, printed) > 0) {
+      return done("attention",
+        "Yellow: this " + code + " revision is only for applications filed BEFORE September 16, " +
+          "2012. For later applications use revision " + revShort(latest.revision) + ".", [], link);
     }
 
-    // Row 5 — not a listed revision AND a newer one is listed: outdated.
-    // This is the ONLY path to a negative verdict.
-    if (compareRevisions(printed, newestRef.revision) < 0) {
-      return verdict("outdated", [
-        "A newer revision of " + code + " is listed on uspto.gov " +
-          "(this form: rev " + printed + "; listed: rev " + listedText(listings) + ").",
-        "Download the current version from uspto.gov before filing."
-      ]);
+    // The latest revision (or one USPTO still serves).
+    if (!expired) {
+      return done("current",
+        "Green: this is the current " + code + " and its approval date has not passed.", [], link);
     }
+    if (latest.approvedThrough && latest.approvedThrough > expiry) {
+      return done("attention",
+        "Yellow: this is the latest version of " + code + ", but this copy's approval date has " +
+          "passed. USPTO now serves the same form approved through " + usDate(latest.approvedThrough) +
+          ": download a fresh copy before filing.", [], link);
+    }
+    return done("attention",
+      "Yellow: this is the latest version of " + code + ", but its approval date has passed and " +
+        "USPTO has not issued a newer one yet. It can still be used; check uspto.gov if unsure.",
+      [], link);
+  }
 
-    // Row 6 — printed NEWER than everything listed: our data may be stale.
-    if (newestPdf) {
-      return verdict("unknown", [
-        "This " + code + " (rev " + printed + ") is not a listed revision, but it is " +
-          "newer than the copy USPTO currently serves (rev " + newestPdf.revision + ").",
-        "Verify against uspto.gov."
-      ]);
-    }
-    return verdict("unknown", [
-      "This " + code + " (rev " + printed + ") appears NEWER than the revision " +
-        "in our data (rev " + newest.revision + ") — our data may be out of date.",
-      "Verify against uspto.gov."
-    ]);
+  var FORMS_PAGE = "https://www.uspto.gov/patents/apply/forms";
+
+  /** Forms page scrolled to the form's code (text fragment; Chrome/Edge). */
+  function formsPageLink(code) {
+    return code ? FORMS_PAGE + "#:~:text=" + encodeURIComponent(String(code)) : FORMS_PAGE;
+  }
+
+  /** "2026-03" -> "03-26 (March 2026)". */
+  function revShort(rev) {
+    var m = typeof rev === "string" && rev.match(/^(\d{4})-(\d{2})$/);
+    return m ? m[2] + "-" + m[1].slice(2) + " (" + revisionInWords(rev) + ")" : String(rev);
+  }
+
+  /**
+   * A verdict with a traffic-light state:
+   *   current   green   latest revision, approval date not passed
+   *   attention yellow  latest revision but approval passed, or pre-2012-only
+   *   outdated  red     an older revision than USPTO's latest
+   *   withdrawn red X   USPTO no longer lists the form, approval passed
+   *   unknown   grey    could not decide
+   */
+  function colour(state, headline, data, url) {
+    return {
+      state: state,
+      headline: headline,
+      data: data,
+      url: url || FORMS_PAGE,
+      reasons: [headline].concat(data),
+      tooltip: headline + " " + data.join(" ") + " — " + DISCLAIMER
+    };
   }
 
   /**
@@ -269,7 +247,8 @@
     for (var i = 0; i < src.length; i++) {
       var r = src[i] && src[i].revision;
       if (typeof r === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(r)) {
-        out.push({ revision: r, page: src[i].page, source: src[i].source });
+        out.push({ revision: r, page: src[i].page, source: src[i].source,
+          approvedThrough: src[i].approvedThrough });
       }
     }
     return out;
@@ -319,6 +298,7 @@
   function findByCode(manifest, code) {
     var base = null;
     var listed = [];
+    var url = null;
     for (var i = 0; i < manifest.forms.length; i++) {
       var f = manifest.forms[i];
       if (!f || typeof f.code !== "string") continue;
@@ -327,9 +307,11 @@
       if (c === code || !base) base = f;
       var ls = listingsOf(f);
       for (var j = 0; j < ls.length; j++) listed.push(ls[j]);
+      if (!url && f.url) url = f.url;
     }
     if (!base) return null;
-    return { code: code, title: base.title, currentRevision: base.currentRevision, listed: listed };
+    return { code: code, title: base.title, currentRevision: base.currentRevision, listed: listed,
+      url: base.url || url };
   }
 
   function staleness(manifest, today) {
@@ -359,32 +341,26 @@
     return first === last ? "page " + first : "pages " + first + "-" + last;
   }
 
+  // Higher = better. The toolbar and the popup's overall colour use the worst.
+  var RANK = { withdrawn: 0, outdated: 1, unknown: 2, attention: 3, current: 4 };
+  var COLOUR_WORD = { current: "green", attention: "yellow", outdated: "red",
+    withdrawn: "red X", unknown: "grey" };
+
   /**
-   * Evaluate EVERY form found in a document (identifyForms output), so a
-   * combined PDF gets one line per form instead of a refusal.
-   * @param {object} found - identifyForms() result.
-   * @param {object|null} manifest - live manifest, or the built-in snapshot
-   *        marked {builtIn: true}, or null.
+   * Evaluate EVERY form found in a document (identifyForms output).
+   * @param {object} found - identifyForms() result (after resolveUnreadCodes).
+   * @param {object|null} manifest - a USPTO form list ({builtIn:true} if local).
    * @param {Date} [today]
-   * @param {function(number[]):object} [ombFor] - OMB data for a form's pages
-   *        (tooltip flavour only).
-   * @returns {{state:"current"|"outdated"|"unknown"|"none",
-   *            items: Array<{code:string, pages:number[], printedRevision:string,
-   *                          revision:string|null, verdict:object}>,
-   *            best:string, worst:string, mixed:boolean,
-   *            summary:string, message:string}}
-   *   best/worst are the best and worst item states (the toolbar icon shows
-   *   both halves when they differ, so a mixed PDF with a problem is visible
-   *   at a glance).
-   *   state is the WORST of the items: any outdated -> outdated; all
-   *   current -> current; otherwise unknown. "none" = no USPTO form at all.
+   * @param {function(number[]):object} [ombFor] - parseOmb() of a form's first page.
+   * @returns {{state:string, best:string, worst:string, mixed:boolean,
+   *            items:Array, summary:string, message:string, url:string}}
+   *   state = worst item state (withdrawn < outdated < unknown < attention <
+   *   current), "none" when the PDF holds no USPTO form. url = the USPTO link
+   *   for the worst form (the one to fix first).
    */
   function evaluateDocument(found, manifest, today, ombFor) {
     found = found || { forms: [], unreadablePages: [], mentions: [] };
     var items = [];
-    var lines = [];
-    // Forms whose code is still unknown (resolveUnreadCodes not run, or it
-    // found nothing) are reported as unreadable, never guessed.
     var forms = [];
     var unreadExtra = [];
     for (var u = 0; u < (found.forms || []).length; u++) {
@@ -396,66 +372,70 @@
       var v = evaluate({ code: f.code, revision: f.revision, confidence: "high" },
         ombFor ? ombFor(f.pages) : null, manifest, today);
       items.push({ code: f.code, pages: f.pages, printedRevision: f.printedRevision,
-        revision: f.revision, verdict: v });
-      var words = revisionInWords(f.revision);
-      lines.push(
-        (forms.length > 1 ? (i + 1) + ". " : "") +
-        printedCode(f.code) + " (" + pagesText(f.pages) + ")\n" +
-        (f.codeSource ? "   Form number not readable in this PDF; identified from its " + f.codeSource + ".\n" : "") +
-        "   Revision read from the form: " + (f.printedRevision || "none") +
-        (words ? " = " + words : "") + "\n" +
-        "   " + v.state.toUpperCase() + ": " + v.reasons.join(" ")
-      );
+        revision: f.revision, codeSource: f.codeSource, verdict: v });
     }
-
-    var state;
     var unread = (found.unreadablePages || []).concat(unreadExtra).sort(function (a, b) { return a - b; });
-    if (unread.length) {
-      lines.push(
-        (forms.length ? "Also: " : "") + pagesText(unread) +
-        ": could not read a form number with its revision (the PDF's text may not be " +
-        "extractable). Mentions " + (found.mentions || []).join(", ") +
-        ". Verify against uspto.gov."
-      );
-    }
-    if (!forms.length && !unread.length) {
-      state = "none";
-      lines.push("This document does not appear to be a USPTO form.");
-    } else {
-      var anyOutdated = false, allCurrent = !unread.length;
-      for (var k = 0; k < items.length; k++) {
-        if (items[k].verdict.state === "outdated") anyOutdated = true;
-        if (items[k].verdict.state !== "current") allCurrent = false;
-      }
-      state = anyOutdated ? "outdated" : (allCurrent ? "current" : "unknown");
+
+    if (!items.length && !unread.length) {
+      return { state: "none", best: "none", worst: "none", mixed: false, items: [], summary: "",
+        url: FORMS_PAGE,
+        message: "No USPTO form found in this PDF.\n\n" + DISCLAIMER };
     }
 
-    // Best and worst verdict among the forms, for the split toolbar icon.
-    // RANK: higher = better. "unknown" covers unreadable pages too.
-    var RANK = { outdated: 0, unknown: 1, current: 2 };
-    var best = null, worst = null;
-    for (var b = 0; b < items.length; b++) {
-      var st = items[b].verdict.state;
+    var best = null, worst = null, worstItem = null;
+    for (var k = 0; k < items.length; k++) {
+      var st = items[k].verdict.state;
       if (best === null || RANK[st] > RANK[best]) best = st;
-      if (worst === null || RANK[st] < RANK[worst]) worst = st;
+      if (worst === null || RANK[st] < RANK[worst]) { worst = st; worstItem = items[k]; }
     }
     if (unread.length) {
       if (best === null || RANK.unknown > RANK[best]) best = "unknown";
-      if (worst === null || RANK.unknown < RANK[worst]) worst = "unknown";
+      if (worst === null || RANK.unknown < RANK[worst]) { worst = "unknown"; worstItem = null; }
     }
-    if (state === "none") { best = "none"; worst = "none"; }
 
-    var summary = forms.length > 1
-      ? forms.length + " USPTO forms found"
-      : (forms.length === 1 ? "USPTO form " + printedCode(forms[0].code) : "");
+    // Block per form: headline (the colour in plain words), then the data.
+    function block(it, n) {
+      var lines = [(n ? n + ". " : "") + printedCode(it.code) + ", " + pagesText(it.pages) + " - " +
+        it.verdict.headline];
+      lines.push("   What the checker read:");
+      if (it.codeSource) lines.push("   - Form number not readable in this PDF; identified from its " + it.codeSource + ".");
+      for (var d = 0; d < it.verdict.data.length; d++) lines.push("   - " + it.verdict.data[d]);
+      return lines.join("\n");
+    }
+
+    var parts = [];
+    if (items.length + (unread.length ? 1 : 0) > 1) {
+      var counts = {};
+      for (var c = 0; c < items.length; c++) {
+        var w = COLOUR_WORD[items[c].verdict.state];
+        counts[w] = (counts[w] || 0) + 1;
+      }
+      var bits = [];
+      var order = ["red X", "red", "yellow", "grey", "green"];
+      for (var o = 0; o < order.length; o++) if (counts[order[o]]) bits.push(counts[order[o]] + " " + order[o]);
+      parts.push("This PDF contains " + items.length + " USPTO form" + (items.length === 1 ? "" : "s") +
+        (bits.length ? " (" + bits.join(", ") + ")" : "") +
+        ". The button shows the worst result on the front page and the best on the page behind.");
+    }
+    for (var j = 0; j < items.length; j++) parts.push(block(items[j], items.length > 1 ? j + 1 : 0));
+    if (unread.length) {
+      parts.push((items.length ? "Also, " : "Grey: ") + pagesText(unread) +
+        ": a USPTO form number with its revision could not be read (the PDF's text may not be " +
+        "extractable)." + ((found.mentions || []).length ? " The text mentions " + found.mentions.join(", ") + "." : ""));
+    }
+
+    var summary = items.length > 1
+      ? items.length + " USPTO forms found"
+      : (items.length === 1 ? "USPTO form " + printedCode(items[0].code) : "");
     return {
-      state: state,
+      state: worst,
       best: best,
       worst: worst,
       mixed: best !== worst,
       items: items,
       summary: summary,
-      message: lines.join("\n\n") + "\n\n" + DISCLAIMER
+      url: worstItem ? worstItem.verdict.url : FORMS_PAGE,
+      message: parts.join("\n\n") + "\n\n" + DISCLAIMER
     };
   }
 
@@ -465,6 +445,7 @@
   }
 
   NS.evaluateDocument = evaluateDocument;
+  NS.STATE_RANK = RANK;
   NS.revisionInWords = revisionInWords;
   NS.evaluate = evaluate;
   NS.DISCLAIMER = DISCLAIMER;

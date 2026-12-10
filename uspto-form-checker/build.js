@@ -4,6 +4,7 @@
  *
  *     ../site/uspto-forms/kolslaw-uspto-form-checker.js   (the plugin)
  *     ../site/uspto-forms/install.ps1                     (the installer)
+ *     ../site/uspto-forms/version.json                    (latest version, for update notices)
  *
  * Netlify publishes site/ as https://utensils.kolslaw.com/, so these become
  * https://utensils.kolslaw.com/uspto-forms/<file>. The scheduled scraper
@@ -37,6 +38,7 @@ const FILES = [
   "core/src/omb-parser.js",
   "core/src/form-identifier.js",
   "core/src/status-evaluator.js",
+  "core/src/brand-icons.js",
   "core/src/button-icon.js",
   "glue/glue.js"
 ];
@@ -96,7 +98,9 @@ function sanityCheck(code) {
                    "buttonIcon", "SNAPSHOT_MANIFEST", "DISCLAIMER"]) {
     if (!ns || !ns[k]) throw new Error("bundle broken: KOLSLAW." + k + " missing");
   }
-  if (registered[0] !== "kolslawFormStatusChecker") throw new Error("bundle broken: no toolbar button");
+  if (registered.join() !== "kolslawFormStatusChecker,kolslawUsptoForms,kolslawReportProblem") {
+    throw new Error("bundle broken: expected the check, USPTO forms and Feedback buttons, got " + registered.join());
+  }
   // One real decision through the bundled core, to prove the wiring:
   const v = ns.evaluate(ns.identifyForm("PTO/ SB/ 30 ( 11- 23) RCE"), null,
     { schemaVersion: 1, generatedAt: new Date().toISOString(),
@@ -111,7 +115,10 @@ function sanityCheck(code) {
 
 const outputs = {
   "kolslaw-uspto-form-checker.js": bundle(),
-  "install.ps1": fs.readFileSync(path.join(__dirname, "installer", "install.ps1"), "utf8")
+  "install.ps1": fs.readFileSync(path.join(__dirname, "installer", "install.ps1"), "utf8"),
+  // Read by installed plugins (at most daily, after a click) to say
+  // "a newer version is available".
+  "version.json": JSON.stringify({ version, url: "https://utensils.kolslaw.com/uspto-forms/" }, null, 2) + "\n"
 };
 sanityCheck(outputs["kolslaw-uspto-form-checker.js"]);
 

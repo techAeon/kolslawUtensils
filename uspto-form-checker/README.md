@@ -10,20 +10,38 @@ shares the repo, the CI and the Netlify site, and nothing else.
 > Informational only. This tool does not file anything and does not guarantee
 > form validity. Always confirm the current form against uspto.gov before filing.
 
-**The rules (Kieran, Dec 10 2026).** The "Approved for use through" date
-printed at the top of the form decides first:
+**Traffic lights (Kieran, Dec 10 2026).**
 
-1. Approval date **not yet passed** → **Current**. No list, no network.
-2. Approval date **passed** and a **newer revision is listed** → **Outdated**
-   (e.g. SB/08a (01-10), approved through 07/31/2012).
-3. Approval date passed but it is still the newest listed revision → Current,
-   with a note.
-4. Approval date passed and nothing newer known → **Unknown**, and the plugin
-   asks kolslaw.com for the live list.
+- **Green**: the latest version of the form, and its "Approved for use through"
+  date has not passed.
+- **Yellow**: the latest version, but its approval date has passed (USPTO
+  either serves the same form with a newer date, or has not issued a new one
+  yet); or a revision only for applications filed before Sept 16, 2012.
+- **Red**: an older version than one USPTO lists.
+- **Red X**: no longer used. USPTO lists it on neither forms page and its
+  approval has run out.
+- **Grey**: it looks like a USPTO form (the page carries form wording: OMB
+  box, "Approved for use through", Paperwork Reduction Act) but the checker
+  can't tell which one or which revision.
+- **Grey page with the Kolslaw mark**: no USPTO form in this PDF (a letter or office
+  action that only cites form numbers counts as none). No popup. The Kolslaw
+  mark is never shown with a result: only on the no-form icon and on Feedback.
 
-Forms that print no approval date use the revision table: Outdated only if the
-revision is not one USPTO lists and a newer one is listed. An old revision date
-on its own never means outdated (SB/453 is `(01-21)` and current).
+**Three buttons (v0.6).** *USPTO Form Check* (the traffic light),
+*USPTO forms* (opens the current version of the outdated form when exactly
+one form in the PDF is red, else USPTO's forms page) and *Feedback* (the
+Kolslaw mark in a speech bubble). Their drawn icons come from
+`scripts/make-brand-icons.mjs` (needs Playwright; output committed).
+
+**Update notice.** The build writes `site/uspto-forms/version.json`. After a
+click, at most once a day, the plugin reads it and, if newer, says so in the
+popup and the button tooltip.
+
+The popup explains the colour in plain words first, then lists what the
+checker read (revision, approval date, latest USPTO revision), then asks Yes/No
+(one window, never a second popup) whether to open uspto.gov at the same
+place the USPTO forms button goes. An old revision
+date on its own never means red (SB/453 is `(01-21)` and current).
 
 **Local first.** The plugin checks against the newest list it already has: the
 one saved on this computer by its last download (Acrobat's persistent store),
@@ -54,9 +72,13 @@ a USPTO-style file name (`aia0001.pdf`). The popup says which.
 
 **The button shows the verdict.** The toolbar button colours itself for the
 document in focus (local list only, no popup, no network), and again after a
-click: green (current), red (outdated), amber (recognized but undecided) or
-grey (no USPTO form). If the forms in a mixed PDF got different verdicts, the disc is
-split: left = best, right = worst. The label says the same in words.
+click. The icon is a form page with a USPTO badge (Kieran, Dec 10 2026):
+green page + check, yellow page + clock, red page + X, red crossed-out page
+(no longer used), grey page + ? (unknown), grey page + Kolslaw mark (no USPTO
+form). If the forms in a mixed PDF got different verdicts, the worst result's
+page sits in front of the best one's. The label says the same in words. At
+Acrobat's fixed 20x20 px the badge runs the full width in a 3x5 pixel font so
+"USPTO" stays legible.
 
 **Built-in list.** The plugin carries a snapshot of USPTO's form list
 (`data/manifest-snapshot.json`, embedded at build time), so it works with no

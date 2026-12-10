@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>USPTO Form Status Checker &mdash; Kolslaw Utensils</title>
-  <meta name="description" content="A free Acrobat and PDF-XChange plugin that checks whether a USPTO form is a revision USPTO currently lists.">
+  <meta name="description" content="A free Acrobat and PDF-XChange plugin that shows, like a traffic light, whether the USPTO forms in a PDF are current.">
   <meta name="theme-color" content="#2d5a1b">
   <link rel="icon" href="/assets/brand/png/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -32,14 +32,25 @@
 
   <main>
 
+<style>
+  .light { width: 22px; height: 22px; vertical-align: -5px; flex: none; }
+  .legend .light { width: 34px; height: 34px; vertical-align: -11px; }
+  .legend { width: 100%; border-collapse: collapse; margin: 0 0 1.5rem; font-size: 14.5px; }
+  .legend td { padding: 0.65rem 0.75rem; border-bottom: 1px solid var(--rule); vertical-align: top; color: var(--slate); line-height: 1.6; }
+  .legend td:first-child { width: 150px; white-space: nowrap; color: var(--ink); font-weight: 500; }
+  .legend td:first-child .light, .legend td:first-child img { margin-right: 0.5rem; }
+  .btn-icon, .legend img { display: inline-block; width: 22px; height: 22px; vertical-align: -5px; margin-right: 0.4rem; }
+  .prose code { font-size: 13.5px; background: var(--mist); padding: 0.1rem 0.35rem; border-radius: 3px; overflow-wrap: anywhere; }
+</style>
+
 <section class="page-header">
   <div class="container">
-    <p class="hero-eyebrow">Install &middot; Acrobat and PDF-XChange</p>
+    <p class="hero-eyebrow">A Kolslaw Utensil &middot; Acrobat and PDF-XChange</p>
     <h1>USPTO Form <em>Status Checker.</em></h1>
-    <p class="lead">A free plugin for Adobe Acrobat and PDF-XChange Editor that tells you whether the USPTO form you have open is a revision USPTO currently lists.</p>
+    <p class="lead">A free plugin for Adobe Acrobat and PDF-XChange Editor. Open a PDF and a toolbar button turns green, yellow or red, like a traffic light, to show whether the USPTO forms in it are current.</p>
     <div class="download-row" style="margin-top:2rem">
       <a class="btn btn-primary" href="/uspto-forms/kolslaw-uspto-form-checker.js" download>Download the plugin</a>
-      <a class="btn btn-outline" href="/uspto-forms/install.ps1" download>Download the installer</a>
+      <a class="btn btn-outline" href="/uspto-forms/install.ps1" download>Windows installer (optional)</a>
     </div>
   </div>
 </section>
@@ -47,17 +58,57 @@
   <div class="container">
     <div class="prose" style="padding:0">
       <div class="notice">Informational only. The checker does not file anything and does not guarantee form validity. Always confirm the current form on uspto.gov before filing.</div>
+
+      <h2>Three buttons</h2>
+      <ul>
+        <li><img class="btn-icon" src="/uspto-forms/img/button-current.svg" alt=""><strong>USPTO Form Check</strong> shows the result for the PDF in front of you as soon as you switch to it. Click it for a plain-language explanation.</li>
+        <li><img class="btn-icon" src="/uspto-forms/img/button-uspto.svg" alt=""><strong>USPTO forms</strong> opens uspto.gov. If exactly one form in the PDF is outdated, it opens the current version of that form. Otherwise it opens USPTO&rsquo;s patent forms page.</li>
+        <li><img class="btn-icon" src="/uspto-forms/img/button-feedback.svg" alt=""><strong>Feedback</strong> opens our feedback page, to report a problem or suggest an improvement. Nothing from your PDF is sent.</li>
+      </ul>
+
+      <h2>What the colours mean</h2>
+      <table class="legend">
+        <tr><td><img class="light" src="/uspto-forms/img/button-current.svg" alt="">Green</td><td>The latest version of the form, and its &ldquo;Approved for use through&rdquo; date has not passed.</td></tr>
+        <tr><td><img class="light" src="/uspto-forms/img/button-attention.svg" alt="">Yellow</td><td>The latest version, but the approval date printed on your copy has passed. Either USPTO now serves the same form with a later date (download a fresh copy), or USPTO has not issued a newer one yet (it can still be used; check uspto.gov if unsure).</td></tr>
+        <tr><td><img class="light" src="/uspto-forms/img/button-outdated.svg" alt="">Red</td><td>An older version. USPTO has a newer revision of this form: download it before filing.</td></tr>
+        <tr><td><img class="light" src="/uspto-forms/img/button-withdrawn.svg" alt="">Red X</td><td>The form is no longer used. Its approval has run out and USPTO no longer lists it.</td></tr>
+        <tr><td><img class="light" src="/uspto-forms/img/button-unknown.svg" alt="">Grey</td><td>It looks like a USPTO form, but the checker can&rsquo;t tell which one or which revision. For example, the form number is there but no revision can be read.</td></tr>
+        <tr><td><img class="light" src="/uspto-forms/img/button-mixed.svg" alt="">Mixed</td><td>The PDF holds several forms with different results. The page in front shows the worst result; the page behind it, the best.</td></tr>
+        <tr><td><img class="light" src="/uspto-forms/img/button-none.svg" alt="">No form</td><td>A grey page with the Kolslaw mark: no USPTO form in this PDF, or no PDF open. Nothing to check, so nothing pops up.</td></tr>
+      </table>
+      <p>Clicking the button opens one window. It says what the colour means in plain words, then lists what the checker read from each form: the revision printed on it (for example 03-26, March 2026), its approval date and USPTO&rsquo;s latest revision. It then asks whether to open the form on uspto.gov. Yes opens your browser; No just closes the window.</p>
+
       <h2>Install on Windows</h2>
       <ol>
-        <li>Download <strong>kolslaw-uspto-form-checker.js</strong> and <strong>install.ps1</strong> above into the same folder.</li>
-        <li>In that folder, run <strong>powershell -ExecutionPolicy Bypass -File install.ps1</strong>. It installs for your Windows user in Acrobat and PDF-XChange Editor.</li>
-        <li>Restart your PDF app and look for the <strong>USPTO Form Check</strong> button.</li>
+        <li>Download the plugin above.</li>
+        <li>Close Acrobat and PDF-XChange Editor.</li>
+        <li>Copy <strong>kolslaw-uspto-form-checker.js</strong> into your app&rsquo;s JavaScripts folder. Paste the path into the File Explorer address bar to open it, and create the JavaScripts folder if it isn&rsquo;t there:
+          <ul>
+            <li>Acrobat: <code>%APPDATA%\Adobe\Acrobat\Privileged\DC\JavaScripts</code></li>
+            <li>PDF-XChange Editor 11 or later: <code>%APPDATA%\PDF-XChange\PDF Editor\JavaScripts</code></li>
+            <li>PDF-XChange Editor 10: <code>%APPDATA%\Tracker Software\PDF Editor\JavaScripts</code></li>
+          </ul>
+        </li>
+        <li>Open your PDF app. The three buttons appear with the add-on tools.</li>
       </ol>
-      <h2>How to read the result</h2>
-      <p>An old revision date does not make a form outdated. The checker reports <strong>Outdated</strong> only when your revision is not one USPTO lists for that form and USPTO lists a newer one. Anything ambiguous is reported as <strong>Unknown</strong>, on purpose.</p>
-      <p>USPTO keeps a second forms page for applications filed before September 16, 2012, which lists older revisions of many of the same forms. A form counts as current if it matches either page, and the result says which page it matched.</p>
+      <p><strong>Or use the installer</strong>, which finds the folders for you. Download both files above into one folder, then in that folder run <code>powershell -ExecutionPolicy Bypass -File install.ps1</code>. It only copies the plugin into the folders listed above, for your Windows user.</p>
+
+      <h2>Install on a Mac (Acrobat)</h2>
+      <ol>
+        <li>Download the plugin above and quit Acrobat.</li>
+        <li>In Finder, choose Go &gt; Go to Folder and enter <code>~/Library/Application Support/Adobe/Acrobat/DC/JavaScripts</code>. Create the JavaScripts folder if it isn&rsquo;t there.</li>
+        <li>Copy <strong>kolslaw-uspto-form-checker.js</strong> into it and open Acrobat.</li>
+      </ol>
+      <p>If the buttons don&rsquo;t appear, open Acrobat&rsquo;s JavaScript console (Cmd+J), type <code>app.getPath("user", "javascript")</code> and press Enter. It shows the folder your Acrobat reads. PDF-XChange Editor is Windows only.</p>
+
+      <h2>Updates</h2>
+      <p>When a newer version is out, the checker says so in its window and in the button&rsquo;s tooltip. Download the plugin again, replace the old file in the same folder, and restart your PDF app.</p>
+
+      <h2>Privacy</h2>
+      <p>Your PDFs never leave your computer. The checker reads the form number and dates locally and compares them with a list of USPTO forms built into the plugin. Now and then it downloads a fresh copy of that list, and at most once a day a one-line version number, from utensils.kolslaw.com. That list is kept up to date from uspto.gov.</p>
+
       <h2>Remove it</h2>
-      <p>Run the installer again with <strong>-Uninstall</strong>.</p>
+      <p>Delete <strong>kolslaw-uspto-form-checker.js</strong> from the folder above, or run the installer again with <strong>-Uninstall</strong>.</p>
     </div>
   </div>
 </section>

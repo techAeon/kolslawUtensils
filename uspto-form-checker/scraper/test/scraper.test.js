@@ -308,3 +308,13 @@ test("addPdfRevisions: printed PDF revisions become 'pdf' listings; PDF-only cod
   const { vanished } = mergeWithPrevious(next, m);
   assert.deepEqual(vanished, []);
 });
+
+test("addPdfRevisions keeps the PDF link and the served copy's approval date", () => {
+  const { addPdfRevisions } = require("../src/manifest.js");
+  const m = { schemaVersion: 1, generatedAt: new Date().toISOString(), sources: ["x"], forms: [
+    { code: "SB/21", title: "Transmittal", currentRevision: "2009-07", listed: [{ revision: "2009-07", page: "post-2012" }] }] };
+  addPdfRevisions(m, [{ code: "SB/21", revision: "2009-07", url: "https://x/sb0021.pdf", approvedThrough: "2027-11-30" }]);
+  assert.deepEqual(validateManifest(m), []);
+  assert.equal(m.forms[0].url, "https://x/sb0021.pdf");
+  assert.deepEqual(m.forms[0].listed, [{ revision: "2009-07", page: "post-2012", source: "pdf", approvedThrough: "2027-11-30" }]);
+});

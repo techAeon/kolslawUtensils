@@ -35,6 +35,12 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+if (-not $Silent) {
+  Write-Host ""
+  Write-Host "Kolslaw USPTO Form Status Checker" -ForegroundColor Green
+  Write-Host "A Kolslaw Utensil - https://utensils.kolslaw.com/uspto-forms/"
+  Write-Host ""
+}
 $scriptName = "kolslaw-uspto-form-checker.js"
 # The plugin file sits next to this script when downloaded from
 # utensils.kolslaw.com/uspto-forms/, and in ..\..\site\uspto-forms\ in the repo.
@@ -83,11 +89,12 @@ foreach ($dir in $candidates) {
 }
 
 if ($installed.Count -eq 0) {
-  Write-Host "No Acrobat or PDF-XchangeEditor JavaScripts locations were found." -ForegroundColor Yellow
+  Write-Host "No Acrobat or PDF-XChange Editor JavaScripts locations were found." -ForegroundColor Yellow
   Write-Host "Manual install: copy $scriptName into your app's JavaScripts folder:"
   Write-Host "  Acrobat:      %APPDATA%\Adobe\Acrobat\Privileged\DC\JavaScripts"
   Write-Host "  PDF-XChange:  %APPDATA%\PDF-XChange\PDF Editor\JavaScripts   (v11 and later)"
   Write-Host "               %APPDATA%\Tracker Software\PDF Editor\JavaScripts (v10)"
+  Write-Host "Step-by-step help: https://utensils.kolslaw.com/uspto-forms/"
   exit 1
 }
 
@@ -95,5 +102,6 @@ $installed | ForEach-Object { Write-Host $_ }
 if (-not $Silent) {
   Write-Host ""
   Write-Host "Done. Restart Acrobat / PDF-XChange Editor to load the checker." -ForegroundColor Green
-  Write-Host "A 'USPTO Form Check' button will appear in the Add-on / Plug-in tools."
+  Write-Host "Three buttons will appear in the Add-on / Plug-in tools: USPTO Form Check, USPTO forms and Feedback."
+  Write-Host "Help, updates and the colour guide: https://utensils.kolslaw.com/uspto-forms/"
 }
