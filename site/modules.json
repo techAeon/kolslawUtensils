@@ -4,7 +4,7 @@
     {"key": "suite", "file": "manifest.xml", "name": "Kolslaw Utensils v2.3", "group": "Kolslaw v2.3",
      "id": "57746133-6bf8-45cf-9c32-4ca32e92740e", "previewId": "d323525b-ca46-42c0-8d61-20a0fda23680",
      "controls": "all"},
-    {"key": "tc-converter", "file": "manifests/tc-converter.xml", "name": "Kolslaw TC Converter", "group": "TC Converter",
+    {"key": "tc-converter", "file": "manifests/tc-converter.xml", "name": "Kolslaw TC Converter", "group": "TC Converter", "icon": "tcapp",
      "id": "ac02ec34-b4cc-4834-b88a-bb13b5fdcb2c", "previewId": "60e17a8a-3dd9-44dd-b055-6bae9ed0309e",
      "controls": ["ConvertChangesV2", "ConvertMenu23", "CopyMarkdownV2", "CheckStatusesV3", "ClaimStatusV3", "ConverterPaneV3"]},
     {"key": "claim-inspector", "file": "manifests/claim-inspector.xml", "name": "Kolslaw Claim Inspector", "group": "Claim Inspector",

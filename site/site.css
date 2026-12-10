@@ -26,7 +26,7 @@
 /* ---- Reset ---- */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { font-size: 16px; -webkit-font-smoothing: antialiased; scroll-behavior: smooth; }
-body { font-family: var(--font-sans); font-weight: 300; color: var(--ink); background: var(--base); line-height: 1.75; }
+body { font-family: var(--font-sans); font-weight: 400; color: var(--ink); background: var(--base); line-height: 1.75; }
 img { display: block; max-width: 100%; }
 a { color: inherit; }
 ul { list-style: none; }
@@ -73,7 +73,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .hero h1 { font-family: var(--font-serif); font-size: clamp(38px, 5vw, 56px); font-weight: 300; line-height: 1.1; letter-spacing: -0.01em; margin-bottom: 1.5rem; max-width: 580px; }
 .hero h1 em { font-style: italic; color: var(--green); }
 
-.hero-body { font-size: 17px; font-weight: 300; color: var(--slate); line-height: 1.8; max-width: 480px; margin-bottom: 2.5rem; }
+.hero-body { font-size: 17px; font-weight: 400; color: var(--slate); line-height: 1.8; max-width: 480px; margin-bottom: 2.5rem; }
 
 .hero-actions { display: flex; gap: 1rem; flex-wrap: wrap; }
 
@@ -99,13 +99,13 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .practice-cell:last-child { border-right: none; }
 .practice-num { font-family: var(--font-serif); font-size: 36px; font-weight: 300; color: var(--green-mid); opacity: 0.65; line-height: 1; margin-bottom: 0.5rem; }
 .practice-cell h3 { font-family: var(--font-serif); font-size: 20px; font-weight: 400; color: var(--ink); margin-bottom: 0.5rem; }
-.practice-cell p { font-size: 13.5px; color: var(--slate); line-height: 1.65; font-weight: 300; }
+.practice-cell p { font-size: 13.5px; color: var(--slate); line-height: 1.65; font-weight: 400; }
 
 /* ---- About split ---- */
 .about-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4rem; align-items: start; }
 .about-grid h2 { font-family: var(--font-serif); font-size: clamp(26px, 3vw, 36px); font-weight: 300; line-height: 1.2; letter-spacing: -0.01em; margin-bottom: 1.25rem; }
 .about-grid h2 em { font-style: italic; color: var(--green); }
-.about-body { font-size: 15px; color: var(--slate); font-weight: 300; line-height: 1.8; }
+.about-body { font-size: 15px; color: var(--slate); font-weight: 400; line-height: 1.8; }
 .about-body p + p { margin-top: 1rem; }
 
 .cred-table { width: 100%; border: 1px solid var(--rule); border-radius: var(--radius); overflow: hidden; border-collapse: collapse; font-size: 13px; }
@@ -114,10 +114,10 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .cred-table tr:nth-child(even) td { background: var(--mist); }
 .cred-table td { padding: 0.75rem 1rem; vertical-align: top; }
 .cred-table td:first-child { font-size: 10px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: var(--green-mid); white-space: nowrap; width: 38%; }
-.cred-table td:last-child { color: var(--slate); font-weight: 300; }
+.cred-table td:last-child { color: var(--slate); font-weight: 400; }
 
 /* ---- Tools grid ---- */
-.tools-intro { font-size: 16px; color: var(--slate); font-weight: 300; line-height: 1.8; max-width: 540px; margin-bottom: 2.5rem; }
+.tools-intro { font-size: 16px; color: var(--slate); font-weight: 400; line-height: 1.8; max-width: 540px; margin-bottom: 2.5rem; }
 .tools-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
 .tool-card { border: 1px solid var(--rule); border-radius: var(--radius); padding: 1.5rem; background: var(--base); transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s; }
 .tool-card:hover { border-color: var(--green-mid); transform: translateY(-3px); box-shadow: 0 14px 28px -18px rgba(45, 90, 27, 0.35); }
@@ -129,25 +129,25 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .tool-pill.soon { background: var(--warm); color: var(--slate); }
 .tool-pill.road { background: var(--mist); color: #999; }
 .tool-card h3 { font-family: var(--font-serif); font-size: 19px; font-weight: 400; color: var(--ink); margin-bottom: 0.4rem; }
-.tool-card p { font-size: 13px; color: var(--slate); line-height: 1.6; font-weight: 300; margin-bottom: 0.75rem; }
+.tool-card p { font-size: 13px; color: var(--slate); line-height: 1.6; font-weight: 400; margin-bottom: 0.75rem; }
 .tool-meta { font-size: 11px; color: var(--green-mid); font-weight: 400; letter-spacing: 0.04em; border-top: 1px solid var(--rule); padding-top: 0.75rem; }
 
 /* ---- Page header (inner pages) ---- */
 .page-header { padding: 4rem 0 3rem; border-bottom: 1px solid var(--rule); }
 .page-header h1 { font-family: var(--font-serif); font-size: clamp(32px, 4vw, 48px); font-weight: 300; line-height: 1.15; letter-spacing: -0.01em; margin-bottom: 1rem; }
 .page-header h1 em { font-style: italic; color: var(--green); }
-.page-header .lead { font-size: 17px; color: var(--slate); font-weight: 300; line-height: 1.8; max-width: 520px; }
+.page-header .lead { font-size: 17px; color: var(--slate); font-weight: 400; line-height: 1.8; max-width: 520px; }
 
 /* ---- Prose content ---- */
 .prose { padding: 3rem 0; max-width: 640px; }
-.prose p { font-size: 15px; color: var(--slate); font-weight: 300; line-height: 1.8; margin-bottom: 1.25rem; }
+.prose p { font-size: 15px; color: var(--slate); font-weight: 400; line-height: 1.8; margin-bottom: 1.25rem; }
 .prose h2 { font-family: var(--font-serif); font-size: 24px; font-weight: 400; color: var(--ink); margin: 2.5rem 0 0.75rem; }
 .prose ul { margin: 0 0 1.25rem 1.25rem; list-style: disc; }
-.prose ul li { font-size: 15px; color: var(--slate); font-weight: 300; line-height: 1.8; margin-bottom: 0.25rem; }
+.prose ul li { font-size: 15px; color: var(--slate); font-weight: 400; line-height: 1.8; margin-bottom: 0.25rem; }
 .prose a { color: var(--green); text-decoration: underline; text-underline-offset: 2px; }
 
 /* ---- Notice box ---- */
-.notice { background: var(--green-light); border-left: 3px solid var(--green-mid); border-radius: 0 var(--radius) var(--radius) 0; padding: 1rem 1.25rem; font-size: 13.5px; color: var(--slate); line-height: 1.65; margin-bottom: 2rem; font-weight: 300; }
+.notice { background: var(--green-light); border-left: 3px solid var(--green-mid); border-radius: 0 var(--radius) var(--radius) 0; padding: 1rem 1.25rem; font-size: 13.5px; color: var(--slate); line-height: 1.65; margin-bottom: 2rem; font-weight: 400; }
 .notice h3 { font-family: var(--font-serif); font-size: 19px; font-weight: 400; color: var(--ink); margin-bottom: 0.4rem; }
 .notice a { color: var(--green); text-decoration: underline; text-underline-offset: 2px; }
 .hero-note { max-width: 560px; position: relative; z-index: 1; }
@@ -156,7 +156,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .about-steps { border: 1px solid var(--rule); border-radius: var(--radius); background: var(--base); padding: 1.75rem; }
 .about-steps h3 { font-family: var(--font-serif); font-size: 20px; font-weight: 400; color: var(--ink); margin-bottom: 1rem; }
 .about-steps ol { list-style: none; counter-reset: steps; }
-.about-steps li { counter-increment: steps; position: relative; padding-left: 2.4rem; font-size: 13.5px; color: var(--slate); font-weight: 300; line-height: 1.65; margin-bottom: 1rem; }
+.about-steps li { counter-increment: steps; position: relative; padding-left: 2.4rem; font-size: 13.5px; color: var(--slate); font-weight: 400; line-height: 1.65; margin-bottom: 1rem; }
 .about-steps li:last-child { margin-bottom: 0; }
 .about-steps li::before { content: counter(steps); position: absolute; left: 0; top: 0.1rem; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--green-light); color: var(--green-mid); font-size: 11px; font-weight: 500; display: flex; align-items: center; justify-content: center; }
 .about-steps strong { font-weight: 500; color: var(--ink); }
@@ -166,17 +166,17 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .form-wrap { display: flex; flex-direction: column; gap: 1.25rem; }
 .field { display: flex; flex-direction: column; gap: 0.35rem; }
 .field label { font-size: 11px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: var(--green-mid); }
-.field input, .field select, .field textarea { font-family: var(--font-sans); font-size: 14px; font-weight: 300; color: var(--ink); background: #fff; border: 1px solid var(--rule-warm); border-radius: var(--radius); padding: 0.65rem 0.85rem; width: 100%; outline: none; transition: border-color 0.15s; }
+.field input, .field select, .field textarea { font-family: var(--font-sans); font-size: 14px; font-weight: 400; color: var(--ink); background: #fff; border: 1px solid var(--rule-warm); border-radius: var(--radius); padding: 0.65rem 0.85rem; width: 100%; outline: none; transition: border-color 0.15s; }
 .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--green-mid); }
 .field textarea { resize: vertical; min-height: 90px; }
 .field select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%233b6d11' d='M6 8L1 3h10z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 0.75rem center; padding-right: 2rem; }
 
 .checkbox-field { display: flex; gap: 0.75rem; align-items: flex-start; }
 .checkbox-field input[type="checkbox"] { margin-top: 3px; accent-color: var(--green); flex-shrink: 0; width: 15px; height: 15px; cursor: pointer; }
-.checkbox-field label { font-size: 12.5px; color: var(--slate); font-weight: 300; line-height: 1.6; cursor: pointer; }
+.checkbox-field label { font-size: 12.5px; color: var(--slate); font-weight: 400; line-height: 1.6; cursor: pointer; }
 
-.form-disclaimer { font-size: 12px; color: #999; line-height: 1.65; font-weight: 300; margin-top: 0.5rem; }
-.contact-sidebar { font-size: 14px; color: var(--slate); font-weight: 300; line-height: 1.8; }
+.form-disclaimer { font-size: 12px; color: #999; line-height: 1.65; font-weight: 400; margin-top: 0.5rem; }
+.contact-sidebar { font-size: 14px; color: var(--slate); font-weight: 400; line-height: 1.8; }
 .contact-sidebar h2 { font-family: var(--font-serif); font-size: 22px; font-weight: 400; color: var(--ink); margin-bottom: 1rem; }
 .contact-sidebar p { margin-bottom: 1rem; }
 .contact-sidebar a { color: var(--green); text-decoration: none; }
@@ -191,13 +191,13 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .footer-nav { display: flex; gap: 2rem; flex-wrap: wrap; }
 .footer-nav a { font-size: 11px; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; color: #aaa; text-decoration: none; transition: color 0.15s; }
 .footer-nav a:hover { color: var(--green); }
-.footer-micro { font-size: 11.5px; color: #bbb; font-weight: 300; line-height: 1.7; }
+.footer-micro { font-size: 11.5px; color: #bbb; font-weight: 400; line-height: 1.7; }
 
 /* ---- Utensils page hero ---- */
 .utensils-hero { padding: 4rem 0 3rem; border-bottom: 1px solid var(--rule); }
 .utensils-hero h1 { font-family: var(--font-serif); font-size: clamp(32px, 4vw, 48px); font-weight: 300; line-height: 1.15; margin-bottom: 1rem; }
 .utensils-hero h1 em { font-style: italic; color: var(--green); }
-.utensils-hero .lead { font-size: 17px; color: var(--slate); font-weight: 300; line-height: 1.8; max-width: 540px; margin-bottom: 1.5rem; }
+.utensils-hero .lead { font-size: 17px; color: var(--slate); font-weight: 400; line-height: 1.8; max-width: 540px; margin-bottom: 1.5rem; }
 .utensils-tag { font-size: 11px; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; color: var(--green-mid); display: flex; align-items: center; gap: 8px; }
 .utensils-tag::before { content: ''; width: 20px; height: 1px; background: var(--green-mid); }
 
@@ -235,7 +235,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 
 /* Install page */
 .prose ol { margin: 0 0 1.25rem 1.25rem; }
-.prose ol li { font-size: 15px; color: var(--slate); font-weight: 300; line-height: 1.8; margin-bottom: 0.5rem; padding-left: 0.25rem; }
+.prose ol li { font-size: 15px; color: var(--slate); font-weight: 400; line-height: 1.8; margin-bottom: 0.5rem; padding-left: 0.25rem; }
 .prose strong { font-weight: 500; color: var(--ink); }
 .prose h2:first-child { margin-top: 0; }
 .download-row { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
@@ -270,7 +270,7 @@ a.tool-card { display: block; text-decoration: none; color: inherit; }
 .feedback-form textarea, .feedback-form input[type=email], .feedback-form input[type=text] { width: 100%; font: inherit; font-size: 15px; padding: 0.6rem 0.75rem; border: 1px solid var(--rule); border-radius: var(--radius); background: #fff; }
 .feedback-kind { border: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
 .feedback-kind legend { font-size: 14px; margin-bottom: 0.5rem; }
-.feedback-form .optional { color: var(--slate); font-weight: 300; }
+.feedback-form .optional { color: var(--slate); font-weight: 400; }
 .feedback-form details summary { cursor: pointer; font-size: 14px; }
 .feedback-warning { font-size: 13px; background: #fdf1ef; border-left: 3px solid #c66058; padding: 0.6rem 0.8rem; margin: 0.5rem 0; }
 .feedback-diagnostics pre { white-space: pre-wrap; font-size: 12px; background: var(--green-light); padding: 0.75rem; border-radius: var(--radius); margin: 0.5rem 0; }
