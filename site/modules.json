@@ -1,10 +1,11 @@
 {
-  "_comment": "One manifest per entry. controls lists the ribbon control ids from manifest.template.xml; \"all\" keeps every control. Entries with no controls are planned and not built yet.",
+  "_comment": "One manifest per entry. home is the page Word opens by default (word/tools.html if not set). controls lists the ribbon control ids from manifest.template.xml; \"all\" keeps every control. Entries with no controls are planned and not built yet.",
   "modules": [
     {"key": "suite", "file": "manifest.xml", "name": "Kolslaw Utensils v2.3", "group": "Kolslaw v2.3",
      "id": "57746133-6bf8-45cf-9c32-4ca32e92740e", "previewId": "d323525b-ca46-42c0-8d61-20a0fda23680",
      "controls": "all"},
-    {"key": "tc-converter", "file": "manifests/tc-converter.xml", "name": "Kolslaw TC Converter", "group": "TC Converter", "icon": "tcapp",
+    {"key": "tc-converter", "file": "manifests/tc-converter.xml", "name": "Patent Claim Amendment Converter", "group": "TC Converter", "icon": "tcapp", "home": "converter.html",
+     "description": "Convert Word tracked changes to USPTO amendment markup and back, check claim status labels under 37 CFR 1.121(c), write the claim status paragraph, and push a clean claim set to a new document.",
      "id": "ac02ec34-b4cc-4834-b88a-bb13b5fdcb2c", "previewId": "60e17a8a-3dd9-44dd-b055-6bae9ed0309e",
      "controls": ["ConvertChangesV2", "ConvertMenu23", "CopyMarkdownV2", "CheckStatusesV3", "ClaimStatusV3", "ConverterPaneV3"]},
     {"key": "claim-inspector", "file": "manifests/claim-inspector.xml", "name": "Kolslaw Claim Inspector", "group": "Claim Inspector",
@@ -12,6 +13,7 @@
      "controls": ["ClaimToolsV2"]},
     {"key": "snippets", "file": "manifests/snippets.xml", "name": "Kolslaw Snippet Inserter", "group": "Snippets",
      "id": "a77a4404-ff18-49b2-bbb9-d31a5a66d999", "previewId": "f2473a9e-6acb-4368-a392-ace588fbe547",
+     "home": "snippets.html",
      "description": "Insert snippets from your own Word files or your team's library, with formatting kept and placeholders filled in.",
      "controls": ["SnippetsPaneV3"]},
     {"key": "drafting", "name": "Kolslaw Drafting", "group": "Drafting", "controls": []},

@@ -38,11 +38,12 @@ export function renderManifest(template, module, {origin, preview}) {
     const missing = module.controls.filter(id => !found.has(id));
     if (missing.length) throw new Error(module.key + " lists unknown controls: " + missing.join(", "));
   }
-  // A module with its own app icon swaps the Kolslaw mark (icon-16/32/80.png) for word/icon-<icon>-*.png.
-  if (module.icon) xml = xml.replace(/\/word\/icon-(16|32|80)\.png/g, `/word/icon-${module.icon}-$1.png`);
+  // A module with its own app icon swaps the Kolslaw mark (icon-16/32/64/80.png) for word/icon-<icon>-*.png.
+  if (module.icon) xml = xml.replace(/\/word\/icon-(16|32|64|80)\.png/g, `/word/icon-${module.icon}-$1.png`);
   return xml.replaceAll("{{ORIGIN}}", origin).replaceAll("{{ID}}", preview ? module.previewId : module.id)
     .replaceAll("{{NAME}}", module.name).replaceAll("{{GROUP}}", module.group)
-    .replaceAll("{{DESCRIPTION}}", module.description || DEFAULT_DESCRIPTION);
+    .replaceAll("{{DESCRIPTION}}", module.description || DEFAULT_DESCRIPTION)
+    .replaceAll("{{HOME}}", module.home || "tools.html");
 }
 
 function build() {

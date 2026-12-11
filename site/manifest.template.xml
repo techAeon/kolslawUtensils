@@ -14,8 +14,8 @@
   <Description DefaultValue="{{DESCRIPTION}}" />
 
   <IconUrl DefaultValue="{{ORIGIN}}/word/icon-32.png" />
-  <HighResolutionIconUrl DefaultValue="{{ORIGIN}}/word/icon-80.png" />
-  <SupportUrl DefaultValue="{{ORIGIN}}/install/" />
+  <HighResolutionIconUrl DefaultValue="{{ORIGIN}}/word/icon-64.png" />
+  <SupportUrl DefaultValue="{{ORIGIN}}/support/" />
 
   <AppDomains>
     <AppDomain>{{ORIGIN}}</AppDomain>
@@ -32,7 +32,7 @@
   </Requirements>
 
   <DefaultSettings>
-    <SourceLocation DefaultValue="{{ORIGIN}}/word/tools.html?v=240" />
+    <SourceLocation DefaultValue="{{ORIGIN}}/word/{{HOME}}?v=240" />
   </DefaultSettings>
 
   <Permissions>ReadWriteDocument</Permissions>
