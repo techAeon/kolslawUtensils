@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <base href="/word/">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Claim Inspector · Kolslaw</title>
+  <link rel="stylesheet" href="../assets/brand/tokens.css">
+  <link rel="stylesheet" href="tools.css?v=240">
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <script src="converter-core.js?v=240"></script>
+  <script src="word-runtime.js?v=240"></script>
+  <script type="module" src="inspector.js?v=240"></script>
+</head>
+<body><main class="inspector">
+  <header class="pane-title"><h1>Claim Inspector <small>v1.0</small></h1>
+    <button class="link" id="refresh" title="Inspect again" aria-label="Inspect the claims again">↻</button></header>
+  <p id="scope" class="scopeline" role="status">Connecting to Word…</p>
+  <p id="status" role="status"></p>
+  <fieldset id="controls" disabled><legend>Claim issues</legend>
+    <div id="groups" role="group" aria-label="Show issues">
+      <button data-group="all" aria-pressed="true">All <span id="count-all">–</span></button>
+      <button data-group="antecedent" aria-pressed="false">Antecedent <span id="count-antecedent">–</span></button>
+      <button data-group="structure" aria-pressed="false">Structure <span id="count-structure">–</span></button>
+      <button data-group="wording" aria-pressed="false">Wording <span id="count-wording">–</span></button>
+    </div>
+    <div id="issues" aria-live="polite"></div>
+    <p id="hiddenNote" class="hint" hidden><span id="hiddenCount"></span> <button class="link" id="showHidden">Show again</button></p>
+    <details id="options">
+      <summary>Wording checks</summary>
+      <div id="toggles" class="toggles"></div>
+    </details>
+    <div class="footer-actions">
+      <button id="copy" class="link">Copy report</button>
+    </div>
+    <p class="hint">The Inspector reads the claims under a claims heading and re-checks as you move around the document. Fixes edit the claim and follow your Track Changes setting. Every flag is a prompt for your judgment, not a rejection.</p>
+  </fieldset>
+</main></body></html>

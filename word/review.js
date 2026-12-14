@@ -67,7 +67,10 @@ export function basis(set) {
       if(m.definite) {
         const preamble=at===0 && /^(?:of|according to|as (?:in|recited in|claimed in))\b/i.test(text.slice(phrase.length).trim()) &&
           (parents.length || /\b(?:(?:preceding|previous|foregoing|above)\s+)?claims?\b/i.test(text.split(/\bwherein\b/i)[0]));
-        if(!preamble && !available.has(term) && ![...available].some(t=>t.endsWith(" "+term))) title="Check antecedent";
+        // "the processor drives" has basis in "a processor": the candidate may run into a verb.
+        const words=term.split(" "), known=t=>available.has(t) || [...available].some(a=>a.endsWith(" "+t));
+        const basisFound=words.some((_,i)=>known(words.slice(0,words.length-i).map(singular).join(" ")));
+        if(!preamble && !basisFound) title="Check antecedent";
       } else {
         if(introduced.has(term))title="Repeated introduction";
         introduced.add(term);available.add(term);
