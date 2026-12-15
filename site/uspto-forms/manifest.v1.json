@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-10T10:58:48.072Z",
+  "generatedAt": "2026-12-15T01:37:13.462Z",
   "sources": [
-    "file://../live-check/pages/forms.html",
-    "file://../live-check/pages/pre-2012-forms.html"
+    "https://www.uspto.gov/patents/apply/forms",
+    "https://www.uspto.gov/patents/apply/forms/pre-2012-forms"
   ],
   "forms": [
     {
