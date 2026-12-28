@@ -22,7 +22,16 @@ function fakeDoc(pages, name) {
   };
 }
 
-function load({ http, saved }) {
+// Fixed "today" for the plugin under test: the day the built-in list was made.
+const NOW = Date.parse("2026-12-10T12:00:00Z");
+function fixedDate(now) {
+  return class FixedDate extends Date {
+    constructor(...a) { if (a.length) super(...a); else super(now); }
+    static now() { return now; }
+  };
+}
+
+function load({ http, saved, now }) {
   const alerts = [];
   const buttons = [];
   const launched = [];
@@ -44,19 +53,28 @@ function load({ http, saved }) {
     if (/version\.json$/.test(o.cURL)) versionChecks.push(o.cURL); else fetches++;
     return Net.HTTP.request(o);
   } } };
-  const fn = new Function("app", "Net", "SOAP", "util", "console", "global", "module", "require",
+  // The plugin runs on a fixed clock, so verdicts do not change as real
+  // approval dates pass and the built-in list ages.
+  const fn = new Function("app", "Net", "SOAP", "util", "console", "global", "module", "require", "Date",
     BUNDLE + "\nreturn { KOLSLAW, kolslawRunCheck, kolslawOnFocus, kolslawAutoCheck, kolslawOpenUspto };");
-  Object.assign(api, fn.call({}, app, countingNet, util, util, { println() {} }, glob, undefined, undefined),
+  Object.assign(api, fn.call({}, app, countingNet, util, util, { println() {} }, glob, undefined, undefined, fixedDate(now || NOW)),
     { alerts, buttons, glob, persisted, launched, versionChecks, fetches: () => fetches,
       button: (name) => buttons.filter((b) => b.cName === name).pop() });
   return api;
+}
+
+// The plugin goes online when its local list is over a week old, so a test
+// that must stay offline gives it a list saved "today" (on the fixed clock).
+function freshSaved() {
+  const snap = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "data", "manifest-snapshot.json"), "utf8"));
+  return JSON.stringify(Object.assign(snap, { generatedAt: new Date(NOW).toISOString() }));
 }
 
 const IDS_SB08 = ["Doc code: IDS PTO/SB/08 (03-26) Approved for use through 11/30/2027. OMB 0651-0031",
   "PTO/SB/08 (03-26) page 2 continued"];
 
 test("glue: SB/08 (03-26), approval not passed -> GREEN, offline, with a link offer", () => {
-  const g = load({ http() { throw new Error("should not be called"); } });
+  const g = load({ http() { throw new Error("should not be called"); }, saved: freshSaved() });
   g.kolslawRunCheck(fakeDoc(IDS_SB08));
   assert.equal(g.fetches(), 0);
   assert.equal(g.alerts.length, 1);
@@ -81,7 +99,7 @@ test("glue: answering Yes opens the form's own USPTO PDF", () => {
 });
 
 test("glue: Kieran's SB/08a (01-10) -> RED (older version), offline", () => {
-  const g = load({ http() { throw new Error("blocked"); } });
+  const g = load({ http() { throw new Error("blocked"); }, saved: freshSaved() });
   g.kolslawRunCheck(fakeDoc(["PTO/SB/08a (01-10) Approved for use through 07/31/2012. OMB 0651-0031"]));
   assert.equal(g.fetches(), 0);
   assert.match(g.alerts[0].cTitle, /: RED$/);
@@ -244,4 +262,12 @@ test("glue: same or older version on the site -> no update notice", () => {
   g.kolslawRunCheck(fakeDoc(IDS_SB08));
   g.kolslawRunCheck(fakeDoc(IDS_SB08));
   assert.doesNotMatch(g.alerts[1].cMsg, /newer version/);
+});
+
+test("glue: local list over a week old -> one refresh attempt; blocked network keeps the local answer", () => {
+  // Ten days after the built-in list was made, with nothing saved since.
+  const g = load({ http() { throw new Error("blocked"); }, now: NOW + 10 * 86400000 });
+  g.kolslawRunCheck(fakeDoc(IDS_SB08));
+  assert.equal(g.fetches(), 1);
+  assert.match(g.alerts[0].cTitle, /: GREEN$/);
 });
