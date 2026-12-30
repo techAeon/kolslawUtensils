@@ -21,6 +21,9 @@
   Content-Type: text/plain; charset=utf-8
   Content-Disposition: attachment; filename="install.ps1"
   Cache-Control: no-cache
+/filing-logger/kolslaw-filing-logger.zip
+  Content-Disposition: attachment; filename="kolslaw-filing-logger.zip"
+  Cache-Control: no-cache
 /snippets/*
   Access-Control-Allow-Origin: *
   Cache-Control: no-cache

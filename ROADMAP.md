@@ -19,6 +19,8 @@ Suite-only tools, at least at first: Claims view (tree plus clean preview), Over
 
 Other utensils outside Word: the **USPTO Form Status Checker**, a folder-level script for Adobe Acrobat and PDF-XChange Editor that checks whether an open USPTO form is a revision USPTO currently lists. It lives in `uspto-form-checker/`, has its own tests and runbook, and is served from `/uspto-forms/` on the same site. It shares no code with the Word engine.
 
+The **Filing Receipt Logger** is a Chrome extension in `filing-logger/`. It reads a Patent Center filing receipt when clicked, logs the filing (hours optional, always starting at 0) and fills a report email from the user's templates. It has no backend and no webhook, asks for no standing site access, and is served as a zip from `/filing-logger/`.
+
 Snippet Inserter later: SharePoint and OneDrive team folders through Microsoft Graph (needs an Entra app registration and each firm's IT consent).
 
 Parked: application skeleton and LLM prompt pack, and drag-to-merge in the claim tree.
@@ -55,5 +57,6 @@ scripts/build.mjs  copies everything to dist/ and writes one manifest per module
 tests/           node --test suites (*.test.cjs, *.test.mjs) and the vitest parser suite (*.test.js)
 legacy/          v1 converter, v1 shared core and v1 roadmap
 uspto-form-checker/  Acrobat / PDF-XChange form checker (separate utensil; see its README)
+filing-logger/       Filing Receipt Logger, a Chrome extension (see its README)
 site/uspto-forms/    checker plugin, installer and weekly form list, as served
 ```

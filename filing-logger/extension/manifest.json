@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Kolslaw Filing Receipt Logger",
+  "short_name": "Filing Logger",
+  "version": "1.0.0",
+  "description": "Turn a Patent Center filing receipt into a report email and a filing log. Free from Kolslaw. Not affiliated with the USPTO.",
+  "homepage_url": "https://utensils.kolslaw.com/filing-logger/",
+  "minimum_chrome_version": "102",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Filing Receipt Logger",
+    "default_icon": {"16": "img/icon-16.png", "32": "img/icon-32.png", "48": "img/icon-48.png"}
+  },
+  "options_page": "settings.html",
+  "icons": {"16": "img/icon-16.png", "32": "img/icon-32.png", "48": "img/icon-48.png", "128": "img/icon-128.png"}
+}

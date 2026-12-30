@@ -1,0 +1,149 @@
+// Runs the extension in Chromium against made-up receipts. Not part of `npm test` (needs Playwright).
+//   node filing-logger/test/e2e.mjs [screenshot folder]
+// The test copy gets site access to Patent Center, because a script cannot click the toolbar
+// button that grants it (activeTab) in real use. All page requests are answered from here.
+import assert from "node:assert/strict";
+import {cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync} from "node:fs";
+import {createRequire} from "node:module";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {fileURLToPath} from "node:url";
+const {chromium} = createRequire(import.meta.url)("playwright");
+
+const shots = process.argv[2], dir = mkdtempSync(join(tmpdir(), "filing-logger-")), ext = join(dir, "ext");
+if (shots) mkdirSync(shots, {recursive: true});
+cpSync(fileURLToPath(new URL("../extension", import.meta.url)), ext, {recursive: true});
+const manifest = JSON.parse(readFileSync(join(ext, "manifest.json"), "utf8"));
+writeFileSync(join(ext, "manifest.json"), JSON.stringify({...manifest, host_permissions: ["https://patentcenter.uspto.gov/*"]}));
+
+const PAGES = {
+  // The classes v0.3 read. Header words must not trigger a work type.
+  "/known": `<nav>Resources Principal Considers</nav><h1 class="receipt-title-text">Final Amendment Shredder</h1>
+    <div class="receipt-sub-header-container"><div class="col-md-3"><div>Application #</div><div class="sub-header-value">18/123,456</div></div>
+    <div class="col-md-4"><div>Attorney docket #</div><div class="sub-header-value">ACME-0042-US</div></div></div>
+    <div><span class="info-label">Confirmation #</span><span>1234</span></div><div><span class="info-label">Filing date</span><span>03/14/2025</span></div>
+    <div><span class="info-label">Receipt date</span><span>12/29/2026 04:15:00 PM ET</span></div>
+    <div class="document-description">Response After Non-Final Reject</div><div class="document-description">Information Disclosure Statement (IDS)</div>`,
+  // None of the known classes: labels only, some missing.
+  "/changed": `<table><tr><th>Application number:</th><td>63/555,111</td></tr><tr><th>Docket number</th><td>ACME-0050-PRO</td></tr></table><p>Provisional Cover Sheet (SB16)</p>`,
+  "/none": `<h1>Workbench</h1><p>Nothing here</p>`,
+};
+const ctx = await chromium.launchPersistentContext(join(dir, "profile"), {channel: "chromium", headless: true, deviceScaleFactor: 2,
+  viewport: {width: 1180, height: 860}, args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`]});
+const errors = [];
+ctx.on("page", p => { p.on("pageerror", e => errors.push(e.message)); p.on("console", m => m.type() === "error" && errors.push(m.text())); });
+await ctx.route(/^https?:/, r => {
+  const u = new URL(r.request().url());
+  return r.fulfill({contentType: "text/html", body: u.hostname === "patentcenter.uspto.gov" ? PAGES[u.pathname] || "" : ""});
+});
+const list = await ctx.newPage();
+await list.goto("chrome://extensions");
+const id = await list.evaluate(() => new Promise(r => chrome.developerPrivate.getExtensionsInfo({}, x => r(x[0].id))));
+errors.length = 0;
+const url = f => `chrome-extension://${id}/${f}`, site = await ctx.newPage();
+
+async function popup(path = "/known") {
+  await site.goto("https://patentcenter.uspto.gov" + path);
+  const p = await ctx.newPage();
+  await p.setViewportSize({width: 380, height: 600});
+  await p.addInitScript(() => {
+    window.mails = [];
+    const click = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () { this.href.startsWith("mailto:") ? window.mails.push(this.href) : click.call(this); };
+    const query = chrome.tabs.query.bind(chrome.tabs);
+    chrome.tabs.query = async () => (await query({})).filter(t => t.url?.startsWith("https://patentcenter"));
+  });
+  await p.goto(url("popup.html"));
+  await p.waitForSelector("#start:not([hidden]), #form:not([hidden])");
+  return p;
+}
+const shot = async (p, name, full = true) => shots && p.screenshot({path: join(shots, name + ".png"), fullPage: full});
+const vals = (p, ids) => p.evaluate(l => l.map(i => document.getElementById(i).value), ids);
+const mail = p => p.evaluate(() => decodeURIComponent(window.mails.at(-1) || ""));
+
+// Data and settings left by v0.3 in the same folder.
+const seed = await ctx.newPage();
+await seed.goto(url("manifest.json"));
+await seed.evaluate(async () => {
+  await chrome.storage.local.set({entries: [{id: "old1", timestamp: "2026-11-03T15:00:00.000Z", applicationNumber: "17/900,001", attorneyDocketNumber: "BETA-7", title: "Slaw spinner", confirmationNumber: "9", filingDate: "01/02/2024", taskType: "Appeal Brief", complexity: "substantive", hours: 8, notes: ""}]});
+  await chrome.storage.sync.set({emailTo: "billing@example.com"});
+});
+await seed.close();
+
+// 1. Read a receipt: hours at 0, right type, right date.
+let p = await popup();
+await shot(p, "popup-start");
+await p.click("#read"); await p.waitForSelector("#form:not([hidden])");
+assert.deepEqual(await vals(p, ["applicationNumber", "attorneyDocketNumber", "title", "confirmationNumber", "filingDate", "date", "hours", "taskType"]),
+  ["18/123,456", "ACME-0042-US", "Final Amendment Shredder", "1234", "03/14/2025", "2026-12-29", "0", "Response to Non-Final OA"]);
+await p.click("summary"); await shot(p, "popup-form", false);
+// The draft survives the popup closing.
+await p.fill("#notes", "Kept"); await p.waitForTimeout(100); await p.close();
+p = await popup();
+assert.deepEqual(await vals(p, ["notes", "attorneyDocketNumber", "taskType"]), ["Kept", "ACME-0042-US", "Response to Non-Final OA"]);
+// 2. Report without hours.
+await p.click("#saveEmail"); await p.waitForSelector("#done:not([hidden])");
+let m = await mail(p);
+assert.match(m, /subject=ACME-0042-US: Response to Non-Final OA filed/); assert.doesNotMatch(m, /hour/i); assert.match(m, /Date: December 29, 2026/);
+assert.match(await p.textContent("#doneText"), /No hours claimed/);
+await shot(p, "popup-done");
+// 3. A second email from another template, with the address v0.3 had saved.
+await p.selectOption("#again", "hours"); await p.click("#openAgain");
+assert.match(await mail(p), /^mailto:billing@example\.com\?subject=Hours: ACME-0042-US/);
+
+// 4. A letter by hand, with a new work type and hours.
+await p.click("#next"); await p.click("#manual");
+await p.click("#saveOnly"); assert.match(await p.textContent("#formError"), /Choose a work type/);
+await p.selectOption("#taskType", {label: "+ Add a new work type\u2026"});
+await p.fill("#newType", "Client call summary"); await shot(p, "popup-new-type", false); await p.click("#addType");
+assert.deepEqual(await vals(p, ["taskType", "hours"]), ["Client call summary", "0"]);
+await p.fill("#attorneyDocketNumber", "ACME-9"); await p.fill("#hours", "abc"); await p.click("#saveOnly");
+assert.match(await p.textContent("#formError"), /number/);
+await p.fill("#hours", "0"); await p.click("#more"); await p.click("#more"); await p.click("#less");
+await p.fill("#title", "<img src=x onerror=alert(1)>");
+await p.click("#saveOnly"); await p.waitForSelector("#done:not([hidden])"); await p.close();
+
+// 5. A changed layout falls back to labels and says what is missing; a page with no receipt says so.
+p = await popup("/changed"); await p.click("#read"); await p.waitForSelector("#form:not([hidden])");
+assert.deepEqual(await vals(p, ["applicationNumber", "attorneyDocketNumber", "taskType"]), ["63/555,111", "ACME-0050-PRO", "New Provisional Filing"]);
+assert.match(await p.textContent("#missing"), /title, confirmation number/);
+await p.click("#cancel"); await p.close();
+p = await popup("/none"); await p.click("#read");
+await p.waitForSelector("#startError:not([hidden])"); assert.match(await p.textContent("#startError"), /No filing receipt/); await p.close();
+
+// 6. The log: old entry kept, edit, delete, undo, CSV.
+p = await ctx.newPage(); await p.goto(url("log.html")); await p.waitForSelector("tbody tr");
+assert.equal(await p.locator("tbody tr").count(), 3);
+assert.match(await p.textContent("#stats"), /3 entries · 8\.5 hours · 1 with no hours/);
+await p.locator("tr", {hasText: "ACME-9"}).getByText("Edit").click();
+await p.fill("#e-hours", "0.3"); await p.fill("#e-title", "Cabbage shredder"); await shot(p, "log-edit", false);
+await p.click("#editForm button[value=save]"); await p.waitForFunction(() => /8\.3 hours/.test(document.getElementById("stats").textContent));
+await p.locator("tr", {hasText: "BETA-7"}).getByText("Delete").click(); await p.waitForSelector("#undoBar:not([hidden])");
+assert.equal(await p.locator("tbody tr").count(), 2);
+await p.click("#undoBar button"); await p.waitForFunction(() => document.querySelectorAll("tbody tr").length === 3);
+await shot(p, "log");
+let [dl] = await Promise.all([p.waitForEvent("download"), p.click("#csv")]);
+assert.match(readFileSync(await dl.path(), "utf8"), /^\ufeffDate,Docket[^]*2026-11-03,BETA-7/);
+await p.close();
+
+// 7. Settings: templates, types, import.
+p = await ctx.newPage(); await p.goto(url("settings.html")); await p.waitForSelector("#templates button"); await shot(p, "settings");
+await p.click("#addTemplate"); await p.waitForFunction(() => document.querySelectorAll("#templates li").length === 5);
+await p.fill("#t-name", "Partner note"); await p.fill("#t-body", "Re "); await p.getByRole("button", {name: "Title", exact: true}).click();
+assert.equal(await p.inputValue("#t-body"), "Re {title}");
+await p.locator("#templates button").first().click(); // switching saves the edit
+await p.waitForFunction(() => document.getElementById("t-name").value === "Filing report to client");
+await p.click("#deleteTemplate"); await p.click("#status button");
+await p.waitForFunction(() => document.querySelectorAll("#templates li").length === 5);
+await p.locator("#types input").first().fill("Client call"); await p.click("#saveTypes");
+await p.setInputFiles("#file", {name: "old.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify([
+  {id: "old1", timestamp: "2026-11-03T15:00:00.000Z", hours: 99}, {id: "old2", timestamp: "2026-04-03T15:00:00.000Z", taskType: "Reissue", hours: 2}]))});
+await p.waitForFunction(() => /Imported 1 entry\. 1 already/.test(document.getElementById("status").textContent));
+const s = await p.evaluate(() => chrome.storage.local.get());
+assert.equal(s.entries.find(e => e.id === "old1").hours, 8);
+assert.equal(s.templates.at(-1).body, "Re {title}"); assert.equal(s.templates[0].id, "client");
+assert.equal(s.types[0].name, "Client call"); assert.ok(s.types.some(t => t.name === "Reissue"));
+
+assert.deepEqual(errors, []);
+await ctx.close();
+console.log("Filing Receipt Logger: all checks passed.");

@@ -1,0 +1,95 @@
+import {cleanTemplates, cleanTypes, fillTemplate, localDate, makeBackup, mergeBackup, newId, PLACEHOLDERS, readBackup} from "./core.js";
+import {$, download, el, load, save} from "./store.js";
+
+const SAMPLE = {attorneyDocketNumber: "ACME-0042-US", applicationNumber: "18/123,456", title: "Self-Dressing Cabbage Shredder",
+  confirmationNumber: "1234", filingDate: "03/14/2025", taskType: "Response to Non-Final OA", date: localDate(new Date()), hours: 0, notes: "Sample note."};
+const T = ["name", "to", "cc", "subject", "body"];
+let state = await load(), current = state.templates[0]?.id, dirty = false, typesDirty = false, focus = $("t-body");
+
+function say(text, error = false) {
+  $("status").textContent = text; $("status").hidden = false; $("status").classList.toggle("error", error);
+  scrollTo({top: 0, behavior: "smooth"});
+}
+
+// ---- Templates ----
+const draft = () => Object.fromEntries(T.map(k => [k, $("t-" + k).value]));
+function preview() {
+  const mail = fillTemplate(draft(), SAMPLE);
+  $("previewSubject").textContent = mail.subject; $("previewBody").textContent = mail.body;
+}
+function showTemplates() {
+  const t = state.templates.find(x => x.id === current) || state.templates[0];
+  current = t?.id; dirty = false;
+  $("templates").replaceChildren(...state.templates.map(x => el("li", {}, el("button", {textContent: x.name, ariaPressed: String(x.id === current),
+    onclick: async () => { if (await keepEdits()) { current = x.id; showTemplates(); } }}))));
+  $("editor").hidden = !t;
+  if (t) { for (const k of T) $("t-" + k).value = t[k]; preview(); }
+}
+// Moving to another template saves the open one, so an edit is never dropped silently.
+async function keepEdits() {
+  if (!dirty || !current) return true;
+  if (!$("t-name").value.trim()) { say("Give the template a name first.", true); $("t-name").focus(); return false; }
+  state.templates = cleanTemplates(state.templates.map(t => t.id === current ? {id: t.id, ...draft()} : t));
+  await save({templates: state.templates}); dirty = false;
+  return true;
+}
+async function addTemplate(t) {
+  if (!await keepEdits()) return;
+  current = newId(); state.templates = [...state.templates, {id: current, ...t}];
+  await save({templates: state.templates}); showTemplates(); $("t-name").select();
+}
+$("addTemplate").onclick = () => addTemplate({name: "New template", to: "", cc: "", subject: "{docket}: {workType}", body: "Hello,\n\n"});
+$("copyTemplate").onclick = () => { const d = draft(); addTemplate({...d, name: (d.name.trim() || "Template") + " (copy)"}); };
+$("saveTemplate").onclick = async () => { dirty = true; if (await keepEdits()) { showTemplates(); say("Template saved."); } };
+$("deleteTemplate").onclick = async () => {
+  const at = state.templates.findIndex(t => t.id === current), gone = state.templates[at];
+  state.templates = state.templates.filter(t => t.id !== current);
+  await save({templates: state.templates}); showTemplates();
+  say(`Deleted \u201c${gone.name}\u201d. `);
+  $("status").append(el("button", {className: "link", textContent: "Undo", onclick: async () => {
+    state.templates.splice(at, 0, gone); await save({templates: state.templates}); current = gone.id; showTemplates(); $("status").hidden = true;
+  }}));
+};
+$("editor").addEventListener("input", () => { dirty = true; preview(); });
+for (const k of ["subject", "body"]) $("t-" + k).addEventListener("focus", ev => { focus = ev.target; });
+$("chips").append(...PLACEHOLDERS.map(([key, label]) => el("button", {textContent: label, title: `{${key}}`, onclick: () => {
+  focus.setRangeText(`{${key}}`, focus.selectionStart, focus.selectionEnd, "end"); focus.focus(); dirty = true; preview();
+}})));
+
+// ---- Work types ----
+const typeRow = t => {
+  const row = el("tr", {}, el("td", {}, el("input", {value: t.name, ariaLabel: "Work type name"})),
+    el("td", {}, el("input", {value: t.keywords.join(", "), ariaLabel: "Phrases, separated by commas", placeholder: "Never suggested"})),
+    el("td", {className: "nowrap"}, el("button", {className: "link", textContent: "Move up", onclick: () => { row.previousElementSibling?.before(row); typesDirty = true; }}), " ",
+      el("button", {className: "link", textContent: "Remove", onclick: () => { row.remove(); typesDirty = true; }})));
+  return row;
+};
+const showTypes = () => { typesDirty = false; $("types").replaceChildren(...state.types.map(typeRow)); };
+$("types").addEventListener("input", () => { typesDirty = true; });
+$("addType").onclick = () => { const row = typeRow({name: "", keywords: []}); $("types").prepend(row); row.querySelector("input").focus(); };
+$("saveTypes").onclick = async () => {
+  const types = cleanTypes([...$("types").rows].map(r => { const [name, keywords] = r.querySelectorAll("input"); return {name: name.value, keywords: keywords.value}; }));
+  if (!types.length) return say("Keep at least one work type.", true);
+  state.types = types; await save({types}); showTypes(); say("Work types saved.");
+};
+
+// ---- Backup ----
+$("backup").onclick = async () => {
+  if (!await keepEdits()) return;
+  download(`filing-logger-backup-${localDate(new Date())}.json`, "application/json", JSON.stringify(makeBackup(await load()), null, 2));
+};
+$("import").onclick = () => $("file").click();
+$("file").onchange = async () => {
+  const file = $("file").files[0]; $("file").value = "";
+  if (!file || !await keepEdits()) return;
+  if (typesDirty) return say("Save your work type changes first, then import.", true);
+  try {
+    const backup = readBackup(await file.text());
+    const {added, state: next} = mergeBackup(await load(), backup);
+    await save(next); state = {...state, ...next}; showTemplates(); showTypes();
+    const already = backup.entries.length - added;
+    say(`Imported ${added} ${added === 1 ? "entry" : "entries"}.` + (already ? ` ${already} already in the log.` : "") + (backup.skipped ? ` ${backup.skipped} could not be read.` : ""));
+  } catch (e) { say(e.message, true); }
+};
+addEventListener("beforeunload", e => { if (dirty || typesDirty) e.preventDefault(); });
+showTemplates(); showTypes();

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Filing Receipt Logger</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="ui.css">
+</head>
+<body class="popup">
+  <header class="bar">
+    <img src="img/icon.svg" alt="" width="28" height="28">
+    <h1>Filing Receipt Logger</h1>
+    <nav><a href="log.html" target="_blank">Log</a><a href="settings.html" target="_blank">Settings</a></nav>
+  </header>
+
+  <main>
+    <section id="start" hidden>
+      <p class="stats" id="stats"></p>
+      <p id="startText">Open a filing receipt in Patent Center, then read it here.</p>
+      <p class="message error" id="startError" role="alert" hidden></p>
+      <button class="btn primary wide" id="read">Read this receipt</button>
+      <button class="btn wide" id="manual">Enter by hand</button>
+      <p class="hint">Use <b>Enter by hand</b> to report a letter or anything without a receipt.</p>
+    </section>
+
+    <form id="form" hidden novalidate>
+      <p class="message" id="missing" hidden></p>
+      <div class="grid">
+        <label>Docket<input id="attorneyDocketNumber" autocomplete="off"></label>
+        <label>Application no.<input id="applicationNumber" autocomplete="off"></label>
+        <label class="full">Title<input id="title" autocomplete="off"></label>
+        <label>Confirmation no.<input id="confirmationNumber" autocomplete="off"></label>
+        <label>App. filing date<input id="filingDate" autocomplete="off"></label>
+        <label class="full">Work type
+          <select id="taskType"></select></label>
+        <div class="full inline" id="newTypeRow" hidden>
+          <input id="newType" aria-label="New work type" placeholder="Name the new work type" autocomplete="off">
+          <button type="button" class="btn" id="addType">Add</button>
+        </div>
+        <label>Date filed or sent<input id="date" type="date"></label>
+        <label>Hours
+          <span class="stepper"><button type="button" id="less" aria-label="Half an hour less">&minus;</button><input id="hours" inputmode="decimal" autocomplete="off" value="0"><button type="button" id="more" aria-label="Half an hour more">+</button></span></label>
+        <p class="hint full" id="hoursHint"></p>
+        <label class="full">Notes<textarea id="notes" rows="2"></textarea></label>
+        <label class="full">Email template<select id="template"></select></label>
+      </div>
+      <details id="previewBox"><summary>Preview email</summary>
+        <p class="preview-subject" id="previewSubject"></p><pre id="previewBody"></pre></details>
+      <div class="actions">
+      <p class="message error" id="formError" role="alert" hidden></p>
+      <button class="btn primary wide" type="submit" id="saveEmail">Log it and open email</button>
+      <div class="row"><button type="button" class="btn" id="saveOnly">Log only</button><button type="button" class="btn quiet" id="cancel">Cancel</button></div>
+      </div>
+    </form>
+
+    <section id="done" hidden>
+      <h2 id="doneTitle">Logged</h2>
+      <p id="doneText"></p>
+      <p class="message" id="mailNote" role="status" hidden></p>
+      <label>Send another email about it<select id="again"></select></label>
+      <div class="row"><button class="btn" id="openAgain">Open email</button><button class="btn" id="copyAgain">Copy text</button></div>
+      <button class="btn primary wide" id="next">New entry</button>
+    </section>
+  </main>
+
+  <footer><a href="https://utensils.kolslaw.com/" target="_blank"><img src="img/kolslaw.svg" alt="Kolslaw" height="16"></a>
+    <span><a data-feedback="bug" target="_blank">Report a problem</a> &middot; <a data-feedback="idea" target="_blank">Send feedback</a></span></footer>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

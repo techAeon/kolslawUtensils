@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Filing Receipt Logger settings</title>
+  <link rel="icon" href="img/icon-32.png">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="ui.css">
+</head>
+<body class="page">
+  <header class="bar"><img src="img/icon.svg" alt="" width="28" height="28"><span class="name">Filing Receipt Logger</span>
+    <nav><a href="log.html">Log</a><a href="settings.html" aria-current="page">Settings</a></nav></header>
+  <main>
+    <h1>Settings</h1>
+    <p class="message" id="status" role="status" hidden></p>
+
+    <section><h2>Email templates</h2>
+      <p>Pick one each time you log something. Every template fills in the same details its own way.</p>
+      <div class="split">
+        <div><ul class="picker" id="templates"></ul><button class="btn" id="addTemplate">Add a template</button></div>
+        <div id="editor">
+          <div class="grid">
+            <label class="full">Template name<input id="t-name"></label>
+            <label>To<input id="t-to" placeholder="Leave blank to fill in each time"></label><label>CC<input id="t-cc"></label>
+            <label class="full">Subject<input id="t-subject"></label>
+            <label class="full">Message<textarea id="t-body" rows="13"></textarea></label>
+          </div>
+          <p class="hint">Click to insert where your cursor is. A line is left out when its details are empty or hours are 0.</p>
+          <p class="chips" id="chips"></p>
+          <div class="row"><button class="btn primary" id="saveTemplate">Save template</button><button class="btn" id="copyTemplate">Duplicate</button><button class="btn quiet" id="deleteTemplate">Delete</button></div>
+          <details open><summary>Preview with sample details</summary><p class="preview-subject" id="previewSubject"></p><pre id="previewBody"></pre></details>
+        </div>
+      </div>
+    </section>
+
+    <section><h2>Work types</h2>
+      <p>Add, rename or remove types. When a receipt contains one of a type&rsquo;s phrases, that type is suggested; if several match, the highest in the list wins. Entries already logged keep the name they were logged with.</p>
+      <div class="table"><table class="types"><thead><tr><th>Work type</th><th>Suggest it when the receipt says</th><th><span class="sr">Actions</span></th></tr></thead><tbody id="types"></tbody></table></div>
+      <div class="row"><button class="btn" id="addType">Add a work type</button><button class="btn primary" id="saveTypes">Save work types</button></div>
+    </section>
+
+    <section><h2>Backup and import</h2>
+      <p>Your log, work types and templates are stored only in this browser. Removing the extension erases them, so keep a backup. Import also reads the file from <b>Export All Data</b> in USPTO Automator; it adds missing entries and never overwrites.</p>
+      <div class="row"><button class="btn" id="backup">Download backup</button><button class="btn" id="import">Import a file</button><input type="file" id="file" accept=".json,application/json" hidden></div>
+    </section>
+  </main>
+  <footer><a href="https://utensils.kolslaw.com/" target="_blank"><img src="img/kolslaw.svg" alt="Kolslaw" height="18"></a>
+    <span><a data-feedback="bug" target="_blank">Report a problem</a> &middot; <a data-feedback="idea" target="_blank">Send feedback</a></span></footer>
+  <script type="module" src="settings.js"></script>
+</body>
+</html>

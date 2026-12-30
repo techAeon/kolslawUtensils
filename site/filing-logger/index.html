@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Filing Receipt Logger &mdash; Kolslaw Utensils</title>
+  <meta name="description" content="A free Chrome extension that turns a Patent Center filing receipt into a report email and a filing log.">
+  <meta name="theme-color" content="#2d5a1b">
+  <link rel="icon" href="/assets/brand/png/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/brand/png/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="container">
+      <a href="https://kolslaw.com/" class="logo-wrap">
+        <img src="/assets/img/kolslaw_mark.svg" alt="Kolslaw olive branch mark" class="logo-icon">
+        <span class="wordmark">KOLSLAW</span>
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="https://kolslaw.com/practice/">Practice</a>
+        <a href="/" aria-current="page">Utensils</a>
+        <a href="https://kolslaw.com/contact/">Contact</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+
+<style>
+  .app-icon { width: 72px; height: 72px; margin-bottom: 1.25rem; display: block; }
+</style>
+
+<section class="page-header">
+  <div class="container">
+    <img class="app-icon" src="/assets/brand/logo/filing-logger-icon.svg" alt="">
+    <p class="hero-eyebrow">A Kolslaw Utensil &middot; Chrome</p>
+    <h1>Filing Receipt <em>Logger.</em></h1>
+    <p class="lead">File in Patent Center, click once, and the report email is written. Every filing goes into a log you can search and export.</p>
+    <div class="download-row" style="margin-top:2rem">
+      <a class="btn btn-primary" href="/filing-logger/kolslaw-filing-logger.zip" download>Download for Chrome</a>
+    </div>
+  </div>
+</section>
+<section class="section">
+  <div class="container">
+    <div class="prose" style="padding:0">
+      <div class="notice">Not affiliated with or endorsed by the USPTO. Check every detail against the receipt before you send or bill anything.</div>
+
+      <h2>What it does</h2>
+      <ul>
+        <li><strong>Reads the receipt.</strong> Docket, application number, title, confirmation number and filing date, each of which you can correct.</li>
+        <li><strong>Fills your email.</strong> Keep a template for clients, one for docketing, one for the billing desk, and pick the one you need. It opens in your own mail app, and nothing is sent until you send it.</li>
+        <li><strong>Reports letters too.</strong> Enter anything without a receipt by hand.</li>
+        <li><strong>Leaves hours to you.</strong> Hours start at 0. Leave them there to report without claiming time.</li>
+        <li><strong>Uses your work types.</strong> Add, rename and remove them, and choose the phrases that suggest each one.</li>
+        <li><strong>Keeps a log.</strong> Search it, filter it by month or type, and export it to CSV.</li>
+      </ul>
+
+      <h2>Install</h2>
+      <ol>
+        <li>Download the file above and unzip it to a folder you will keep.</li>
+        <li>In Chrome, open <strong>chrome://extensions</strong> and turn on <strong>Developer mode</strong>.</li>
+        <li>Choose <strong>Load unpacked</strong> and pick the <strong>kolslaw-filing-logger</strong> folder.</li>
+        <li>Pin the extension, open a filing receipt in Patent Center and click it.</li>
+      </ol>
+      <p>To update, download a backup from Settings, replace the files in the same folder, then press the reload button on the extension&rsquo;s card.</p>
+
+      <h2 id="privacy">Privacy</h2>
+      <p>The extension reads a page only when you press <strong>Read this receipt</strong>, and only on patentcenter.uspto.gov. The details it reads, your log, your work types and your templates are stored in your browser on your computer. Kolslaw never receives them, and there are no analytics or accounts. Details leave the browser only when you open an email, copy its text, or export a file. The feedback links pass along the tool&rsquo;s version and your platform, and you see both before sending.</p>
+      <p>Removing the extension erases its log, so download a backup from Settings first.</p>
+    </div>
+  </div>
+</section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-inner">
+        <a href="https://kolslaw.com/" class="footer-brand" style="text-decoration:none">
+          <img src="/assets/img/kolslaw_mark.svg" alt="" class="footer-logo">
+          <span class="footer-name">KOLSLAW</span>
+        </a>
+        <nav class="footer-nav" aria-label="Footer navigation">
+          <a href="https://kolslaw.com/practice/">Practice</a>
+          <a href="/">Utensils</a>
+          <a href="https://kolslaw.com/contact/">Contact</a>
+          <a href="https://kolslaw.com/legal/">Legal</a>
+        </nav>
+        <p class="footer-micro">
+          &copy; 2026 Kolslaw, P.C. Kolslaw Utensils are free drafting aids provided as is,
+          without warranty, and are not legal advice. Review every result before you file.
+          Attorney advertising. No attorney-client relationship is formed by use of this site
+          or its tools.
+        </p>
+      </div>
+    </div>
+  </footer>
+
+</body>
+</html>
