@@ -72,13 +72,17 @@ $("target").onchange = async () => {
 };
 
 // ---- Excel ledger: a small status beside the title ----
+let asked = 0;
 async function showLedger(status) {
+  const turn = ++asked; // a slower, earlier check must not replace a newer answer
   status ||= await checkLedger();
-  const l = await ledgerState(), href = excelLink(l?.link), ok = status === "ok";
+  const l = await ledgerState();
+  if (turn !== asked) return;
+  const href = excelLink(l?.link), ok = status === "ok";
   const pill = (tag, text, props) => el(tag, {className: "pill" + (ok ? "" : " off"), ...props}, el("i"), text);
   $("excel").replaceChildren(
     status === "none" ? pill("a", "Excel not connected", {href: "settings.html#log", title: "Set up the Excel ledger"})
-    : !ok ? pill("button", `${l.name}: disconnected`, {title: "Click to reconnect", onclick: async () => showLedger(await syncLedger({ask: true}) === "ok" ? "ok" : "error")})
+    : !ok ? pill("button", `${l.name}: disconnected`, {title: "Click to reconnect", onclick: async () => { asked++; showLedger(await syncLedger({ask: true}) === "ok" ? "ok" : "error"); }})
     : pill(href ? "a" : "button", `${l.name}: connected`, {
       title: `Updated ${new Date(l.written).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"})}. Click to ${href ? "open it" : "show it in its folder"}.`,
       ...(href ? {href, target: href.startsWith("https:") ? "_blank" : ""} : {onclick: () => showInFolder().catch(() => {})})})); // closing the file window is not an error

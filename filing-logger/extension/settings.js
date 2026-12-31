@@ -88,14 +88,17 @@ $("saveTypes").onclick = async () => {
 };
 
 // ---- Excel ledger ----
+let asked = 0, shownLink = "";
 async function showLedger() {
-  const status = await checkLedger(), l = await ledgerState();
+  const turn = ++asked, status = await checkLedger(), l = await ledgerState();
+  if (turn !== asked) return; // a newer check is under way
   $("ledgerText").textContent = status === "none" ? "Keep a copy of the log in Excel. Every entry is written to a workbook you choose, with one sheet for each quarter."
     : status === "ok" ? `Connected to ${l.name}. Every entry is written to it.`
     : `${l.name} is disconnected. ${status === "ask" ? "Chrome needs your permission to use it again." : l.error}`;
   $("ledgerUpdate").hidden = status === "none" || status === "ok"; $("ledgerStop").hidden = $("linkRow").hidden = $("linkHint").hidden = status === "none";
   $("ledgerCreate").hidden = $("ledgerOpen").hidden = status === "ok" || status === "ask";
-  $("ledgerLink").value = l?.link || "";
+  // Only when the saved link changed: this also runs on returning to the window, perhaps mid-paste.
+  if (shownLink !== (l?.link || "")) $("ledgerLink").value = shownLink = l?.link || "";
 }
 const ledgerAction = run => async () => {
   try { const note = await run(); $("status").hidden = true; if (note) say(note); }

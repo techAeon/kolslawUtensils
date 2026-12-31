@@ -194,6 +194,8 @@ await p.click("#ledgerCreate"); await p.waitForFunction(() => /Connected to Fili
 await p.goto(url("log.html")); await ready(p); await p.click("#excel button"); await until(p, () => window.startIn?.name === "Filing Log.xlsx");
 await p.goto(url("settings.html#log")); await p.waitForSelector("#ledgerLink");
 await p.fill("#ledgerLink", "C:\\Filing Log.xlsx"); await p.press("#ledgerLink", "Tab"); await p.waitForFunction(() => /not a web address/.test(document.getElementById("status").textContent));
+await p.fill("#ledgerLink", "https://half-typed"); await p.evaluate(() => dispatchEvent(new Event("focus"))); await p.waitForTimeout(200);
+assert.equal(await p.inputValue("#ledgerLink"), "https://half-typed"); // a refresh leaves it alone
 await p.fill("#ledgerLink", "https://example.sharepoint.com/Documents/Filing%20Log.xlsx?web=1"); await p.press("#ledgerLink", "Tab"); await p.waitForFunction(() => /Link saved/.test(document.getElementById("status").textContent));
 await p.goto(url("log.html")); await ready(p);
 assert.equal(await p.getAttribute("#excel a", "href"), "ms-excel:ofe|u|https://example.sharepoint.com/Documents/Filing%20Log.xlsx");
@@ -246,7 +248,7 @@ p = await popup("/payment-other"); await p.click("#readPayment"); await p.waitFo
 assert.match(await p.textContent("#formError"), /17\/000,001, a different matter/); await p.close();
 p = await popup("/payment"); await p.click("#readPayment");
 await p.waitForFunction(() => document.getElementById("paymentReference").value === "E20261234567890");
-await p.click("#cancel"); assert.match(await p.textContent("#last"), /ACME-0042-US/);
+await p.click("#cancel"); await p.waitForFunction(() => /ACME-0042-US/.test(document.getElementById("last").textContent));
 await p.click("#read"); await p.waitForSelector("#form:not([hidden])");
 assert.deepEqual(await vals(p, ["applicationNumber", "paymentReference", "filingDate", "taskType"]), ["18/123,456", "E20261234567890", "03/14/2025", "Response to Non-Final OA"]);
 assert.match(await p.textContent("#missing"), /come from the last receipt, ACME-0042-US/); await shot(p, "popup-payment", false);

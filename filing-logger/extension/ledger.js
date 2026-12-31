@@ -38,7 +38,7 @@ export async function checkLedger() {
 
 // Chrome never tells an extension where a file is, and Excel only opens web addresses from a link. So a
 // OneDrive or SharePoint address, if the user gives one, opens the workbook; otherwise a file window opens in its folder.
-export const setLedgerLink = link => setState({link});
+export const setLedgerLink = link => locked(() => setState({link}));
 export function excelLink(link) {
   let url;
   try { url = new URL(link); } catch { return ""; }
