@@ -21,19 +21,20 @@ It replaces "USPTO Automator".
 
 ## Excel ledger
 
-Created from the log page, and updated after every change. The layout follows a quarterly case list: one sheet per
+Created under Settings, Filing log, and updated after every change. The layout follows a quarterly case list: one sheet per
 quarter (case, date filed, formal or substantive, type of work, hours, then the filing details), then Totals (with the quarter's target hours) and Key.
 Each work type's short name and kind, set in Settings, fill the **Type of Work** and **Formal/Substantive** columns.
 
 - Rows added in Excel are read back into the log. Edits to rows the extension wrote are not: change those in the log.
 - The whole file is rewritten each time, so extra columns, sheets and formatting are lost. The About sheet says so.
 - If Chrome withholds permission or the file is open in Excel, the entry is still logged and the popup offers a retry.
+- The log page shows whether the file can be reached. Chrome does not give extensions a file's path, so the status opens a file window in its folder, or the workbook itself if the user saves its OneDrive or SharePoint address.
 - v0.4 ledgers are imported but never written to.
 
 ## Moving from USPTO Automator (v0.3 or v0.4)
 
 Replacing the files in the same folder keeps the log and turns the saved email settings into a template.
-From another folder, use **Import a file** in Settings with the old JSON export (v0.3: Settings, Export All
+From another folder, use **Import a file** in Settings, Backup and import, with the old JSON export (v0.3: Settings, Export All
 Data; v0.4: the dashboard) or v0.4's Excel ledger, which `extension/xlsx.js` reads.
 
 - v0.4 `actualHours` become the hours. Payment references are kept and shown. Bonus credit, complexity and file names stay with the entry, in backups and on their own sheet in the ledger, but are not shown in the extension.

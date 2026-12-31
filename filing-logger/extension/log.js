@@ -1,5 +1,5 @@
 import {cleanEntry, entryDate, isVoid, localDate, parseHours, quarterOf, quarterStats, sumHours, toCsv} from "./core.js";
-import {createLedger, disconnectLedger, ledgerState, openLedger, syncLedger} from "./ledger.js";
+import {checkLedger, excelLink, ledgerState, showInFolder, syncLedger} from "./ledger.js";
 import {$, changeEntries, download, el, keepWatching, load, options, save, setTarget} from "./store.js";
 
 const EDITABLE = ["attorneyDocketNumber", "applicationNumber", "title", "taskType", "paymentReference", "date", "hours", "notes"];
@@ -71,30 +71,21 @@ $("target").onchange = async () => {
   await setTarget(q, hours); await written();
 };
 
-// ---- Excel ledger ----
-async function showLedger(note = "") {
-  const l = await ledgerState();
-  $("ledgerText").textContent = [note, !l ? "Keep a copy of this log in Excel. Every entry is written to a workbook you choose."
-    : l.pending ? `${l.name} is not up to date. ${l.error}`
-    : `Excel ledger: ${l.name}, updated ${new Date(l.written).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"})}.`].filter(Boolean).join(" ");
-  $("ledger").classList.toggle("warn", !!l?.pending); $("ledger").hidden = false;
-  $("ledgerUpdate").hidden = !l?.pending; $("ledgerStop").hidden = !l;
-  $("ledgerCreate").hidden = $("ledgerOpen").hidden = !!l && !(l.pending && l.error);
+// ---- Excel ledger: a small status beside the title ----
+async function showLedger(status) {
+  status ||= await checkLedger();
+  const l = await ledgerState(), href = excelLink(l?.link), ok = status === "ok";
+  const pill = (tag, text, props) => el(tag, {className: "pill" + (ok ? "" : " off"), ...props}, el("i"), text);
+  $("excel").replaceChildren(
+    status === "none" ? pill("a", "Excel not connected", {href: "settings.html#log", title: "Set up the Excel ledger"})
+    : !ok ? pill("button", `${l.name}: disconnected`, {title: "Click to reconnect", onclick: async () => showLedger(await syncLedger({ask: true}) === "ok" ? "ok" : "error")})
+    : pill(href ? "a" : "button", `${l.name}: connected`, {
+      title: `Updated ${new Date(l.written).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"})}. Click to ${href ? "open it" : "show it in its folder"}.`,
+      ...(href ? {href, target: href.startsWith("https:") ? "_blank" : ""} : {onclick: () => showInFolder().catch(() => {})})})); // closing the file window is not an error
+  $("ledgerError").hidden = status !== "error"; $("ledgerError").textContent = l?.error || "";
 }
-const ledgerAction = run => async () => {
-  let note = "";
-  try { note = await run() || ""; } catch (e) { if (e.name !== "AbortError") note = e.message; } // AbortError: the file picker was closed
-  await showLedger(note);
-};
-$("ledgerCreate").onclick = ledgerAction(async () => { await createLedger(); });
-$("ledgerUpdate").onclick = ledgerAction(async () => { await syncLedger({ask: true}); });
-$("ledgerStop").onclick = ledgerAction(async () => { await disconnectLedger(); return "Disconnected. The workbook itself is unchanged."; });
-$("ledgerOpen").onclick = ledgerAction(async () => {
-  const {added, own, skipped} = await openLedger();
-  return `Brought in ${added} ${added === 1 ? "entry" : "entries"}.` + (skipped ? ` ${skipped} had no usable date and could not be read.` : "") +
-    (own ? "" : " That workbook is from USPTO Automator, so it was left as it is.");
-});
-const written = async () => { await syncLedger({ask: true}); await showLedger(); };
+addEventListener("focus", () => showLedger());
+const written = async () => { const r = await syncLedger({ask: true}); await showLedger(r === "pending" ? "error" : r); };
 
 async function remove(entry) {
   const {deleted = []} = await chrome.storage.local.get("deleted");
@@ -130,5 +121,4 @@ chrome.storage.onChanged.addListener((c, area) => { if (area !== "local") return
 });
 update(state.entries);
 keepWatching();
-if ((await ledgerState())?.pending) await syncLedger();
 await showLedger();

@@ -295,7 +295,7 @@ export function ledgerSheets(entries, types, targets = {}) {
       ["The extension rewrites this file whenever the log changes. Change entries in the extension, not here."],
       ["A row added to a quarter with a date is brought into the log. Edits to existing rows are replaced."],
       ["Keep invoices, fees, formulas and charts in another workbook that points to this one."],
-      ["To rebuild the log after reinstalling: open the log, then choose Use an existing one."]]}];
+      ["To rebuild the log after reinstalling: open Settings, Filing log, then choose Use an existing one."]]}];
 }
 
 // Reads this tool's ledger, or v0.4's with its single "Work Log" sheet. book is from openWorkbook.

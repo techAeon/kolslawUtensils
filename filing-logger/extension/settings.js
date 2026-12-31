@@ -1,5 +1,5 @@
 import {cleanTemplates, cleanTypes, fillTemplate, isVoid, localDate, makeBackup, mergeBackup, newId, PLACEHOLDERS, readBackup} from "./core.js";
-import {readWorkbook, syncLedger} from "./ledger.js";
+import {checkLedger, createLedger, disconnectLedger, excelLink, ledgerState, openLedger, readWorkbook, setLedgerLink, syncLedger} from "./ledger.js";
 import {$, changeEntries, download, el, keepWatching, load, options, save, setWatching} from "./store.js";
 
 const SAMPLE = {attorneyDocketNumber: "ACME-0042-US", applicationNumber: "18/123,456", title: "Self-Dressing Cabbage Shredder",
@@ -11,6 +11,16 @@ function say(text, error = false) {
   $("status").textContent = text; $("status").hidden = false; $("status").classList.toggle("error", error);
   scrollTo({top: 0, behavior: "smooth"});
 }
+
+// ---- Pages ----
+const pages = [...document.querySelectorAll("main > section")];
+function showPage() {
+  const page = pages.find(s => "#" + s.id === location.hash) || pages[0];
+  for (const s of pages) s.hidden = s !== page;
+  for (const a of document.querySelectorAll(".tabs a")) a.toggleAttribute("aria-current", a.hash === "#" + page.id);
+  $("status").hidden = true; scrollTo(0, 0);
+}
+addEventListener("hashchange", showPage);
 
 // ---- Templates ----
 const draft = () => Object.fromEntries(T.map(k => [k, $("t-" + k).value]));
@@ -77,6 +87,37 @@ $("saveTypes").onclick = async () => {
   state.types = types; await save({types}); showTypes(); say("Work types saved."); syncLedger({ask: true});
 };
 
+// ---- Excel ledger ----
+async function showLedger() {
+  const status = await checkLedger(), l = await ledgerState();
+  $("ledgerText").textContent = status === "none" ? "Keep a copy of the log in Excel. Every entry is written to a workbook you choose, with one sheet for each quarter."
+    : status === "ok" ? `Connected to ${l.name}. Every entry is written to it.`
+    : `${l.name} is disconnected. ${status === "ask" ? "Chrome needs your permission to use it again." : l.error}`;
+  $("ledgerUpdate").hidden = status === "none" || status === "ok"; $("ledgerStop").hidden = $("linkRow").hidden = $("linkHint").hidden = status === "none";
+  $("ledgerCreate").hidden = $("ledgerOpen").hidden = status === "ok" || status === "ask";
+  $("ledgerLink").value = l?.link || "";
+}
+const ledgerAction = run => async () => {
+  try { const note = await run(); $("status").hidden = true; if (note) say(note); }
+  catch (e) { if (e.name !== "AbortError") say(e.message, true); } // AbortError: the file window was closed
+  await showLedger();
+};
+$("ledgerCreate").onclick = ledgerAction(async () => { await createLedger(); });
+$("ledgerUpdate").onclick = ledgerAction(async () => { await syncLedger({ask: true}); });
+$("ledgerStop").onclick = ledgerAction(async () => { await disconnectLedger(); return "Disconnected. The workbook itself is unchanged."; });
+$("ledgerOpen").onclick = ledgerAction(async () => {
+  const {added, own, skipped} = await openLedger(), next = await load();
+  state = {...state, entries: next.entries, ...(!typesDirty && {types: next.types})};
+  if (!typesDirty) showTypes();
+  return `Brought in ${added} ${added === 1 ? "entry" : "entries"}.` + (skipped ? ` ${skipped} had no usable date and could not be read.` : "") +
+    (own ? "" : " That workbook is from USPTO Automator, so it was left as it is. Now create a new Excel ledger.");
+});
+$("ledgerLink").onchange = ledgerAction(async () => {
+  const link = $("ledgerLink").value.trim().replace(/^"|"$/g, "");
+  if (link && !excelLink(link)) throw Error("That is not a web address. It must start with https://. A path on this computer cannot be opened from Chrome.");
+  await setLedgerLink(link); return link ? "Link saved." : "Link removed.";
+});
+
 // ---- Backup ----
 $("backup").onclick = async () => {
   if (!await keepEdits()) return;
@@ -99,5 +140,6 @@ $("file").onchange = async () => {
 };
 $("watch").onchange = async () => { $("watch").checked = await setWatching($("watch").checked); };
 $("watch").checked = await keepWatching();
+addEventListener("focus", showLedger);
 addEventListener("beforeunload", e => { if (dirty || typesDirty) e.preventDefault(); });
-showTemplates(); showTypes();
+showTemplates(); showTypes(); showPage(); await showLedger();

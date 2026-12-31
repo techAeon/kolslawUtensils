@@ -12,9 +12,8 @@
   <header class="bar"><img src="img/icon.svg" alt="" width="28" height="28"><span class="name">Filing Receipt Logger</span>
     <nav><a href="log.html" aria-current="page">Log</a><a href="settings.html">Settings</a></nav></header>
   <main>
-    <h1>Filing log</h1>
-    <div class="message ledger" id="ledger" hidden><span id="ledgerText" role="status"></span>
-      <button class="btn primary" id="ledgerUpdate">Update now</button><button class="btn" id="ledgerCreate">Create Excel ledger</button><button class="btn" id="ledgerOpen">Use an existing one</button><button class="link" id="ledgerStop">Disconnect</button></div>
+    <div class="title"><h1>Filing log</h1><a href="settings.html#log">Log settings</a><span id="excel"></span></div>
+    <p class="message warn" id="ledgerError" role="status" hidden></p>
     <section class="quarter" aria-labelledby="quarterTitle">
       <div class="quarter-head"><h2 id="quarterTitle">Quarter</h2><select id="quarter" aria-labelledby="quarterTitle"></select>
         <label for="target">Target hours</label><input id="target" type="number" min="0" step="any" placeholder="None"></div>

@@ -25,6 +25,30 @@ export async function readWorkbook(file) {
   return readLedger(await openWorkbook(await file.arrayBuffer()), (await load()).types);
 }
 
+// Whether the workbook can be reached: "none", "ok", "ask" (Chrome wants a click first) or "error" (the reason is in the state).
+export async function checkLedger() {
+  const l = await ledgerState();
+  if (!l) return "none";
+  const handle = await handles("readonly", s => s.get("ledger"));
+  if (handle && await handle.queryPermission({mode: "readwrite"}) !== "granted") return "ask";
+  let changed = l.pending || !handle;
+  if (!changed) try { changed = (await handle.getFile()).lastModified !== l.modified; } catch { changed = true; }
+  return !changed || await syncLedger() === "ok" ? "ok" : "error";
+}
+
+// Chrome never tells an extension where a file is, and Excel only opens web addresses from a link. So a
+// OneDrive or SharePoint address, if the user gives one, opens the workbook; otherwise a file window opens in its folder.
+export const setLedgerLink = link => setState({link});
+export function excelLink(link) {
+  let url;
+  try { url = new URL(link); } catch { return ""; }
+  if (url.protocol !== "https:") return "";
+  return /\.xlsx$/i.test(url.pathname) ? "ms-excel:ofe|u|" + url.origin + url.pathname : url.href;
+}
+export async function showInFolder() {
+  await showOpenFilePicker({types: TYPES, startIn: await handles("readonly", s => s.get("ledger"))});
+}
+
 // Writes the log to the workbook. Returns "none", "ok" or "pending"; the reason is in the state.
 export async function syncLedger({ask = false} = {}) {
   if (!await ledgerState()) return "none";
