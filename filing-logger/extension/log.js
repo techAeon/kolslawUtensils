@@ -1,4 +1,4 @@
-import {cleanEntry, entryDate, localDate, sumHours, toCsv} from "./core.js";
+import {cleanEntry, entryDate, isVoid, localDate, sumHours, toCsv} from "./core.js";
 import {$, changeEntries, download, el, load, options} from "./store.js";
 
 const EDITABLE = ["attorneyDocketNumber", "applicationNumber", "title", "taskType", "date", "hours", "notes"];
@@ -12,13 +12,14 @@ function filters() {
   const month = keep("month"), type = keep("type");
   options($("month"), [["", "All months"], ...unique(e => entryDate(e).slice(0, 7)).reverse().map(m => [m, nameMonth(m)])], "");
   options($("type"), [["", "All work types"], ...unique(e => e.taskType).map(t => [t, t])], "");
+  $("claimed").querySelector("[value=void]").hidden = !state.entries.some(isVoid);
   if ([...$("month").options].some(o => o.value === month)) $("month").value = month;
   if ([...$("type").options].some(o => o.value === type)) $("type").value = type;
 }
 function render() {
   const q = $("search").value.trim().toLowerCase(), month = $("month").value, type = $("type").value, claimed = $("claimed").value;
-  shown = state.entries.filter(e => (!month || entryDate(e).startsWith(month)) && (!type || e.taskType === type)
-    && (!claimed || (claimed === "yes") === e.hours > 0)
+  shown = state.entries.filter(e => isVoid(e) === (claimed === "void") && (!month || entryDate(e).startsWith(month)) && (!type || e.taskType === type)
+    && (!claimed || claimed === "void" || (claimed === "yes") === e.hours > 0)
     && (!q || [e.attorneyDocketNumber, e.applicationNumber, e.title, e.notes, e.taskType].join(" ").toLowerCase().includes(q)))
     .sort((a, b) => entryDate(b).localeCompare(entryDate(a)) || String(b.timestamp).localeCompare(String(a.timestamp)));
   const none = shown.filter(e => !(e.hours > 0)).length;
@@ -36,7 +37,7 @@ function render() {
   $("empty").textContent = state.entries.length ? "Nothing matches these filters." : "Nothing logged yet. Open a filing receipt in Patent Center and click the extension.";
   $("csv").disabled = !shown.length;
 }
-const update = entries => { state.entries = entries; filters(); render(); };
+const update = entries => { state.entries = entries.map(e => cleanEntry(e) || e); filters(); render(); };
 
 async function remove(entry) {
   update(await changeEntries(list => list.filter(e => e.id !== entry.id)));
@@ -57,7 +58,7 @@ function openEdit(entry) {
 $("edit").addEventListener("close", async () => {
   if ($("edit").returnValue !== "save") return;
   const change = Object.fromEntries(EDITABLE.map(f => [f, $("e-" + f).value])), id = editing.id;
-  update(await changeEntries(list => list.map(e => e.id === id ? cleanEntry({...e, ...change}) : e)));
+  update(await changeEntries(list => list.map(e => e.id === id ? cleanEntry({...cleanEntry(e), ...change}) : e)));
 });
 for (const id of ["search", "month", "type", "claimed"]) $(id).addEventListener("input", render);
 // The byte order mark makes Excel read accents and symbols correctly.

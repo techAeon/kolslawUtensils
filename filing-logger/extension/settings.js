@@ -1,4 +1,5 @@
-import {cleanTemplates, cleanTypes, fillTemplate, localDate, makeBackup, mergeBackup, newId, PLACEHOLDERS, readBackup} from "./core.js";
+import {cleanTemplates, cleanTypes, fillTemplate, isVoid, localDate, makeBackup, mergeBackup, newId, PLACEHOLDERS, readBackup, readLedger} from "./core.js";
+import {readSheet} from "./xlsx.js";
 import {$, download, el, load, save} from "./store.js";
 
 const SAMPLE = {attorneyDocketNumber: "ACME-0042-US", applicationNumber: "18/123,456", title: "Self-Dressing Cabbage Shredder",
@@ -84,11 +85,12 @@ $("file").onchange = async () => {
   if (!file || !await keepEdits()) return;
   if (typesDirty) return say("Save your work type changes first, then import.", true);
   try {
-    const backup = readBackup(await file.text());
+    const excel = /\.xlsx$/i.test(file.name);
+    const backup = excel ? readLedger(await readSheet(await file.arrayBuffer(), "Work Log")) : readBackup(await file.text());
     const {added, state: next} = mergeBackup(await load(), backup);
     await save(next); state = {...state, ...next}; showTemplates(); showTypes();
-    const already = backup.entries.length - added;
-    say(`Imported ${added} ${added === 1 ? "entry" : "entries"}.` + (already ? ` ${already} already in the log.` : "") + (backup.skipped ? ` ${backup.skipped} could not be read.` : ""));
+    const already = backup.entries.length - added, voided = backup.entries.filter(isVoid).length;
+    say(`Imported ${added} ${added === 1 ? "entry" : "entries"}.` + (already ? ` ${already} already in the log.` : "") + (voided ? ` ${voided} had been voided, so ${voided === 1 ? "it is" : "they are"} kept out of your totals.` : "") + (backup.skipped ? ` ${backup.skipped} had no usable date and could not be read.` : ""));
   } catch (e) { say(e.message, true); }
 };
 addEventListener("beforeunload", e => { if (dirty || typesDirty) e.preventDefault(); });

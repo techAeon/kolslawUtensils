@@ -144,6 +144,20 @@ assert.equal(s.entries.find(e => e.id === "old1").hours, 8);
 assert.equal(s.templates.at(-1).body, "Re {title}"); assert.equal(s.templates[0].id, "client");
 assert.equal(s.types[0].name, "Client call"); assert.ok(s.types.some(t => t.name === "Reissue"));
 
+// 8. The Excel ledger from v0.4: every row in, the voided one kept out of the totals.
+await p.setInputFiles("#file", fileURLToPath(new URL("../../tests/fixtures/automator-v04-ledger.xlsx", import.meta.url)));
+await p.waitForFunction(() => /Imported 3 entries\. 1 had been voided/.test(document.getElementById("status").textContent));
+await p.goto(url("log.html")); await p.waitForSelector("tbody tr");
+assert.match(await p.textContent("#stats"), /6 entries · 14\.55 hours/);
+await p.selectOption("#claimed", "void");
+assert.match(await p.textContent("tbody"), /Logged twice/); assert.equal(await p.locator("tbody tr").count(), 1);
+await p.selectOption("#claimed", "");
+// Editing an entry stored by v0.4 in the same folder changes its hours.
+await p.evaluate(async () => { const {entries} = await chrome.storage.local.get("entries");
+  await chrome.storage.local.set({entries: [...entries, {id: "v4", timestamp: "2026-09-09T15:00:00.000Z", attorneyDocketNumber: "V4-1", taskType: "IDS", status: "active", actualHours: 4, hours: 4, creditValue: 4}]}); });
+await p.locator("tr", {hasText: "V4-1"}).getByText("Edit").click(); await p.fill("#e-hours", "2"); await p.click("#editForm button[value=save]");
+await p.waitForFunction(() => /7 entries · 16\.55 hours/.test(document.getElementById("stats").textContent));
+
 assert.deepEqual(errors, []);
 await ctx.close();
 console.log("Filing Receipt Logger: all checks passed.");
