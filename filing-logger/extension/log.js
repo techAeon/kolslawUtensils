@@ -1,7 +1,8 @@
 import {cleanEntry, entryDate, isVoid, localDate, sumHours, toCsv} from "./core.js";
-import {$, changeEntries, download, el, load, options} from "./store.js";
+import {createLedger, disconnectLedger, ledgerState, openLedger, syncLedger} from "./ledger.js";
+import {$, changeEntries, download, el, keepWatching, load, options, save} from "./store.js";
 
-const EDITABLE = ["attorneyDocketNumber", "applicationNumber", "title", "taskType", "date", "hours", "notes"];
+const EDITABLE = ["attorneyDocketNumber", "applicationNumber", "title", "taskType", "paymentReference", "date", "hours", "notes"];
 let state = await load(), shown = [], editing = null;
 
 const nameMonth = m => { const [y, n] = m.split("-"); return new Date(y, n - 1, 1).toLocaleDateString("en-US", {month: "long", year: "numeric"}); };
@@ -20,7 +21,7 @@ function render() {
   const q = $("search").value.trim().toLowerCase(), month = $("month").value, type = $("type").value, claimed = $("claimed").value;
   shown = state.entries.filter(e => isVoid(e) === (claimed === "void") && (!month || entryDate(e).startsWith(month)) && (!type || e.taskType === type)
     && (!claimed || claimed === "void" || (claimed === "yes") === e.hours > 0)
-    && (!q || [e.attorneyDocketNumber, e.applicationNumber, e.title, e.notes, e.taskType].join(" ").toLowerCase().includes(q)))
+    && (!q || [e.attorneyDocketNumber, e.applicationNumber, e.title, e.notes, e.taskType, e.paymentReference].join(" ").toLowerCase().includes(q)))
     .sort((a, b) => entryDate(b).localeCompare(entryDate(a)) || String(b.timestamp).localeCompare(String(a.timestamp)));
   const none = shown.filter(e => !(e.hours > 0)).length;
   $("stats").replaceChildren(el("b", {textContent: shown.length}), shown.length === 1 ? " entry" : " entries", " \u00b7 ", el("b", {textContent: sumHours(shown)}), " hours", ` \u00b7 ${none} with no hours claimed`);
@@ -39,14 +40,41 @@ function render() {
 }
 const update = entries => { state.entries = entries.map(e => cleanEntry(e) || e); filters(); render(); };
 
+// ---- Excel ledger ----
+async function showLedger(note = "") {
+  const l = await ledgerState();
+  $("ledgerText").textContent = [note, !l ? "Keep a copy of this log in Excel. Every entry is written to a workbook you choose."
+    : l.pending ? `${l.name} is not up to date. ${l.error}`
+    : `Excel ledger: ${l.name}, updated ${new Date(l.written).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"})}.`].filter(Boolean).join(" ");
+  $("ledger").classList.toggle("warn", !!l?.pending); $("ledger").hidden = false;
+  $("ledgerUpdate").hidden = !l?.pending; $("ledgerStop").hidden = !l;
+  $("ledgerCreate").hidden = $("ledgerOpen").hidden = !!l && !(l.pending && l.error);
+}
+const ledgerAction = run => async () => {
+  let note = "";
+  try { note = await run() || ""; } catch (e) { if (e.name !== "AbortError") note = e.message; } // AbortError: the file picker was closed
+  await showLedger(note);
+};
+$("ledgerCreate").onclick = ledgerAction(async () => { await createLedger(); });
+$("ledgerUpdate").onclick = ledgerAction(async () => { await syncLedger({ask: true}); });
+$("ledgerStop").onclick = ledgerAction(async () => { await disconnectLedger(); return "Disconnected. The workbook itself is unchanged."; });
+$("ledgerOpen").onclick = ledgerAction(async () => {
+  const {added, own, skipped} = await openLedger();
+  return `Brought in ${added} ${added === 1 ? "entry" : "entries"}.` + (skipped ? ` ${skipped} had no usable date and could not be read.` : "") +
+    (own ? "" : " That workbook is from USPTO Automator, so it was left as it is.");
+});
+const written = async () => { await syncLedger({ask: true}); await showLedger(); };
+
 async function remove(entry) {
+  const {deleted = []} = await chrome.storage.local.get("deleted");
+  await save({deleted: [...deleted, entry.id].slice(-5000)}); // so its row in the ledger does not bring it back
   update(await changeEntries(list => list.filter(e => e.id !== entry.id)));
   $("undoBar").replaceChildren(`Deleted ${entry.taskType || "entry"}, ${entry.attorneyDocketNumber || entry.applicationNumber}. `,
     el("button", {className: "link", textContent: "Undo", onclick: async () => {
       update(await changeEntries(list => list.some(e => e.id === entry.id) ? list : [...list, entry]));
-      $("undoBar").hidden = true;
+      await save({deleted}); $("undoBar").hidden = true; await written();
     }}));
-  $("undoBar").hidden = false;
+  $("undoBar").hidden = false; await written();
 }
 function openEdit(entry) {
   editing = entry;
@@ -59,9 +87,13 @@ $("edit").addEventListener("close", async () => {
   if ($("edit").returnValue !== "save") return;
   const change = Object.fromEntries(EDITABLE.map(f => [f, $("e-" + f).value])), id = editing.id;
   update(await changeEntries(list => list.map(e => e.id === id ? cleanEntry({...cleanEntry(e), ...change}) : e)));
+  await written();
 });
 for (const id of ["search", "month", "type", "claimed"]) $(id).addEventListener("input", render);
 // The byte order mark makes Excel read accents and symbols correctly.
 $("csv").onclick = () => download(`filing-log-${$("month").value || localDate(new Date())}.csv`, "text/csv", "\ufeff" + toCsv(shown));
 chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && c.entries) update(c.entries.newValue || []); });
 update(state.entries);
+keepWatching();
+if ((await ledgerState())?.pending) await syncLedger();
+await showLedger();

@@ -19,7 +19,10 @@
       <p id="startText">Open a filing receipt in Patent Center, then read it here.</p>
       <p class="message error" id="startError" role="alert" hidden></p>
       <button class="btn primary wide" id="read">Read this receipt</button>
+      <button class="btn wide" id="last" hidden></button>
       <button class="btn wide" id="manual">Enter by hand</button>
+      <p class="message" id="ledgerNote" hidden></p>
+      <button class="btn wide" id="ledgerUpdate" hidden>Update Excel ledger</button>
       <p class="hint">Use <b>Enter by hand</b> to report a letter or anything without a receipt.</p>
     </section>
 
@@ -31,6 +34,7 @@
         <label class="full">Title<input id="title" autocomplete="off"></label>
         <label>Confirmation no.<input id="confirmationNumber" autocomplete="off"></label>
         <label>App. filing date<input id="filingDate" autocomplete="off"></label>
+        <div class="full pay"><label>Payment reference<input id="paymentReference" autocomplete="off"></label><button type="button" class="btn" id="readPayment">Read from page</button></div>
         <label class="full">Work type
           <select id="taskType"></select></label>
         <div class="full inline" id="newTypeRow" hidden>
@@ -47,6 +51,7 @@
       <details id="previewBox"><summary>Preview email</summary>
         <p class="preview-subject" id="previewSubject"></p><pre id="previewBody"></pre></details>
       <div class="actions">
+      <p class="message warn" id="duplicate" role="status" hidden></p>
       <p class="message error" id="formError" role="alert" hidden></p>
       <button class="btn primary wide" type="submit" id="saveEmail">Log it and open email</button>
       <div class="row"><button type="button" class="btn" id="saveOnly">Log only</button><button type="button" class="btn quiet" id="cancel">Cancel</button></div>
@@ -56,6 +61,8 @@
     <section id="done" hidden>
       <h2 id="doneTitle">Logged</h2>
       <p id="doneText"></p>
+      <p class="message" id="ledgerDone" role="status" hidden></p>
+      <button class="btn wide" id="ledgerRetry" hidden>Update Excel ledger</button>
       <p class="message" id="mailNote" role="status" hidden></p>
       <label>Send another email about it<select id="again"></select></label>
       <div class="row"><button class="btn" id="openAgain">Open email</button><button class="btn" id="copyAgain">Copy text</button></div>

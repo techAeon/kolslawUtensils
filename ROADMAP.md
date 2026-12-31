@@ -19,7 +19,7 @@ Suite-only tools, at least at first: Claims view (tree plus clean preview), Over
 
 Other utensils outside Word: the **USPTO Form Status Checker**, a folder-level script for Adobe Acrobat and PDF-XChange Editor that checks whether an open USPTO form is a revision USPTO currently lists. It lives in `uspto-form-checker/`, has its own tests and runbook, and is served from `/uspto-forms/` on the same site. It shares no code with the Word engine.
 
-The **Filing Receipt Logger** is a Chrome extension in `filing-logger/`. It reads a Patent Center filing receipt when clicked, logs the filing (hours optional, always starting at 0) and fills a report email from the user's templates. It has no backend and no webhook, asks for no standing site access, and is served as a zip from `/filing-logger/`.
+The **Filing Receipt Logger** is a Chrome extension in `filing-logger/`. It reads a Patent Center filing receipt when clicked, logs the filing (hours optional, always starting at 0), keeps an Excel ledger and fills a report email from the user's templates. It has no backend and no webhook, asks for standing access to Patent Center only if the user turns on automatic receipts, and is served as a zip from `/filing-logger/`.
 
 Snippet Inserter later: SharePoint and OneDrive team folders through Microsoft Graph (needs an Entra app registration and each firm's IT consent).
 

@@ -41,7 +41,7 @@
     <img class="app-icon" src="/assets/brand/logo/filing-logger-icon.svg" alt="">
     <p class="hero-eyebrow">A Kolslaw Utensil &middot; Chrome</p>
     <h1>Filing Receipt <em>Logger.</em></h1>
-    <p class="lead">File in Patent Center, click once, and the report email is written. Every filing goes into a log you can search and export.</p>
+    <p class="lead">File in Patent Center, click once, and the report email is written. Every filing goes into a log and an Excel ledger.</p>
     <div class="download-row" style="margin-top:2rem">
       <a class="btn btn-primary" href="/filing-logger/kolslaw-filing-logger.zip" download>Download for Chrome</a>
     </div>
@@ -59,6 +59,9 @@
         <li><strong>Reports letters too.</strong> Enter anything without a receipt by hand.</li>
         <li><strong>Leaves hours to you.</strong> Hours start at 0. Leave them there to report without claiming time.</li>
         <li><strong>Uses your work types.</strong> Add, rename and remove them, and choose the phrases that suggest each one.</li>
+        <li><strong>Keeps an Excel ledger.</strong> One sheet per quarter with case, date, type of work and hours, plus totals. It is updated each time you log something.</li>
+        <li><strong>Remembers the receipt.</strong> On the payment page, the filing&rsquo;s details are still there and the payment reference is added.</li>
+        <li><strong>Catches repeats.</strong> It warns you before logging the same work on the same case twice in a week.</li>
         <li><strong>Keeps a log.</strong> Search it, filter it by month or type, and export it to CSV.</li>
       </ul>
 
@@ -68,12 +71,13 @@
         <li>In Chrome, open <strong>chrome://extensions</strong> and turn on <strong>Developer mode</strong>.</li>
         <li>Choose <strong>Load unpacked</strong> and pick the <strong>kolslaw-filing-logger</strong> folder.</li>
         <li>Pin the extension, open a filing receipt in Patent Center and click it.</li>
+        <li>For the Excel file, open <strong>Log</strong> and choose <strong>Create Excel ledger</strong>.</li>
       </ol>
       <p>To update, download a backup from Settings, replace the files in the same folder, then press the reload button on the extension&rsquo;s card.</p>
 
       <h2 id="privacy">Privacy</h2>
-      <p>The extension reads a page only when you press <strong>Read this receipt</strong>, and only on patentcenter.uspto.gov. The details it reads, your log, your work types and your templates are stored in your browser on your computer. Kolslaw never receives them, and there are no analytics or accounts. Details leave the browser only when you open an email, copy its text, or export a file. The feedback links pass along the tool&rsquo;s version and your platform, and you see both before sending.</p>
-      <p>Removing the extension erases its log, so download a backup from Settings first.</p>
+      <p>The extension reads pages only on patentcenter.uspto.gov, and only when you press a button to read one. If you turn on <strong>Remember each receipt automatically</strong> in Settings, it also checks Patent Center pages as you open them and remembers the details of each receipt, until you turn that off. Only the last receipt is kept, until you log it, and it is not used after 12 hours. The details it reads, your log, your work types and your templates are stored in your browser on your computer. Kolslaw never receives them, and there are no analytics or accounts. Details leave the browser only when you open an email, copy its text, or export a file. If you create an Excel ledger, your entries are also written to that file, wherever you chose to save it. The feedback links pass along the tool&rsquo;s version and your platform, and you see both before sending.</p>
+      <p>Removing the extension erases its log, so download a backup from Settings first. An Excel ledger stays where you saved it.</p>
     </div>
   </div>
 </section>

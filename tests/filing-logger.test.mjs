@@ -5,7 +5,7 @@ import * as c from "../filing-logger/extension/core.js";
 import {filesIn, zip} from "../scripts/zip.mjs";
 import {inflateRawSync} from "node:zlib";
 import {DOMParser} from "@xmldom/xmldom";
-import {readSheet} from "../filing-logger/extension/xlsx.js";
+import {openWorkbook, writeWorkbook} from "../filing-logger/extension/xlsx.js";
 
 const ext = new URL("../filing-logger/extension/", import.meta.url);
 const read = f => readFileSync(new URL(f, ext), "utf8");
@@ -34,7 +34,7 @@ test("A type the user adds on top wins, and odd characters in a phrase are liter
 });
 
 test("No work type or template suggests hours", () => {
-  for (const t of c.DEFAULT_TYPES) assert.deepEqual(Object.keys(t), ["name", "keywords"]);
+  for (const t of c.DEFAULT_TYPES) assert.deepEqual(Object.keys(t), ["name", "code", "kind", "keywords"]);
   assert.match(read("popup.html"), /id="hours"[^>]*value="0"/);
 });
 
@@ -93,8 +93,8 @@ test("A v0.3 export imports once, keeping hours and unknown work types", () => {
 });
 
 const now = () => ({entries: [entry], types: c.DEFAULT_TYPES, templates: c.DEFAULT_TEMPLATES});
-const ledger = async (name, sheet = "Work Log") => c.readLedger(await readSheet(readFileSync(new URL(`fixtures/${name}.xlsx`, import.meta.url)), sheet,
-  x => new DOMParser().parseFromString(x, "application/xml")));
+const parse = x => new DOMParser().parseFromString(x, "application/xml");
+const ledger = async name => c.readLedger(await openWorkbook(readFileSync(new URL(`fixtures/${name}.xlsx`, import.meta.url)), parse));
 
 test("A v0.4 backup keeps actual hours, old details and voided status", () => {
   const old = {id: "entry-x", timestamp: "2026-08-12T15:00:00.000Z", updatedAt: "2026-08-12T15:00:00.000Z", taskType: "IDS", applicationNumber: "18/1",
@@ -122,8 +122,8 @@ test("The v0.4 Excel ledger imports every row", async () => {
   const m = c.mergeBackup(now(), b);
   assert.equal(m.added, 3);
   assert.ok(m.state.types.some(t => t.name === "Reissue"));
-  await assert.rejects(ledger("automator-v04-ledger", "Nope"), /no Work Log/);
-  await assert.rejects(readSheet(Buffer.from("not a zip, just some text here"), "Work Log"), /not an Excel workbook/);
+  await assert.rejects(c.readLedger({names: ["2024 Q1", "Key"], read: async () => []}), /not a filing log/);
+  await assert.rejects(openWorkbook(Buffer.from("not a zip, just some text here"), parse), /not an Excel workbook/);
 });
 
 test("A ledger edited by hand still imports, once", async () => {
@@ -134,6 +134,66 @@ test("A ledger edited by hand still imports, once", async () => {
   assert.deepEqual([b.entries[3].attorneyDocketNumber, b.entries[3].hours, c.entryDate(b.entries[3])], ["ACME-0050-US", 0.75, "2026-11-05"]);
   const once = c.mergeBackup(now(), b).state;
   assert.equal(c.mergeBackup(once, await ledger("automator-v04-ledger-edited")).added, 0);
+});
+
+const types = c.cleanTypes([{name: "IDS", code: "Disc", kind: "S"}, {name: "Letter", kind: "F"}, {name: "Response to Non-Final OA"}]);
+const written = async (list, extra = x => x) => openWorkbook(Buffer.from(await (await writeWorkbook(extra(c.ledgerSheets(list, types)))).arrayBuffer()), parse);
+test("The Excel ledger is a case list by quarter and reads back the same", async () => {
+  const odd = {...entry, id: "odd", title: '=1+1 & <b> "q" _x0041_ \u2019', notes: "a\nb", hours: 0.25, paymentReference: "E2026AB1234567"};
+  const list = [...(await ledger("automator-v04-ledger")).entries, c.cleanEntry(entry), c.cleanEntry(odd)], book = await written(list);
+  assert.deepEqual(book.names.filter(n => /^2026 Q[34]$/.test(n)), ["2026 Q4", "2026 Q3"]);
+  assert.deepEqual(book.names.slice(-5), ["Totals", "Key", "Voided", "USPTO Automator data", "About"]);
+  const q4 = await book.read("2026 Q4");
+  assert.deepEqual(Object.keys(q4[0]).slice(0, 5), ["Case/Docket", "Date Filed", "Formal/Substantive", "Type of Work", "Hours"]);
+  assert.deepEqual(Object.values(q4[1]).slice(0, 5), ["ACME-1", 46386, "S", "Disc", 0]);
+  assert.ok(!Object.keys(q4[0]).some(k => /bonus/i.test(k)));
+  assert.deepEqual((await book.read("Totals")).find(r => r.Quarter === "2026 Q3"), {Quarter: "2026 Q3", Entries: 1, Hours: 3.25, Formal: 0, Substantive: 1});
+  const back = await c.readLedger(book, types), plain = l => Object.fromEntries(l.map(e => [e.id, {...e, date: c.entryDate(e)}]));
+  assert.ok(back.own);
+  assert.deepEqual(plain(back.entries), plain(list));
+  assert.equal(c.mergeBackup({...now(), entries: list}, back).added, 0);
+  assert.ok(!c.ledgerSheets([entry], types).some(s => /Voided|Automator/.test(s.name)));
+});
+
+test("A row typed into a quarter needs only a date, and may use the short work type", async () => {
+  const book = await written([entry], sheets => { sheets.find(s => s.name === "2026 Q4").rows.push(["ACME-7", {date: 46371}, "", "disc", 1.5], ["NO-DATE"]); return sheets; });
+  const b = await c.readLedger(book, types), typed = b.entries.find(e => e.attorneyDocketNumber === "ACME-7");
+  assert.deepEqual([b.entries.length, b.skipped, typed.date, typed.taskType, typed.hours], [2, 1, "2026-12-15", "IDS", 1.5]);
+});
+
+test("Imported work types fill blanks and never replace what is set", () => {
+  const b = c.readBackup(JSON.stringify({entries: [], types: [{name: "ids", code: "D", kind: "F"}, {name: "Quayle Response", code: "Q", kind: "S"}]}));
+  const t = c.mergeBackup(now(), b).state.types;
+  assert.deepEqual([t.find(x => x.name === "IDS").code, t.find(x => x.name === "IDS").kind], ["D", "S"]);
+  assert.equal(t.find(x => x.code === "Q").kind, "S");
+  assert.equal(c.cleanTypes([{name: "RCE", keywords: []}])[0].kind, "S"); // saved before kinds existed
+});
+
+test("Duplicates: same matter, same work, within a week", () => {
+  const near = {...entry, id: "n", date: "2026-12-24", attorneyDocketNumber: "Other"};
+  const find = e => c.findDuplicate({...entry, ...e}, [near])?.id;
+  assert.equal(find({applicationNumber: "18/123456"}), "n");
+  assert.equal(find({date: "2027-01-01"}), undefined);
+  assert.equal(find({taskType: "RCE"}), undefined);
+  assert.equal(find({applicationNumber: "18/999,999", attorneyDocketNumber: "Other"}), undefined);
+  assert.equal(find({applicationNumber: "", attorneyDocketNumber: "other"}), "n");
+  assert.equal(c.findDuplicate(entry, [{...near, status: "void"}]), undefined);
+});
+
+test("A payment page takes its gaps from the last receipt, but never from another matter", () => {
+  const receipt = {kind: "receipt", applicationNumber: "18/123,456", attorneyDocketNumber: "ACME-1", title: "T", text: "IDS", receiptDate: "12/30/2026", readAt: 1000};
+  const page = {kind: "payment", applicationNumber: "", attorneyDocketNumber: "", title: "", text: "Paid", paymentReference: "E1"};
+  const {data, used} = c.withReceipt(page, receipt);
+  assert.deepEqual([used, data.attorneyDocketNumber, data.paymentReference, data.text], [true, "ACME-1", "E1", "IDS"]);
+  assert.equal(c.withReceipt({...page, applicationNumber: "17/000,001"}, receipt).used, false);
+  assert.equal(c.withReceipt({...page, kind: "receipt"}, receipt).used, false);
+  assert.equal(c.recentReceipt(receipt, 1000 + 13 * 36e5), null);
+  assert.equal(c.recentReceipt(undefined), null);
+});
+
+test("Payment page date styles and dashes from v0.4 are tidied", () => {
+  const e = c.cleanEntry({timestamp: "2026-08-12T15:00:00.000Z", filingDate: "2026-08-12T00:00:00", title: "-"});
+  assert.deepEqual([e.filingDate, e.title], ["08/12/2026", ""]);
 });
 
 test("Templates saved in v0.4 still fill in, without bonus credit", () => {
@@ -162,9 +222,10 @@ test("v0.3 email settings become a template", () => {
   assert.equal(c.migrateSettings().templates.length, 4);
 });
 
-test("The extension asks for no site access and every file it names exists", () => {
+test("The extension asks for no site access up front and every file it names exists", () => {
   const m = JSON.parse(read("manifest.json"));
   assert.deepEqual(m.permissions, ["activeTab", "scripting", "storage"]);
+  assert.deepEqual(m.optional_host_permissions, ["https://patentcenter.uspto.gov/*"]);
   for (const k of ["host_permissions", "content_scripts", "background", "key"]) assert.equal(m[k], undefined);
   assert.ok(m.description.length <= 132);
   const files = [m.action.default_popup, m.options_page, ...Object.values(m.icons), ...Object.values(m.action.default_icon)];

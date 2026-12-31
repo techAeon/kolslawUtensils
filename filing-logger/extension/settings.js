@@ -1,9 +1,9 @@
-import {cleanTemplates, cleanTypes, fillTemplate, isVoid, localDate, makeBackup, mergeBackup, newId, PLACEHOLDERS, readBackup, readLedger} from "./core.js";
-import {readSheet} from "./xlsx.js";
-import {$, download, el, load, save} from "./store.js";
+import {cleanTemplates, cleanTypes, fillTemplate, isVoid, localDate, makeBackup, mergeBackup, newId, PLACEHOLDERS, readBackup} from "./core.js";
+import {readWorkbook, syncLedger} from "./ledger.js";
+import {$, changeEntries, download, el, keepWatching, load, options, save, setWatching} from "./store.js";
 
 const SAMPLE = {attorneyDocketNumber: "ACME-0042-US", applicationNumber: "18/123,456", title: "Self-Dressing Cabbage Shredder",
-  confirmationNumber: "1234", filingDate: "03/14/2025", taskType: "Response to Non-Final OA", date: localDate(new Date()), hours: 0, notes: "Sample note."};
+  confirmationNumber: "1234", filingDate: "03/14/2025", taskType: "Response to Non-Final OA", date: localDate(new Date()), hours: 0, paymentReference: "E20261234567", notes: "Sample note."};
 const T = ["name", "to", "cc", "subject", "body"];
 let state = await load(), current = state.templates[0]?.id, dirty = false, typesDirty = false, focus = $("t-body");
 
@@ -58,8 +58,11 @@ $("chips").append(...PLACEHOLDERS.map(([key, label]) => el("button", {textConten
 }})));
 
 // ---- Work types ----
+const kindSelect = kind => { const s = el("select", {ariaLabel: "Formal or substantive"}); options(s, [["", "\u2013"], ["F", "Formal"], ["S", "Substantive"]], kind); return s; };
 const typeRow = t => {
   const row = el("tr", {}, el("td", {}, el("input", {value: t.name, ariaLabel: "Work type name"})),
+    el("td", {}, el("input", {value: t.code, ariaLabel: "Short name in Excel", placeholder: "Same as name"})),
+    el("td", {}, kindSelect(t.kind)),
     el("td", {}, el("input", {value: t.keywords.join(", "), ariaLabel: "Phrases, separated by commas", placeholder: "Never suggested"})),
     el("td", {className: "nowrap"}, el("button", {className: "link", textContent: "Move up", onclick: () => { row.previousElementSibling?.before(row); typesDirty = true; }}), " ",
       el("button", {className: "link", textContent: "Remove", onclick: () => { row.remove(); typesDirty = true; }})));
@@ -67,11 +70,11 @@ const typeRow = t => {
 };
 const showTypes = () => { typesDirty = false; $("types").replaceChildren(...state.types.map(typeRow)); };
 $("types").addEventListener("input", () => { typesDirty = true; });
-$("addType").onclick = () => { const row = typeRow({name: "", keywords: []}); $("types").prepend(row); row.querySelector("input").focus(); };
+$("addType").onclick = () => { const row = typeRow({name: "", code: "", kind: "", keywords: []}); $("types").prepend(row); row.querySelector("input").focus(); };
 $("saveTypes").onclick = async () => {
-  const types = cleanTypes([...$("types").rows].map(r => { const [name, keywords] = r.querySelectorAll("input"); return {name: name.value, keywords: keywords.value}; }));
+  const types = cleanTypes([...$("types").rows].map(r => { const [name, code, kind, keywords] = r.querySelectorAll("input, select"); return {name: name.value, code: code.value, kind: kind.value, keywords: keywords.value}; }));
   if (!types.length) return say("Keep at least one work type.", true);
-  state.types = types; await save({types}); showTypes(); say("Work types saved.");
+  state.types = types; await save({types}); showTypes(); say("Work types saved."); syncLedger({ask: true});
 };
 
 // ---- Backup ----
@@ -86,12 +89,15 @@ $("file").onchange = async () => {
   if (typesDirty) return say("Save your work type changes first, then import.", true);
   try {
     const excel = /\.xlsx$/i.test(file.name);
-    const backup = excel ? readLedger(await readSheet(await file.arrayBuffer(), "Work Log")) : readBackup(await file.text());
+    const backup = excel ? await readWorkbook(file) : readBackup(await file.text());
     const {added, state: next} = mergeBackup(await load(), backup);
-    await save(next); state = {...state, ...next}; showTemplates(); showTypes();
+    await changeEntries(() => next.entries); await save({types: next.types, templates: next.templates}); await syncLedger({ask: true});
+    state = {...state, ...next}; showTemplates(); showTypes();
     const already = backup.entries.length - added, voided = backup.entries.filter(isVoid).length;
     say(`Imported ${added} ${added === 1 ? "entry" : "entries"}.` + (already ? ` ${already} already in the log.` : "") + (voided ? ` ${voided} had been voided, so ${voided === 1 ? "it is" : "they are"} kept out of your totals.` : "") + (backup.skipped ? ` ${backup.skipped} had no usable date and could not be read.` : ""));
   } catch (e) { say(e.message, true); }
 };
+$("watch").onchange = async () => { $("watch").checked = await setWatching($("watch").checked); };
+$("watch").checked = await keepWatching();
 addEventListener("beforeunload", e => { if (dirty || typesDirty) e.preventDefault(); });
 showTemplates(); showTypes();
