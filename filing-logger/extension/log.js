@@ -1,5 +1,5 @@
 import {cleanEntry, entryDate, isVoid, localDate, parseHours, quarterOf, quarterStats, sumHours, toCsv} from "./core.js";
-import {checkLedger, excelLink, ledgerState, showInFolder, syncLedger} from "./ledger.js";
+import {checkLedger, excelLink, ledgerState, syncLedger} from "./ledger.js";
 import {$, changeEntries, download, el, keepWatching, load, options, save, setTarget} from "./store.js";
 
 const EDITABLE = ["attorneyDocketNumber", "applicationNumber", "title", "taskType", "paymentReference", "date", "hours", "notes"];
@@ -83,9 +83,9 @@ async function showLedger(status) {
   $("excel").replaceChildren(
     status === "none" ? pill("a", "Excel not connected", {href: "settings.html#log", title: "Set up the Excel ledger"})
     : !ok ? pill("button", `${l.name}: disconnected`, {title: "Click to reconnect", onclick: async () => { asked++; showLedger(await syncLedger({ask: true}) === "ok" ? "ok" : "error"); }})
-    : pill(href ? "a" : "button", `${l.name}: connected`, {
-      title: `Updated ${new Date(l.written).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"})}. Click to ${href ? "open it" : "show it in its folder"}.`,
-      ...(href ? {href, target: href.startsWith("https:") ? "_blank" : ""} : {onclick: () => showInFolder().catch(() => {})})})); // closing the file window is not an error
+    : pill("a", `${l.name}: connected`, {
+      title: `Updated ${new Date(l.written).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"})}. ${href ? "Click to open it." : "Click to add a link to the file."}`,
+      href: href || "settings.html#log", target: href.startsWith("https:") ? "_blank" : ""}));
   $("ledgerError").hidden = status !== "error"; $("ledgerError").textContent = l?.error || "";
 }
 addEventListener("focus", () => showLedger());

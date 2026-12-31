@@ -92,7 +92,7 @@ let asked = 0, shownLink = "";
 async function showLedger() {
   const turn = ++asked, status = await checkLedger(), l = await ledgerState();
   if (turn !== asked) return; // a newer check is under way
-  $("ledgerText").textContent = status === "none" ? "Keep a copy of the log in Excel. Every entry is written to a workbook you choose, with one sheet for each quarter."
+  $("ledgerText").textContent = status === "none" ? "Keep a copy of the log in Excel. Every entry is written to a workbook you choose, with one sheet for each quarter. If you already have a ledger, choose Use an existing one: creating a new one over it erases it."
     : status === "ok" ? `Connected to ${l.name}. Every entry is written to it.`
     : `${l.name} is disconnected. ${status === "ask" ? "Chrome needs your permission to use it again." : l.error}`;
   $("ledgerUpdate").hidden = status === "none" || status === "ok"; $("ledgerStop").hidden = $("linkRow").hidden = $("linkHint").hidden = status === "none";

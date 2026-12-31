@@ -177,8 +177,8 @@ await p.waitForFunction(() => /75% of 7 h/.test(document.getElementById("tiles")
 
 // 9. The Excel ledger. The file picker is replaced by Chrome's private file system, which gives the same kind of handle.
 const picker = () => {
-  const file = async o => { window.startIn = o?.startIn; return (await navigator.storage.getDirectory()).getFileHandle("Filing Log.xlsx", {create: true}); };
-  window.showSaveFilePicker = file; window.showOpenFilePicker = async o => [await file(o)];
+  const file = async () => (await navigator.storage.getDirectory()).getFileHandle("Filing Log.xlsx", {create: true});
+  window.showSaveFilePicker = file; window.showOpenFilePicker = async () => [await file()];
 };
 await ctx.addInitScript(picker);
 assert.equal(await p.textContent("#excel"), "Excel not connected");
@@ -190,8 +190,8 @@ const sheet = q => q.evaluate(async () => {
   return (await readWorkbook(await (await (await navigator.storage.getDirectory()).getFileHandle("Filing Log.xlsx")).getFile())).entries;
 });
 await p.click("#ledgerCreate"); await p.waitForFunction(() => /Connected to Filing Log/.test(document.getElementById("ledgerText").textContent)); await shot(p, "settings-log-connected", false);
-// The status opens the folder, or the workbook itself once it has a web address.
-await p.goto(url("log.html")); await ready(p); await p.click("#excel button"); await until(p, () => window.startIn?.name === "Filing Log.xlsx");
+// The status leads to the ledger settings, or to the workbook once it has a web address. It never opens a file window.
+await p.goto(url("log.html")); await ready(p); await p.click("#excel a"); await p.waitForURL(/settings\.html#log$/);
 await p.goto(url("settings.html#log")); await p.waitForSelector("#ledgerLink");
 await p.fill("#ledgerLink", "C:\\Filing Log.xlsx"); await p.press("#ledgerLink", "Tab"); await p.waitForFunction(() => /not a web address/.test(document.getElementById("status").textContent));
 await p.fill("#ledgerLink", "https://half-typed"); await p.evaluate(() => dispatchEvent(new Event("focus"))); await p.waitForTimeout(200);

@@ -36,17 +36,15 @@ export async function checkLedger() {
   return !changed || await syncLedger() === "ok" ? "ok" : "error";
 }
 
-// Chrome never tells an extension where a file is, and Excel only opens web addresses from a link. So a
-// OneDrive or SharePoint address, if the user gives one, opens the workbook; otherwise a file window opens in its folder.
+// Chrome never tells an extension where a file is and cannot open its folder, and Excel only opens web addresses
+// from a link. So the log links to the workbook only if the user gives its OneDrive or SharePoint address. A file
+// window could show the folder, but it looks as if it would replace the ledger.
 export const setLedgerLink = link => locked(() => setState({link}));
 export function excelLink(link) {
   let url;
   try { url = new URL(link); } catch { return ""; }
   if (url.protocol !== "https:") return "";
   return /\.xlsx$/i.test(url.pathname) ? "ms-excel:ofe|u|" + url.origin + url.pathname : url.href;
-}
-export async function showInFolder() {
-  await showOpenFilePicker({types: TYPES, startIn: await handles("readonly", s => s.get("ledger"))});
 }
 
 // Writes the log to the workbook. Returns "none", "ok" or "pending"; the reason is in the state.
