@@ -17,7 +17,7 @@ Kolslaw brand identity guide.
 | `logo/kolslaw-pc-horizontal-*.svg` | Law-firm lockup with P.C. |
 | `logo/kolslaw-utensils-*.svg` | Utensils lockups (horizontal and stacked) |
 | `logo/kolslaw-stacked-*.svg` | Stacked lockup |
-| `logo/tc-converter-icon.svg`, `logo/filing-logger-icon.svg` | App icons of single utensils |
+| `logo/tc-converter-icon.svg`, `logo/filing-logger-icon.svg`, `logo/filing-checklist-icon.svg` | App icons of single utensils |
 | `png/` | Favicons (`favicon.ico` holds 16/32/48), apple-touch icon, add-in icons 16-128, 512 px mark, lockup PNGs |
 
 Colour suffixes: `-green` full colour, `-mono` all Kolslaw Green, `-black`, `-white` (reverse).

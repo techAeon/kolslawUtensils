@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Filing Checklist &mdash; Kolslaw Utensils</title>
+  <meta name="description" content="A free Chrome extension that checks what you upload in Patent Center against an editable filing checklist.">
+  <meta name="theme-color" content="#2d5a1b">
+  <link rel="icon" href="/assets/brand/png/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/brand/png/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="container">
+      <a href="https://kolslaw.com/" class="logo-wrap">
+        <img src="/assets/img/kolslaw_mark.svg" alt="Kolslaw olive branch mark" class="logo-icon">
+        <span class="wordmark">KOLSLAW</span>
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="https://kolslaw.com/practice/">Practice</a>
+        <a href="/" aria-current="page">Utensils</a>
+        <a href="https://kolslaw.com/contact/">Contact</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+
+<style>
+  #standard, #privacy { scroll-margin-top: 6rem; }
+  details { border-bottom: 1px solid #e8e5de; }
+  summary { padding: .7rem 0; cursor: pointer; }
+  details h3 { margin-top: .5rem; }
+  .app-icon { width: 72px; height: 72px; margin-bottom: 1.25rem; display: block; }
+</style>
+
+<section class="page-header">
+  <div class="container">
+    <img class="app-icon" src="/assets/brand/logo/filing-checklist-icon.svg" alt="">
+    <p class="hero-eyebrow">A Kolslaw Utensil &middot; Chrome</p>
+    <h1>Filing <em>Checklist.</em></h1>
+    <p class="lead">Upload your files in Patent Center, and a panel beside them shows what you have and what is still missing.</p>
+    <div class="download-row" style="margin-top:2rem">
+      <a class="btn btn-primary" href="/filing-checklist/kolslaw-filing-checklist.zip" download>Download for Chrome</a>
+    </div>
+  </div>
+</section>
+<section class="section">
+  <div class="container">
+    <div class="prose" style="padding:0">
+      <div class="notice">Not affiliated with or endorsed by the USPTO. It goes by file names and descriptions, not by what is inside your files. Review everything before you submit.</div>
+
+      <h2>What it does</h2>
+      <ul>
+        <li><strong>Works out what you are filing.</strong> A new application, a restriction or office action response, an RCE, an IDS and more. If it cannot tell, or gets it wrong, you pick.</li>
+        <li><strong>Ticks items as you upload.</strong> It shows which file covered each item, and you can overrule it.</li>
+        <li><strong>Handles either-or items.</strong> No declaration yet? Confirm the late surcharge instead.</li>
+        <li><strong>Reminds you of the optional parts.</strong> Internet communications authorization, deferral of examination, priority, micro entity status and others.</li>
+        <li><strong>Uses your checklists.</strong> Edit them, or paste in new ones.</li>
+        <li><strong>Follows your firm&rsquo;s Word file.</strong> Link the firm&rsquo;s checklist document on a shared drive or web address. Edit that one file, and everyone linked to it gets the change and is told what changed.</li>
+      </ul>
+
+      <h2 id="standard">Standard checklists</h2>
+      <p>These come with the extension, ready to use or edit. If you choose to follow them, changes made here when the rules change reach you too, and never replace a checklist you edited. Last revised <!-- UPDATED -->.</p>
+      <p><a href="/filing-checklist/kolslaw-filing-checklists.docx" download>Download them as a Word file</a> to start your firm&rsquo;s own.</p>
+      <!-- STANDARD CHECKLISTS -->
+
+      <h2>Install</h2>
+      <ol>
+        <li>Download the file above and unzip it to a folder you will keep.</li>
+        <li>In Chrome, open <strong>chrome://extensions</strong> and turn on <strong>Developer mode</strong>.</li>
+        <li>Choose <strong>Load unpacked</strong> and pick the <strong>kolslaw-filing-checklist</strong> folder.</li>
+        <li>Open or reload Patent Center, start a filing, and click the green button on the page or the extension&rsquo;s icon.</li>
+      </ol>
+      <p>To update, export your checklists, replace the files in the same folder, then press the reload button on the extension&rsquo;s card.</p>
+
+      <h2 id="privacy">Privacy</h2>
+      <p>The extension runs only on patentcenter.uspto.gov. While that site is open it reads the names and descriptions of the files listed there, the names of files you choose for upload, page headings and the application number. It never opens your files, and it never fills in or submits anything. What it reads stays in your browser and is dropped when you close it. Your checklists are stored in your browser on your computer. If you link a firm checklist file, it is read straight from where your firm keeps it, a copy stays in your browser, and the file is never changed. Linking by web address asks Chrome for access to that one site. If you choose to get updates to the standard checklists, the extension downloads them from this site about once a day while you use it, and sends nothing about you or your filings. Kolslaw never receives any of this, and there are no analytics or accounts. The feedback links pass along the tool&rsquo;s version and your platform, and you see both before sending.</p>
+    </div>
+  </div>
+</section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-inner">
+        <a href="https://kolslaw.com/" class="footer-brand" style="text-decoration:none">
+          <img src="/assets/img/kolslaw_mark.svg" alt="" class="footer-logo">
+          <span class="footer-name">KOLSLAW</span>
+        </a>
+        <nav class="footer-nav" aria-label="Footer navigation">
+          <a href="https://kolslaw.com/practice/">Practice</a>
+          <a href="/">Utensils</a>
+          <a href="https://kolslaw.com/contact/">Contact</a>
+          <a href="https://kolslaw.com/legal/">Legal</a>
+        </nav>
+        <p class="footer-micro">
+          &copy; 2026 Kolslaw, P.C. Kolslaw Utensils are free drafting aids provided as is,
+          without warranty, and are not legal advice. Review every result before you file.
+          Attorney advertising. No attorney-client relationship is formed by use of this site
+          or its tools.
+        </p>
+      </div>
+    </div>
+  </footer>
+
+</body>
+</html>

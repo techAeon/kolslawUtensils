@@ -87,6 +87,19 @@ function filingApp(px) {
     `<path fill="${C.green}" d="${leafPath(tx - sw * 0.1, ty + sw * 0.4, 38, len)}"/></svg>\n`;
 }
 
+// Filing Checklist app icon: a clipboard whose last row is ticked with the brand leaf. 32 px and
+// below keep only the clipboard and the leaf tick.
+function checklistApp(px) {
+  const small = px <= 32, [x, y, w, h] = small ? [18.75, 12.5, 62.5, 81.25] : [22, 17, 56, 71];
+  const [tx, ty, arm, len, sw] = small ? [44, 80, 12, 48, 8.5] : [45, 80, 10, 36, 5];
+  const row = y => `M31 ${y}l3.5 3.5l6-7M48 ${y}H69`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="16" fill="${C.green}"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" fill="${C.white}"/>` +
+    `<rect x="${small ? 34.375 : 37}" y="${small ? 6.25 : 10}" width="${small ? 31.25 : 26}" height="${small ? 12.5 : 14}" rx="4" fill="${tokens.color.green["300"]}" stroke="${C.green}" stroke-width="${small ? 0 : 3}"/>` +
+    (small ? "" : `<path d="${row(36)}${row(49)}" fill="none" stroke="${tokens.color.green["400"]}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`) +
+    `<path d="M${n(tx - arm)} ${n(ty - arm)}Q${n(tx - arm * 0.3)} ${n(ty - arm * 0.75)} ${tx} ${ty}" fill="none" stroke="${C.green}" stroke-width="${sw}" stroke-linecap="round"/>` +
+    `<path fill="${C.green}" d="${leafPath(tx - sw * 0.1, ty + sw * 0.4, 38, len)}"/></svg>\n`;
+}
+
 // ---- Wordmark ----------------------------------------------------------
 // KOLSLAW in Jost Medium, tracked +200 (0.2 em), as on kolslaw.com. Converted to outlines.
 const font = w => opentype.parse(readFileSync(require.resolve(`@fontsource/jost/files/jost-latin-${w}-normal.woff`)).buffer);
@@ -208,13 +221,17 @@ for (const [name, c] of Object.entries(schemes)) {
 files["logo/kolslaw-k-icon.svg"] = kIcon();
 files["logo/kolslaw-k-icon-round.svg"] = kIcon(true);
 files["logo/filing-logger-icon.svg"] = filingApp(128);
+files["logo/filing-checklist-icon.svg"] = checklistApp(128);
 mkdirSync(join(out, "logo"), {recursive: true});
 for (const [f, s] of Object.entries(files)) writeFileSync(join(out, f), s);
 writeFileSync(join(root, "site/favicon.svg"), files["logo/kolslaw-mark-reduced-green.svg"]); // SVG favicon = reduced mark
-const extension = join(root, "filing-logger/extension");
-writeFileSync(join(extension, "img/icon.svg"), filingApp(128));
-writeFileSync(join(extension, "img/kolslaw.svg"), files["logo/kolslaw-horizontal-green.svg"]);
-writeFileSync(join(extension, "tokens.css"), tokensCss(tokens)); // an extension cannot load the site's copy
+const extensions = [["filing-logger", filingApp], ["filing-checklist", checklistApp]];
+for (const [dir, icon] of extensions) {
+  const extension = join(root, dir, "extension");
+  writeFileSync(join(extension, "img/icon.svg"), icon(128));
+  writeFileSync(join(extension, "img/kolslaw.svg"), files["logo/kolslaw-horizontal-green.svg"]);
+  writeFileSync(join(extension, "tokens.css"), tokensCss(tokens)); // an extension cannot load the site's copy
+}
 console.log(`Wrote ${Object.keys(files).length} SVGs to site/assets/brand/logo/`);
 
 if (process.argv.includes("--png")) {
@@ -291,7 +308,7 @@ if (process.argv.includes("--png")) {
     await rasterTo(pick(px), px, join(word, `icon-${px}.png`));
     await rasterTo(tcApp(px), px, join(word, `icon-tcapp-${px}.png`));
   }
-  for (const px of [16, 32, 48, 128]) await rasterTo(filingApp(px), px, join(extension, `img/icon-${px}.png`));
+  for (const [dir, icon] of extensions) for (const px of [16, 32, 48, 128]) await rasterTo(icon(px), px, join(root, dir, `extension/img/icon-${px}.png`));
   for (const px of [64, 128]) await rasterTo(tcApp(px), px, join(out, `png/tc-converter-icon-${px}.png`));
   writeFileSync(join(out, "logo/tc-converter-icon.svg"), tcApp(32) + "\n");
   console.log("Wrote Word ribbon icons to word/");
