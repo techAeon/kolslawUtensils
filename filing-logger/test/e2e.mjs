@@ -59,6 +59,11 @@ async function popup(path = "/known", view = "#start") {
   await p.waitForSelector(`${view}:not([hidden]), #form:not([hidden])`);
   return p;
 }
+// waitForFunction does not wait for an async check's answer, so those are polled from here.
+const until = async (p, check) => {
+  for (let i = 0; i < 100; i++) { if (await p.evaluate(check)) return; await p.waitForTimeout(50); }
+  throw Error("Timed out: " + check);
+};
 const shot = async (p, name, full = true) => shots && p.screenshot({path: join(shots, name + ".png"), fullPage: full});
 const vals = (p, ids) => p.evaluate(l => l.map(i => document.getElementById(i).value), ids);
 const mail = p => p.evaluate(() => decodeURIComponent(window.mails.at(-1) || ""));
@@ -130,6 +135,7 @@ await p.close();
 
 // 7. Settings: templates, types, import.
 p = await ctx.newPage(); await p.goto(url("settings.html")); await p.waitForSelector("#templates button"); await shot(p, "settings");
+const tab = name => p.click(`.tabs a[href="#${name}"]`);
 await p.click("#addTemplate"); await p.waitForFunction(() => document.querySelectorAll("#templates li").length === 5);
 await p.fill("#t-name", "Partner note"); await p.fill("#t-body", "Re "); await p.getByRole("button", {name: "Title", exact: true}).click();
 assert.equal(await p.inputValue("#t-body"), "Re {title}");
@@ -137,7 +143,7 @@ await p.locator("#templates button").first().click(); // switching saves the edi
 await p.waitForFunction(() => document.getElementById("t-name").value === "Filing report to client");
 await p.click("#deleteTemplate"); await p.click("#status button");
 await p.waitForFunction(() => document.querySelectorAll("#templates li").length === 5);
-await p.locator("#types input").first().fill("Client call"); await p.click("#saveTypes");
+await tab("work"); await shot(p, "settings-work"); await p.locator("#types input").first().fill("Client call"); await p.click("#saveTypes");
 await p.setInputFiles("#file", {name: "old.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify([
   {id: "old1", timestamp: "2026-11-03T15:00:00.000Z", hours: 99}, {id: "old2", timestamp: "2026-04-03T15:00:00.000Z", taskType: "Reissue", hours: 2}]))});
 await p.waitForFunction(() => /Imported 1 entry\. 1 already/.test(document.getElementById("status").textContent));
@@ -160,24 +166,51 @@ await p.evaluate(async () => { const {entries} = await chrome.storage.local.get(
 await p.locator("tr", {hasText: "V4-1"}).getByText("Edit").click(); await p.fill("#e-hours", "2"); await p.click("#editForm button[value=save]");
 await p.waitForFunction(() => /7 entries · 16\.55 hours/.test(document.getElementById("stats").textContent));
 
+// The quarter summary: v0.4's target came in with its ledger, and a target set here is kept.
+await p.selectOption("#quarter", "2026 Q3");
+assert.equal(await p.inputValue("#target"), "100");
+assert.match(await p.textContent("#tiles"), /Hours5\.25 h5% of 100 h/); await shot(p, "log-quarter", false);
+await p.fill("#target", ""); await p.press("#target", "Tab"); await p.waitForFunction(() => document.getElementById("progress").hidden);
+await until(p, async () => (await chrome.storage.local.get("targets")).targets["2026 Q3"] === 0);
+await p.fill("#target", "7"); await p.press("#target", "Tab"); await until(p, async () => (await chrome.storage.local.get("targets")).targets["2026 Q3"] === 7);
+await p.waitForFunction(() => /75% of 7 h/.test(document.getElementById("tiles").textContent));
+
 // 9. The Excel ledger. The file picker is replaced by Chrome's private file system, which gives the same kind of handle.
-await p.evaluate(async () => {
-  const file = async () => (await navigator.storage.getDirectory()).getFileHandle("Filing Log.xlsx", {create: true});
-  window.showSaveFilePicker = file; window.showOpenFilePicker = async () => [await file()];
-});
-assert.match(await p.textContent("#ledgerText"), /Keep a copy of this log in Excel/); await shot(p, "log-ledger", false);
-const ready = q => q.waitForFunction(() => /Excel ledger: Filing Log\.xlsx, updated/.test(document.getElementById("ledgerText").textContent));
+const picker = () => {
+  const file = async o => { window.startIn = o?.startIn; return (await navigator.storage.getDirectory()).getFileHandle("Filing Log.xlsx", {create: true}); };
+  window.showSaveFilePicker = file; window.showOpenFilePicker = async o => [await file(o)];
+};
+await ctx.addInitScript(picker);
+assert.equal(await p.textContent("#excel"), "Excel not connected");
+await p.click("#excel a"); await p.waitForSelector("#log:not([hidden])"); assert.equal(await p.isVisible("#email"), false);
+await shot(p, "settings-log", false);
+const ready = q => q.waitForFunction(() => /Filing Log\.xlsx: connected/.test(document.getElementById("excel").textContent));
 const sheet = q => q.evaluate(async () => {
   const {readWorkbook} = await import("./ledger.js");
   return (await readWorkbook(await (await (await navigator.storage.getDirectory()).getFileHandle("Filing Log.xlsx")).getFile())).entries;
 });
-await p.click("#ledgerCreate"); await ready(p); assert.equal((await sheet(p)).length, 8);
+await p.click("#ledgerCreate"); await p.waitForFunction(() => /Connected to Filing Log/.test(document.getElementById("ledgerText").textContent)); await shot(p, "settings-log-connected", false);
+// The status opens the folder, or the workbook itself once it has a web address.
+await p.goto(url("log.html")); await ready(p); await p.click("#excel button"); await until(p, () => window.startIn?.name === "Filing Log.xlsx");
+await p.goto(url("settings.html#log")); await p.waitForSelector("#ledgerLink");
+await p.fill("#ledgerLink", "C:\\Filing Log.xlsx"); await p.press("#ledgerLink", "Tab"); await p.waitForFunction(() => /not a web address/.test(document.getElementById("status").textContent));
+await p.fill("#ledgerLink", "https://half-typed"); await p.evaluate(() => dispatchEvent(new Event("focus"))); await p.waitForTimeout(200);
+assert.equal(await p.inputValue("#ledgerLink"), "https://half-typed"); // a refresh leaves it alone
+await p.fill("#ledgerLink", "https://example.sharepoint.com/Documents/Filing%20Log.xlsx?web=1"); await p.press("#ledgerLink", "Tab"); await p.waitForFunction(() => /Link saved/.test(document.getElementById("status").textContent));
+await p.goto(url("log.html")); await ready(p);
+assert.equal(await p.getAttribute("#excel a", "href"), "ms-excel:ofe|u|https://example.sharepoint.com/Documents/Filing%20Log.xlsx");
+// Without permission it turns red, and a click reconnects it.
+await p.evaluate(() => { const ask = FileSystemHandle.prototype.queryPermission; FileSystemHandle.prototype.queryPermission = async () => "prompt";
+  FileSystemHandle.prototype.requestPermission = async () => { FileSystemHandle.prototype.queryPermission = ask; return "granted"; }; dispatchEvent(new Event("focus")); });
+await p.waitForSelector("#excel .off"); await shot(p, "log-disconnected", false); await p.click("#excel button"); await ready(p);
+assert.equal((await sheet(p)).length, 8);
+assert.equal(await p.evaluate(async () => (await (await import("./ledger.js")).readWorkbook(await (await (await navigator.storage.getDirectory()).getFileHandle("Filing Log.xlsx")).getFile())).targets["2026 Q3"]), 7);
 await shot(p, "log-ledger", false);
 if (shots) writeFileSync(join(shots, "Filing Log.xlsx"), Buffer.from(await p.evaluate(async () => Array.from(new Uint8Array(await (await (await (await navigator.storage.getDirectory()).getFileHandle("Filing Log.xlsx")).getFile()).arrayBuffer())))));
 // A delete reaches the file; a row added to the file outside the log comes in; the deleted one stays gone.
 await p.locator("tr", {hasText: "V4-1"}).getByText("Delete").click();
 await p.waitForFunction(() => document.querySelectorAll("tbody tr").length === 6); await ready(p);
-await p.waitForFunction(async () => !(await chrome.storage.local.get("ledger")).ledger.pending);
+await until(p, async () => !(await chrome.storage.local.get("ledger")).ledger.pending);
 assert.equal((await sheet(p)).length, 7);
 await p.evaluate(async () => {
   const {writeWorkbook} = await import("./xlsx.js"), {ledgerSheets} = await import("./core.js"), {entries} = await chrome.storage.local.get("entries");
@@ -215,20 +248,20 @@ p = await popup("/payment-other"); await p.click("#readPayment"); await p.waitFo
 assert.match(await p.textContent("#formError"), /17\/000,001, a different matter/); await p.close();
 p = await popup("/payment"); await p.click("#readPayment");
 await p.waitForFunction(() => document.getElementById("paymentReference").value === "E20261234567890");
-await p.click("#cancel"); assert.match(await p.textContent("#last"), /ACME-0042-US/);
+await p.click("#cancel"); await p.waitForFunction(() => /ACME-0042-US/.test(document.getElementById("last").textContent));
 await p.click("#read"); await p.waitForSelector("#form:not([hidden])");
 assert.deepEqual(await vals(p, ["applicationNumber", "paymentReference", "filingDate", "taskType"]), ["18/123,456", "E20261234567890", "03/14/2025", "Response to Non-Final OA"]);
 assert.match(await p.textContent("#missing"), /come from the last receipt, ACME-0042-US/); await shot(p, "popup-payment", false);
 await p.click("#cancel"); await p.close();
 // Automatically, once turned on: opening the receipt is enough.
-p = await ctx.newPage(); await p.goto(url("settings.html")); await p.waitForSelector("#types tr");
+p = await ctx.newPage(); await p.goto(url("settings.html#log")); await p.waitForSelector("#watch");
 await p.evaluate(() => chrome.storage.local.remove("lastReceipt"));
 await site.goto("https://patentcenter.uspto.gov/known"); await site.waitForTimeout(300);
 assert.equal(await p.evaluate(async () => (await chrome.storage.local.get("lastReceipt")).lastReceipt), undefined);
-await p.click("#watch"); await p.waitForFunction(async () => (await chrome.scripting.getRegisteredContentScripts()).length === 1);
+await p.click("#watch"); await until(p, async () => (await chrome.scripting.getRegisteredContentScripts()).length === 1);
 await site.goto("https://patentcenter.uspto.gov/known");
-await p.waitForFunction(async () => (await chrome.storage.local.get("lastReceipt")).lastReceipt?.attorneyDocketNumber === "ACME-0042-US");
-await p.click("#watch"); await p.waitForFunction(async () => !(await chrome.scripting.getRegisteredContentScripts()).length && !(await chrome.storage.local.get("lastReceipt")).lastReceipt);
+await until(p, async () => (await chrome.storage.local.get("lastReceipt")).lastReceipt?.attorneyDocketNumber === "ACME-0042-US");
+await p.click("#watch"); await until(p, async () => !(await chrome.scripting.getRegisteredContentScripts()).length && !(await chrome.storage.local.get("lastReceipt")).lastReceipt);
 
 assert.deepEqual(errors, []);
 await ctx.close();

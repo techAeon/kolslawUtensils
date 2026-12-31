@@ -1,15 +1,16 @@
 // Everything lives in chrome.storage.local, in this browser only.
-import {cleanEntry, cleanTypes, migrateSettings} from "./core.js";
+import {cleanEntry, cleanTargets, cleanTypes, migrateSettings} from "./core.js";
 
 export async function load() {
-  const got = await chrome.storage.local.get(["entries", "types", "templates", "templateId"]);
+  const got = await chrome.storage.local.get(["entries", "types", "templates", "templateId", "targets", "quarterlyTargets"]);
   const entries = (got.entries || []).map(e => cleanEntry(e) || e); // entries left by USPTO Automator
-  if (got.types && got.templates) return {templateId: "", ...got, types: cleanTypes(got.types), entries};
+  const targets = got.targets || cleanTargets(got.quarterlyTargets); // v0.4 kept them under the other name
+  if (got.types && got.templates) return {templateId: "", ...got, targets, types: cleanTypes(got.types), entries};
   // First run. USPTO Automator kept its email settings in sync storage; they are copied, not removed.
   const old = await chrome.storage.sync.get(["emailTo", "emailCc", "emailSubjectTemplate", "emailBodyTemplate"]).catch(() => ({}));
   const first = migrateSettings(old, entries);
   await chrome.storage.local.set(first);
-  return {...first, entries};
+  return {...first, entries, targets};
 }
 export const save = part => chrome.storage.local.set(part);
 
@@ -22,6 +23,12 @@ export const changeEntries = fn => locked(async () => {
   const next = fn(entries);
   await chrome.storage.local.set({entries: next, ...(ledger && {ledger: {...ledger, pending: true}})});
   return next;
+});
+
+// The hours to reach in a quarter. 0 is kept, so an old file does not bring a removed target back.
+export const setTarget = (quarter, hours) => locked(async () => {
+  const {targets} = await load(), {ledger} = await chrome.storage.local.get("ledger");
+  await chrome.storage.local.set({targets: {...targets, [quarter]: hours}, ...(ledger && {ledger: {...ledger, pending: true}})});
 });
 
 // ---- Remembering receipts: off unless the user turns it on in Settings ----

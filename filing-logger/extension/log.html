@@ -12,10 +12,16 @@
   <header class="bar"><img src="img/icon.svg" alt="" width="28" height="28"><span class="name">Filing Receipt Logger</span>
     <nav><a href="log.html" aria-current="page">Log</a><a href="settings.html">Settings</a></nav></header>
   <main>
-    <h1>Filing log</h1>
-    <p class="stats" id="stats"></p>
-    <div class="message ledger" id="ledger" hidden><span id="ledgerText" role="status"></span>
-      <button class="btn primary" id="ledgerUpdate">Update now</button><button class="btn" id="ledgerCreate">Create Excel ledger</button><button class="btn" id="ledgerOpen">Use an existing one</button><button class="link" id="ledgerStop">Disconnect</button></div>
+    <div class="title"><h1>Filing log</h1><a href="settings.html#log">Log settings</a><span id="excel"></span></div>
+    <p class="message warn" id="ledgerError" role="status" hidden></p>
+    <section class="quarter" aria-labelledby="quarterTitle">
+      <div class="quarter-head"><h2 id="quarterTitle">Quarter</h2><select id="quarter" aria-labelledby="quarterTitle"></select>
+        <label for="target">Target hours</label><input id="target" type="number" min="0" step="any" placeholder="None"></div>
+      <dl class="tiles" id="tiles"></dl>
+      <div id="progress" hidden><div class="meter"><div id="fill"></div><i id="mark"></i></div>
+        <p class="meter-key"><span id="fillText"></span><span id="markText"></span></p></div>
+    </section>
+    <h2 class="entries">Entries</h2>
     <div class="tools">
       <input type="search" id="search" aria-label="Search the log" placeholder="Search docket, application, title, notes">
       <select id="month" aria-label="Month"></select>
@@ -23,6 +29,7 @@
       <select id="claimed" aria-label="Hours"><option value="">With or without hours</option><option value="yes">With hours</option><option value="no">No hours claimed</option><option value="void" hidden>Voided in USPTO Automator</option></select>
       <button class="btn primary" id="csv">Export CSV</button>
     </div>
+    <p class="stats" id="stats"></p>
     <p class="message" id="undoBar" role="status" hidden></p>
     <div class="table"><table>
       <thead><tr><th>Date</th><th>Docket</th><th>Application</th><th>Work type</th><th class="num">Hours</th><th>Notes</th><th><span class="sr">Actions</span></th></tr></thead>

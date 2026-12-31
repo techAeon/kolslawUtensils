@@ -25,6 +25,30 @@ export async function readWorkbook(file) {
   return readLedger(await openWorkbook(await file.arrayBuffer()), (await load()).types);
 }
 
+// Whether the workbook can be reached: "none", "ok", "ask" (Chrome wants a click first) or "error" (the reason is in the state).
+export async function checkLedger() {
+  const l = await ledgerState();
+  if (!l) return "none";
+  const handle = await handles("readonly", s => s.get("ledger"));
+  if (handle && await handle.queryPermission({mode: "readwrite"}) !== "granted") return "ask";
+  let changed = l.pending || !handle;
+  if (!changed) try { changed = (await handle.getFile()).lastModified !== l.modified; } catch { changed = true; }
+  return !changed || await syncLedger() === "ok" ? "ok" : "error";
+}
+
+// Chrome never tells an extension where a file is, and Excel only opens web addresses from a link. So a
+// OneDrive or SharePoint address, if the user gives one, opens the workbook; otherwise a file window opens in its folder.
+export const setLedgerLink = link => locked(() => setState({link}));
+export function excelLink(link) {
+  let url;
+  try { url = new URL(link); } catch { return ""; }
+  if (url.protocol !== "https:") return "";
+  return /\.xlsx$/i.test(url.pathname) ? "ms-excel:ofe|u|" + url.origin + url.pathname : url.href;
+}
+export async function showInFolder() {
+  await showOpenFilePicker({types: TYPES, startIn: await handles("readonly", s => s.get("ledger"))});
+}
+
 // Writes the log to the workbook. Returns "none", "ok" or "pending"; the reason is in the state.
 export async function syncLedger({ask = false} = {}) {
   if (!await ledgerState()) return "none";
@@ -44,10 +68,10 @@ export async function syncLedger({ask = false} = {}) {
         const found = await readWorkbook(file), {deleted = []} = await chrome.storage.local.get("deleted");
         found.entries = found.entries.filter(e => !deleted.includes(e.id));
         state = mergeBackup(state, found).state;
-        await chrome.storage.local.set({entries: state.entries, types: state.types});
+        await chrome.storage.local.set({entries: state.entries, types: state.types, targets: state.targets});
       }
       const out = await handle.createWritable();
-      await out.write(await writeWorkbook(ledgerSheets(state.entries, state.types)));
+      await out.write(await writeWorkbook(ledgerSheets(state.entries, state.types, state.targets)));
       await out.close();
       await setState({pending: false, error: "", written: Date.now(), modified: (await handle.getFile()).lastModified});
       return "ok";
@@ -73,7 +97,7 @@ export async function openLedger() {
   const [handle] = await showOpenFilePicker({types: TYPES}), file = await handle.getFile(), found = await readWorkbook(file);
   const added = await locked(async () => {
     const {added, state} = mergeBackup(await load(), found);
-    await chrome.storage.local.set({entries: state.entries, types: state.types});
+    await chrome.storage.local.set({entries: state.entries, types: state.types, targets: state.targets});
     return added;
   });
   if (found.own) await connect(handle, file.lastModified); else await syncLedger();

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Filing Receipt Logger settings</title>
+  <title>Settings</title>
   <link rel="icon" href="img/icon-32.png">
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="ui.css">
@@ -13,9 +13,10 @@
     <nav><a href="log.html">Log</a><a href="settings.html" aria-current="page">Settings</a></nav></header>
   <main>
     <h1>Settings</h1>
+    <nav class="tabs" aria-label="Settings pages"><a href="#email">Email templates</a><a href="#work">Work types</a><a href="#log">Filing log</a><a href="#data">Backup and import</a></nav>
     <p class="message" id="status" role="status" hidden></p>
 
-    <section><h2>Email templates</h2>
+    <section id="email"><h2>Email templates</h2>
       <p>Pick one each time you log something. Every template fills in the same details its own way.</p>
       <div class="split">
         <div><ul class="picker" id="templates"></ul><button class="btn" id="addTemplate">Add a template</button></div>
@@ -34,19 +35,24 @@
       </div>
     </section>
 
-    <section><h2>Work types</h2>
+    <section id="work" hidden><h2>Work types</h2>
       <p>Add, rename or remove types. When a receipt contains one of a type&rsquo;s phrases, that type is suggested; if several match, the highest in the list wins. Entries already logged keep the name they were logged with. The short name and kind fill the <b>Type of Work</b> and <b>Formal/Substantive</b> columns of the Excel ledger.</p>
       <div class="table"><table class="types"><thead><tr><th>Work type</th><th>Short name in Excel</th><th>Kind</th><th>Suggest it when the receipt says</th><th><span class="sr">Actions</span></th></tr></thead><tbody id="types"></tbody></table></div>
       <div class="row"><button class="btn" id="addType">Add a work type</button><button class="btn primary" id="saveTypes">Save work types</button></div>
     </section>
 
-    <section><h2>Payment page</h2>
+    <section id="log" hidden><h2>Excel ledger</h2>
+      <p id="ledgerText" role="status"></p>
+      <div class="row"><button class="btn primary" id="ledgerUpdate" hidden>Reconnect</button><button class="btn" id="ledgerCreate" hidden>Create Excel ledger</button><button class="btn" id="ledgerOpen" hidden>Use an existing one</button><button class="btn quiet" id="ledgerStop" hidden>Disconnect</button></div>
+      <label id="linkRow" hidden>Link to the file (optional)<input id="ledgerLink" type="url" placeholder="https://"></label>
+      <p class="hint" id="linkHint" hidden>If the file is in OneDrive or SharePoint, open it in Excel, choose File, Info, Copy path, and paste it here. The status in the log then opens the file in Excel. Without a link, it opens a window on the file&rsquo;s folder, because Chrome does not tell extensions where a file is.</p>
+      <h2>Payment page</h2>
       <label class="check"><input type="checkbox" id="watch"><span>Remember each receipt automatically, so its details are there on the payment page. Chrome will ask to let the extension read Patent Center pages. Only the last receipt is kept, in this browser, until you log it. It is not used after 12 hours.</span></label>
       <p class="hint">With this off, the extension reads a page only when you click. Read the receipt first, then use <b>Read from page</b> on the payment page.</p>
     </section>
 
-    <section><h2>Backup and import</h2>
-      <p>Your log, work types and templates are stored in this browser, and removing the extension erases them. The Excel ledger, set up in the log, keeps your entries; a backup also keeps work types and templates. Import also reads USPTO Automator&rsquo;s JSON export and its Excel ledger. It adds missing entries and never overwrites.</p>
+    <section id="data" hidden><h2>Backup and import</h2>
+      <p>Your log, work types and templates are stored in this browser, and removing the extension erases them. The Excel ledger, set up under Filing log, keeps your entries; a backup also keeps work types and templates. Import also reads USPTO Automator&rsquo;s JSON export and its Excel ledger. It adds missing entries and never overwrites.</p>
       <div class="row"><button class="btn" id="backup">Download backup</button><button class="btn" id="import">Import a file</button><input type="file" id="file" accept=".json,.xlsx" hidden></div>
     </section>
   </main>
