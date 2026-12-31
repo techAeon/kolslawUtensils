@@ -14,6 +14,8 @@
   <main>
     <h1>Filing log</h1>
     <p class="stats" id="stats"></p>
+    <div class="message ledger" id="ledger" hidden><span id="ledgerText" role="status"></span>
+      <button class="btn primary" id="ledgerUpdate">Update now</button><button class="btn" id="ledgerCreate">Create Excel ledger</button><button class="btn" id="ledgerOpen">Use an existing one</button><button class="link" id="ledgerStop">Disconnect</button></div>
     <div class="tools">
       <input type="search" id="search" aria-label="Search the log" placeholder="Search docket, application, title, notes">
       <select id="month" aria-label="Month"></select>
@@ -33,6 +35,7 @@
       <label>Docket<input id="e-attorneyDocketNumber"></label><label>Application no.<input id="e-applicationNumber"></label>
       <label class="full">Title<input id="e-title"></label>
       <label class="full">Work type<select id="e-taskType"></select></label>
+      <label class="full">Payment reference<input id="e-paymentReference"></label>
       <label>Date filed or sent<input id="e-date" type="date" required></label><label>Hours<input id="e-hours" type="number" min="0" step="any" required></label>
       <label class="full">Notes<textarea id="e-notes" rows="3"></textarea></label>
     </div>

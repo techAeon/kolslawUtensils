@@ -1,19 +1,41 @@
-import {cleanEntry, detectType, entryDate, fillTemplate, isVoid, localDate, mailtoUrl, newId, parseHours, sumHours, toIsoDate} from "./core.js";
-import {$, changeEntries, el, load, options, save} from "./store.js";
+import {cleanEntry, detectType, entryDate, fillTemplate, findDuplicate, isVoid, longDate, localDate, mailtoUrl, newId, parseHours, recentReceipt, sameMatter, sumHours, toIsoDate, withReceipt} from "./core.js";
+import {ledgerState, syncLedger} from "./ledger.js";
+import {$, changeEntries, el, keepWatching, load, options, save} from "./store.js";
 import {readReceipt} from "./receipt.js";
 
 const NEW = "\u0000new";
-const FIELDS = ["attorneyDocketNumber", "applicationNumber", "title", "confirmationNumber", "filingDate", "taskType", "date", "hours", "notes"];
+const FIELDS = ["attorneyDocketNumber", "applicationNumber", "title", "confirmationNumber", "filingDate", "paymentReference", "taskType", "date", "hours", "notes"];
 const NAMES = {attorneyDocketNumber: "docket", applicationNumber: "application number", title: "title", confirmationNumber: "confirmation number"};
 let state, logged = null;
 
 const show = id => { for (const s of ["start", "form", "done"]) $(s).hidden = s !== id; };
 const message = (id, text) => { $(id).textContent = text; $(id).hidden = !text; };
 
-function showStart(error = "") {
+const matter = r => r.attorneyDocketNumber || r.applicationNumber;
+const lastReceipt = async () => {
+  const kept = (await chrome.storage.local.get("lastReceipt")).lastReceipt, recent = recentReceipt(kept);
+  if (kept && !recent) await chrome.storage.local.remove("lastReceipt");
+  return recent;
+};
+
+// Says so when the Excel ledger is behind the log, with a button to catch it up.
+async function ledgerMessage(note, button, whenOk = "") {
+  const l = await ledgerState();
+  message(note, !l ? "" : l.pending ? `${l.name} is not up to date. ${l.error}` : whenOk);
+  $(note).classList.toggle("warn", !!l?.pending);
+  $(button).hidden = !l?.pending;
+}
+$("ledgerUpdate").onclick = async () => { await syncLedger({ask: true}); await ledgerMessage("ledgerNote", "ledgerUpdate", "Excel ledger updated."); };
+$("ledgerRetry").onclick = async () => { await syncLedger({ask: true}); await ledgerMessage("ledgerDone", "ledgerRetry", "Excel ledger updated."); };
+
+async function showStart(error = "") {
   const month = localDate(new Date()).slice(0, 7), now = state.entries.filter(e => !isVoid(e) && entryDate(e).startsWith(month));
   $("stats").replaceChildren(el("b", {textContent: now.length}), " logged this month", " \u00b7 ", el("b", {textContent: sumHours(now)}), " hours");
   message("startError", error);
+  const last = await lastReceipt();
+  $("last").hidden = !last;
+  if (last) $("last").textContent = "Use last receipt: " + matter(last);
+  await ledgerMessage("ledgerNote", "ledgerUpdate");
   show("start");
 }
 
@@ -39,6 +61,10 @@ const chosen = id => state.templates.find(t => t.id === $(id).value);
 function refresh() {
   const e = formEntry(), t = chosen("template");
   $("hoursHint").textContent = e.hours ? `${e.hours} hours will be logged.` : "0 hours: reported and logged, no hours claimed.";
+  const dupe = findDuplicate(e, state.entries);
+  message("duplicate", dupe ? `Already logged: ${dupe.taskType} for ${matter(dupe)} on ${longDate(entryDate(dupe))}, ${dupe.hours ? dupe.hours + " hours" : "no hours"}.` : "");
+  $("saveEmail").textContent = dupe ? "Log it again and open email" : "Log it and open email";
+  $("saveOnly").textContent = dupe ? "Log it again" : "Log only";
   const mail = t && fillTemplate(t, e);
   $("previewBox").hidden = !mail; $("saveEmail").hidden = !mail;
   if (mail) { $("previewSubject").textContent = mail.subject; $("previewBody").textContent = mail.body; }
@@ -71,21 +97,40 @@ $("more").onclick = () => step(0.5);
 const today = () => localDate(new Date());
 $("manual").onclick = () => showForm({date: today(), hours: 0});
 $("cancel").onclick = async () => { await dropDraft(); showStart(); };
-$("next").onclick = () => showStart();
-$("read").onclick = async () => {
-  let data;
+$("next").onclick = async () => { await chrome.storage.session.remove("unsent"); showStart(); };
+// Reads the open tab. Gives {data} or {error}.
+async function readTab() {
   try {
     const [tab] = await chrome.tabs.query({active: true, currentWindow: true});
     const host = URL.canParse(tab?.url || "") ? new URL(tab.url).hostname : "";
-    if (host !== "patentcenter.uspto.gov") return showStart("This tab is not Patent Center. Open the filing receipt there, or enter it by hand.");
-    [{result: data}] = await chrome.scripting.executeScript({target: {tabId: tab.id}, func: readReceipt});
-  } catch { return showStart("The page could not be read. Reload the Patent Center tab and try again."); }
-  if (!data || !(data.applicationNumber || data.attorneyDocketNumber))
+    if (host !== "patentcenter.uspto.gov") return {error: "This tab is not Patent Center. Open the filing receipt there, or enter it by hand."};
+    const [{result: data}] = await chrome.scripting.executeScript({target: {tabId: tab.id}, func: readReceipt});
+    return data ? {data} : {error: "The page could not be read. Reload the Patent Center tab and try again."};
+  } catch { return {error: "The page could not be read. Reload the Patent Center tab and try again."}; }
+}
+$("read").onclick = async () => {
+  const {data: page, error} = await readTab();
+  if (error) return showStart(error);
+  const {data, used} = withReceipt(page, await lastReceipt());
+  if (!matter(data))
     return showStart("No filing receipt was found on this page. Wait for the receipt to finish loading, or enter it by hand.");
+  if (page.kind !== "payment") await save({lastReceipt: {...page, readAt: Date.now()}}); // for the payment page
+  startForm(data, used);
+};
+$("last").onclick = async () => startForm(await lastReceipt(), false);
+function startForm(data, used) {
   const missing = Object.keys(NAMES).filter(k => !data[k]).map(k => NAMES[k]);
   const draft = {...data, taskType: detectType(data.text, state.types), date: toIsoDate(data.receiptDate) || today(), hours: 0,
-    missing: missing.length ? "Not found on the page: " + missing.join(", ") + ". Please fill in." : ""};
+    missing: [used && `Filing details come from the last receipt, ${matter(data)}. Check that this payment is for it.`,
+      missing.length && "Not found on the page: " + missing.join(", ") + ". Please fill in."].filter(Boolean).join(" ")};
   showForm(draft); keepDraft();
+}
+$("readPayment").onclick = async () => {
+  const {data, error} = await readTab(), form = formEntry();
+  const other = data && matter(data) && matter(form) && !sameMatter(data, form);
+  message("formError", error || (other ? `This page is for ${matter(data)}, a different matter.` : data.paymentReference ? "" : "No payment reference was found on this page."));
+  if (error || other || !data.paymentReference) return;
+  $("paymentReference").value = data.paymentReference; refresh(); keepDraft();
 };
 
 // ---- Save and email ----
@@ -96,6 +141,7 @@ async function openMail(template, entry) {
     try { await navigator.clipboard.writeText(mail.body); message("mailNote", "This email is too long to hand over whole, so its text was copied. Paste it into the new message."); }
     catch { message("mailNote", "This email is too long to hand over whole. Use Copy text, then paste it into the new message."); }
   }
+  await chrome.storage.session.remove("unsent");
   el("a", {href: url}).click();
 }
 async function submit(withEmail) {
@@ -107,18 +153,27 @@ async function submit(withEmail) {
   try {
     const entry = cleanEntry({...e, hours, id: newId(), timestamp: new Date().toISOString()});
     state.entries = await changeEntries(list => [...list, entry]);
-    logged = entry;
     const template = chosen("template");
     if (withEmail && template) { state.templateId = template.id; await save({templateId: template.id}); }
     await dropDraft();
-    $("doneText").textContent = `${entry.taskType}, ${entry.attorneyDocketNumber || entry.applicationNumber}. ` + (entry.hours ? `${entry.hours} hours.` : "No hours claimed.");
-    options($("again"), state.templates.map(t => [t.id, t.name]), $("template").value);
-    message("mailNote", "");
-    show("done");
+    await chrome.storage.local.remove("lastReceipt");
+    // Chrome may ask for permission to write the ledger, which can close this popup before the
+    // email opens. Then it is offered again next time.
+    if (withEmail && template) await chrome.storage.session.set({unsent: {entry, template: template.id}});
+    showDone(entry, $("template").value);
+    await syncLedger({ask: true});
+    await ledgerMessage("ledgerDone", "ledgerRetry", "Excel ledger updated.");
     if (withEmail && template) await openMail(template, entry);
   } catch (err) {
     message("formError", "It could not be saved: " + err.message);
   } finally { $("saveEmail").disabled = $("saveOnly").disabled = false; }
+}
+function showDone(entry, templateId) {
+  logged = entry;
+  $("doneText").textContent = `${entry.taskType}, ${entry.attorneyDocketNumber || entry.applicationNumber}. ` + (entry.hours ? `${entry.hours} hours.` : "No hours claimed.");
+  options($("again"), state.templates.map(t => [t.id, t.name]), templateId);
+  message("mailNote", ""); message("ledgerDone", ""); $("ledgerRetry").hidden = true;
+  show("done");
 }
 $("form").onsubmit = ev => { ev.preventDefault(); submit(!$("saveEmail").hidden); };
 $("saveOnly").onclick = () => submit(false);
@@ -131,5 +186,11 @@ $("copyAgain").onclick = async () => {
 };
 
 state = await load();
-const {draft} = await chrome.storage.session.get("draft");
-if (draft) showForm(draft); else showStart();
+keepWatching();
+const {draft, unsent} = await chrome.storage.session.get(["draft", "unsent"]);
+if (draft) showForm(draft);
+else if (unsent) {
+  showDone(unsent.entry, unsent.template);
+  message("mailNote", "This was logged, but its email was not opened. Press Open email.");
+  ledgerMessage("ledgerDone", "ledgerRetry");
+} else showStart();

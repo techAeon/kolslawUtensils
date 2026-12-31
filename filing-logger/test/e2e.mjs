@@ -26,6 +26,8 @@ const PAGES = {
     <div class="document-description">Response After Non-Final Reject</div><div class="document-description">Information Disclosure Statement (IDS)</div>`,
   // None of the known classes: labels only, some missing.
   "/changed": `<table><tr><th>Application number:</th><td>63/555,111</td></tr><tr><th>Docket number</th><td>ACME-0050-PRO</td></tr></table><p>Provisional Cover Sheet (SB16)</p>`,
+  "/payment": `<h1>Payment receipt</h1><div><span class="info-label">Payment Transaction ID</span><span>E20261234567890</span></div><div><span class="info-label">Filing date</span><span>-</span></div>`,
+  "/payment-other": `<h1>Payment receipt</h1><table><tr><th>Application #</th><td>17/000,001</td></tr></table><p>Payment number: E2026999</p>`,
   "/none": `<h1>Workbench</h1><p>Nothing here</p>`,
 };
 const ctx = await chromium.launchPersistentContext(join(dir, "profile"), {channel: "chromium", headless: true, deviceScaleFactor: 2,
@@ -42,7 +44,7 @@ const id = await list.evaluate(() => new Promise(r => chrome.developerPrivate.ge
 errors.length = 0;
 const url = f => `chrome-extension://${id}/${f}`, site = await ctx.newPage();
 
-async function popup(path = "/known") {
+async function popup(path = "/known", view = "#start") {
   await site.goto("https://patentcenter.uspto.gov" + path);
   const p = await ctx.newPage();
   await p.setViewportSize({width: 380, height: 600});
@@ -54,7 +56,7 @@ async function popup(path = "/known") {
     chrome.tabs.query = async () => (await query({})).filter(t => t.url?.startsWith("https://patentcenter"));
   });
   await p.goto(url("popup.html"));
-  await p.waitForSelector("#start:not([hidden]), #form:not([hidden])");
+  await p.waitForSelector(`${view}:not([hidden]), #form:not([hidden])`);
   return p;
 }
 const shot = async (p, name, full = true) => shots && p.screenshot({path: join(shots, name + ".png"), fullPage: full});
@@ -157,6 +159,76 @@ await p.evaluate(async () => { const {entries} = await chrome.storage.local.get(
   await chrome.storage.local.set({entries: [...entries, {id: "v4", timestamp: "2026-09-09T15:00:00.000Z", attorneyDocketNumber: "V4-1", taskType: "IDS", status: "active", actualHours: 4, hours: 4, creditValue: 4}]}); });
 await p.locator("tr", {hasText: "V4-1"}).getByText("Edit").click(); await p.fill("#e-hours", "2"); await p.click("#editForm button[value=save]");
 await p.waitForFunction(() => /7 entries · 16\.55 hours/.test(document.getElementById("stats").textContent));
+
+// 9. The Excel ledger. The file picker is replaced by Chrome's private file system, which gives the same kind of handle.
+await p.evaluate(async () => {
+  const file = async () => (await navigator.storage.getDirectory()).getFileHandle("Filing Log.xlsx", {create: true});
+  window.showSaveFilePicker = file; window.showOpenFilePicker = async () => [await file()];
+});
+assert.match(await p.textContent("#ledgerText"), /Keep a copy of this log in Excel/); await shot(p, "log-ledger", false);
+const ready = q => q.waitForFunction(() => /Excel ledger: Filing Log\.xlsx, updated/.test(document.getElementById("ledgerText").textContent));
+const sheet = q => q.evaluate(async () => {
+  const {readWorkbook} = await import("./ledger.js");
+  return (await readWorkbook(await (await (await navigator.storage.getDirectory()).getFileHandle("Filing Log.xlsx")).getFile())).entries;
+});
+await p.click("#ledgerCreate"); await ready(p); assert.equal((await sheet(p)).length, 8);
+await shot(p, "log-ledger", false);
+if (shots) writeFileSync(join(shots, "Filing Log.xlsx"), Buffer.from(await p.evaluate(async () => Array.from(new Uint8Array(await (await (await (await navigator.storage.getDirectory()).getFileHandle("Filing Log.xlsx")).getFile()).arrayBuffer())))));
+// A delete reaches the file; a row added to the file outside the log comes in; the deleted one stays gone.
+await p.locator("tr", {hasText: "V4-1"}).getByText("Delete").click();
+await p.waitForFunction(() => document.querySelectorAll("tbody tr").length === 6); await ready(p);
+await p.waitForFunction(async () => !(await chrome.storage.local.get("ledger")).ledger.pending);
+assert.equal((await sheet(p)).length, 7);
+await p.evaluate(async () => {
+  const {writeWorkbook} = await import("./xlsx.js"), {ledgerSheets} = await import("./core.js"), {entries} = await chrome.storage.local.get("entries");
+  const extra = [{id: "v4", timestamp: "2026-09-09T15:00:00.000Z", taskType: "IDS"}, {id: "typed", timestamp: "2026-12-01T15:00:00.000Z", attorneyDocketNumber: "TYPED-1", taskType: "Letter"}];
+  const out = await (await (await navigator.storage.getDirectory()).getFileHandle("Filing Log.xlsx")).createWritable();
+  await out.write(await writeWorkbook(ledgerSheets([...entries, ...extra], []))); await out.close();
+});
+await p.close();
+
+// 10. Logging from the popup updates the file. A repeat is pointed out.
+p = await popup(); await p.click("#read"); await p.waitForSelector("#form:not([hidden])");
+assert.match(await p.textContent("#duplicate"), /Already logged: Response to Non-Final OA for ACME-0042-US on December 29, 2026, no hours/);
+assert.equal(await p.textContent("#saveOnly"), "Log it again"); await shot(p, "popup-duplicate", false);
+await p.selectOption("#taskType", "IDS"); assert.equal(await p.isVisible("#duplicate"), false);
+await p.click("#saveEmail"); await p.waitForFunction(() => window.mails.length === 1);
+assert.match(await p.textContent("#ledgerDone"), /Excel ledger updated/); await shot(p, "popup-ledger");
+let rows = await sheet(p);
+assert.equal(rows.length, 9); assert.ok(rows.some(e => e.id === "typed")); assert.ok(!rows.some(e => e.id === "v4"));
+// Chrome withdraws permission: the entry is safe, the popup says the file is behind, and the button catches up.
+await p.click("#next"); await p.click("#manual"); await p.selectOption("#taskType", "Letter"); await p.fill("#attorneyDocketNumber", "ACME-77");
+await p.evaluate(() => { FileSystemHandle.prototype.queryPermission = FileSystemHandle.prototype.requestPermission = async () => "denied"; });
+await p.click("#saveOnly"); await p.waitForSelector("#ledgerRetry:not([hidden])"); await shot(p, "popup-ledger-behind");
+assert.match(await p.textContent("#ledgerDone"), /not up to date.*permission/);
+await p.evaluate(() => { FileSystemHandle.prototype.queryPermission = async () => "granted"; });
+await p.click("#ledgerRetry"); await p.waitForFunction(() => /updated/.test(document.getElementById("ledgerDone").textContent));
+assert.ok((await sheet(p)).some(e => e.attorneyDocketNumber === "ACME-77"));
+// The popup closed before the email opened: it is offered again.
+await p.evaluate(async () => { const {entries} = await chrome.storage.local.get("entries"); await chrome.storage.session.set({unsent: {entry: entries.at(-1), template: "letter"}}); });
+await p.close(); p = await popup("/none", "#done"); assert.match(await p.textContent("#mailNote"), /email was not opened/);
+await p.click("#openAgain"); assert.match(await mail(p), /ACME-77: Letter/); await p.close();
+
+// 11. The payment page. By clicking: read the receipt, then add the reference to the open form.
+p = await popup("/known"); await p.click("#read"); await p.waitForSelector("#form:not([hidden])"); await p.close();
+p = await popup("/payment-other"); await p.click("#readPayment"); await p.waitForSelector("#formError:not([hidden])");
+assert.match(await p.textContent("#formError"), /17\/000,001, a different matter/); await p.close();
+p = await popup("/payment"); await p.click("#readPayment");
+await p.waitForFunction(() => document.getElementById("paymentReference").value === "E20261234567890");
+await p.click("#cancel"); assert.match(await p.textContent("#last"), /ACME-0042-US/);
+await p.click("#read"); await p.waitForSelector("#form:not([hidden])");
+assert.deepEqual(await vals(p, ["applicationNumber", "paymentReference", "filingDate", "taskType"]), ["18/123,456", "E20261234567890", "03/14/2025", "Response to Non-Final OA"]);
+assert.match(await p.textContent("#missing"), /come from the last receipt, ACME-0042-US/); await shot(p, "popup-payment", false);
+await p.click("#cancel"); await p.close();
+// Automatically, once turned on: opening the receipt is enough.
+p = await ctx.newPage(); await p.goto(url("settings.html")); await p.waitForSelector("#types tr");
+await p.evaluate(() => chrome.storage.local.remove("lastReceipt"));
+await site.goto("https://patentcenter.uspto.gov/known"); await site.waitForTimeout(300);
+assert.equal(await p.evaluate(async () => (await chrome.storage.local.get("lastReceipt")).lastReceipt), undefined);
+await p.click("#watch"); await p.waitForFunction(async () => (await chrome.scripting.getRegisteredContentScripts()).length === 1);
+await site.goto("https://patentcenter.uspto.gov/known");
+await p.waitForFunction(async () => (await chrome.storage.local.get("lastReceipt")).lastReceipt?.attorneyDocketNumber === "ACME-0042-US");
+await p.click("#watch"); await p.waitForFunction(async () => !(await chrome.scripting.getRegisteredContentScripts()).length && !(await chrome.storage.local.get("lastReceipt")).lastReceipt);
 
 assert.deepEqual(errors, []);
 await ctx.close();

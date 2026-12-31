@@ -35,13 +35,18 @@
     </section>
 
     <section><h2>Work types</h2>
-      <p>Add, rename or remove types. When a receipt contains one of a type&rsquo;s phrases, that type is suggested; if several match, the highest in the list wins. Entries already logged keep the name they were logged with.</p>
-      <div class="table"><table class="types"><thead><tr><th>Work type</th><th>Suggest it when the receipt says</th><th><span class="sr">Actions</span></th></tr></thead><tbody id="types"></tbody></table></div>
+      <p>Add, rename or remove types. When a receipt contains one of a type&rsquo;s phrases, that type is suggested; if several match, the highest in the list wins. Entries already logged keep the name they were logged with. The short name and kind fill the <b>Type of Work</b> and <b>Formal/Substantive</b> columns of the Excel ledger.</p>
+      <div class="table"><table class="types"><thead><tr><th>Work type</th><th>Short name in Excel</th><th>Kind</th><th>Suggest it when the receipt says</th><th><span class="sr">Actions</span></th></tr></thead><tbody id="types"></tbody></table></div>
       <div class="row"><button class="btn" id="addType">Add a work type</button><button class="btn primary" id="saveTypes">Save work types</button></div>
     </section>
 
+    <section><h2>Payment page</h2>
+      <label class="check"><input type="checkbox" id="watch"><span>Remember each receipt automatically, so its details are there on the payment page. Chrome will ask to let the extension read Patent Center pages. Only the last receipt is kept, in this browser, until you log it. It is not used after 12 hours.</span></label>
+      <p class="hint">With this off, the extension reads a page only when you click. Read the receipt first, then use <b>Read from page</b> on the payment page.</p>
+    </section>
+
     <section><h2>Backup and import</h2>
-      <p>Your log, work types and templates are stored only in this browser. Removing the extension erases them, so keep a backup. Import also reads USPTO Automator&rsquo;s JSON export and its Excel ledger. It adds missing entries and never overwrites.</p>
+      <p>Your log, work types and templates are stored in this browser, and removing the extension erases them. The Excel ledger, set up in the log, keeps your entries; a backup also keeps work types and templates. Import also reads USPTO Automator&rsquo;s JSON export and its Excel ledger. It adds missing entries and never overwrites.</p>
       <div class="row"><button class="btn" id="backup">Download backup</button><button class="btn" id="import">Import a file</button><input type="file" id="file" accept=".json,.xlsx" hidden></div>
     </section>
   </main>
