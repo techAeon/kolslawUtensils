@@ -3,6 +3,10 @@
 import {cpSync, mkdirSync, readFileSync, rmSync, writeFileSync} from "node:fs";
 import {dirname, join} from "node:path";
 import {fileURLToPath} from "node:url";
+import {filesIn, zip} from "./zip.mjs";
+import {publishLists} from "../filing-checklist/extension/core.js";
+import {DEFAULT_LISTS, UPDATED} from "../filing-checklist/extension/lists.js";
+import {writeMaster} from "../filing-checklist/extension/master.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(root, "dist");
@@ -50,6 +54,17 @@ function build() {
   mkdirSync(out);
   for (const dir of ["word", "engine"]) cpSync(join(root, dir), join(out, dir), {recursive: true});
   cpSync(join(root, "site"), out, {recursive: true, filter: src => !/manifest\.template\.xml$|modules\.json$/.test(src)});
+  // The Chrome extensions are offered as downloads: one folder each to unzip and load.
+  for (const name of ["filing-logger", "filing-checklist"])
+    writeFileSync(join(out, `${name}/kolslaw-${name}.zip`), zip(filesIn(join(root, name, "extension"), `kolslaw-${name}/`)));
+  // The standard filing checklists: for the extension to follow, as a Word file, and to read on the page.
+  const page = join(out, "filing-checklist/index.html"), esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  writeFileSync(join(out, "filing-checklist/standard.json"), publishLists());
+  writeFileSync(join(out, "filing-checklist/kolslaw-filing-checklists.docx"), writeMaster(DEFAULT_LISTS));
+  const group = (l, level, title) => `<h3>${title}</h3><ul>${l.items.filter(i => i.level === level).map(i =>
+    `<li><strong>${esc(i.text)}</strong>${i.or ? `, or: ${esc(i.or[0].toLowerCase() + i.or.slice(1))}` : ""}${i.note ? `<br>${esc(i.note)}` : ""}</li>`).join("")}</ul>`;
+  writeFileSync(page, readFileSync(page, "utf8").replace("<!-- UPDATED -->", new Date(UPDATED + "T12:00Z").toLocaleDateString("en-US", {dateStyle: "long", timeZone: "UTC"}))
+    .replace("<!-- STANDARD CHECKLISTS -->", () => DEFAULT_LISTS.map(l => `<details><summary>${esc(l.name)}</summary>${group(l, "must", "Must have")}${group(l, "if", "If it applies")}</details>`).join("\n      ")));
   const template = readFileSync(join(root, "site/manifest.template.xml"), "utf8");
   const list = JSON.parse(readFileSync(join(root, "site/modules.json"), "utf8"));
   const where = target();

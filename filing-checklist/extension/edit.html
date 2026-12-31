@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Edit filing checklists</title>
+  <link rel="icon" href="img/icon-32.png">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="ui.css">
+</head>
+<body class="page">
+  <header class="bar"><img src="img/icon.svg" alt="" width="28" height="28"><span class="name">Filing Checklist</span></header>
+  <main>
+    <div class="top"><h1>Your checklists</h1>
+      <div class="row"><button class="btn primary" id="add">Add a checklist</button><button class="btn" id="export">Export</button><button class="btn" id="import">Import</button></div></div>
+    <p class="message" id="status" role="status" hidden></p>
+    <input type="file" id="file" accept=".json,.docx" hidden>
+
+    <section class="firm" id="firm">
+      <h2>Firm checklist file</h2>
+      <div id="unlinked">
+        <p>If your firm keeps its checklists in a Word document, link it here. Only that document needs editing: everyone who links it gets the changes.</p>
+        <div class="row"><button class="btn primary" id="pick">Choose the file</button><button class="btn" id="showUrl">Use a web address</button><button class="btn" id="starter">Get a Word file to start from</button></div>
+        <form class="line" id="urlForm" hidden><label>Address of the Word file<input id="url" placeholder="https://"></label><button class="btn">Link</button></form>
+        <p class="hint">Choose it from the shared drive, or from a OneDrive or SharePoint folder synced to this computer. The file is read straight from there and is never changed or sent anywhere.</p>
+      </div>
+      <div id="linked" hidden>
+        <p id="firmState"></p>
+        <p class="message error" id="firmError" hidden></p>
+        <div class="row"><button class="btn" id="check">Check for changes</button><button class="btn quiet" id="unlink">Unlink</button></div>
+        <label class="or"><input type="checkbox" id="reminders"> Under each firm checklist, also list what the standard one has and the firm&rsquo;s does not</label>
+      </div>
+    </section>
+
+    <section class="firm">
+      <h2>Standard checklists from Kolslaw</h2>
+      <p id="stdState"></p>
+      <p class="message error" id="stdError" hidden></p>
+      <label class="or"><input type="checkbox" id="offer"> Offer them when I file</label>
+      <label class="or"><input type="checkbox" id="follow"> Get updates to them from utensils.kolslaw.com when the rules change</label>
+      <p class="hint">Updates never replace a checklist you edited. The extension only downloads the list and sends nothing about you or your filings.</p>
+    </section>
+
+    <div class="split">
+      <div class="side"><div id="lists"></div>
+        <label class="or"><input type="checkbox" id="button"> Show the checklist button on Patent Center</label>
+      </div>
+      <div id="editor">
+        <div class="message" id="origin" hidden></div>
+        <label>Checklist name<input id="name"></label>
+        <label>Pick this checklist when a file name, description or heading says<input id="words" placeholder="Never picked automatically"></label>
+        <p class="hint" id="wordsHint">Separate phrases with commas. If several checklists fit, the highest in the list wins.</p>
+        <label>Note<input id="note"></label>
+        <div class="row" id="tools"><button class="btn" id="up">Move up</button><button class="btn" id="copy">Duplicate</button><button class="btn" id="restore">Restore standard</button><button class="btn quiet" id="delete">Delete</button></div>
+        <div id="items"></div>
+      </div>
+    </div>
+
+    <dialog id="new"><form method="dialog">
+      <h2>Add a checklist</h2>
+      <label>Name<input id="newName" required placeholder="For example: Appeal brief"></label>
+      <label>Items, one per line<textarea id="newItems" rows="9" placeholder="Appeal brief&#10;Claims appendix&#10;Optional: Request for oral hearing"></textarea></label>
+      <p class="hint">You can paste these from Word. Start a line with &ldquo;Optional:&rdquo; to put it under &ldquo;If it applies&rdquo;.</p>
+      <label>Pick it when a file name, description or heading says<input id="newWords" placeholder="Leave empty to pick it by hand"></label>
+      <div class="row"><button class="btn primary" value="add">Add checklist</button><button class="btn quiet" value="cancel" formnovalidate>Cancel</button></div>
+    </form></dialog>
+  </main>
+  <footer><a href="https://utensils.kolslaw.com/" target="_blank"><img src="img/kolslaw.svg" alt="Kolslaw" height="18"></a>
+    <span><a data-feedback="bug" target="_blank">Report a problem</a> &middot; <a data-feedback="idea" target="_blank">Send feedback</a></span></footer>
+  <script type="module" src="edit.js"></script>
+</body>
+</html>

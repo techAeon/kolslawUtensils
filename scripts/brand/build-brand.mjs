@@ -1,5 +1,5 @@
-// Builds the Kolslaw brand assets in site/assets/brand/ from the master mark
-// (site/assets/img/kolslaw_mark.svg) and the brand typeface (Jost).
+// Builds the Kolslaw brand assets in site/assets/brand/, and the site's mark
+// (site/assets/img/kolslaw_mark.svg), from the leaf in leaf-k.mjs and the brand typeface (Jost).
 //   npm run brand          SVGs only (needs devDependencies: opentype.js, @fontsource/jost)
 //   npm run brand -- --png also PNG/ICO files (needs Playwright with Chromium installed)
 // The brand guide explains every file this writes. Edit values here, not in the outputs.
@@ -8,7 +8,7 @@ import {createRequire} from "node:module";
 import {dirname, join} from "node:path";
 import {fileURLToPath} from "node:url";
 import opentype from "opentype.js";
-import {leafK} from "./leaf-k.mjs";
+import {leafK, leafPath} from "./leaf-k.mjs";
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -18,58 +18,63 @@ const C = {green: tokens.color.green["700"], ink: tokens.color.neutral.ink, blac
 const n = v => +v.toFixed(2);
 
 // ---- Marks -------------------------------------------------------------
-// Full mark: the master artwork, cropped tight to the ring (viewBox = ring bounds).
-const master = readFileSync(join(root, "site/assets/img/kolslaw_mark.svg"), "utf8");
-const FULL_D = master.match(/\sd="([^"]+)"/)[1];
-const FULL_BOX = [85.74, 83.71, 488, 488];
+// Every mark is drawn with the leaf K's leaf (leafPath). The O holds a curved branch: the
+// apostrophe of O'Leary. Leaves sit in pairs, mirrored across the branch and smaller towards the
+// tip, and the branch always ends in a pair.
 const mark = {
-  full: color => ({box: FULL_BOX, body: `<path fill="${color}" d="${FULL_D}"/>`}),
-  reduced: color => simplified(color, {ring: 10, scale: 0.94, nodes: [0.16, 0.4, 0.62, 0.81], tipAt: 0.84, sw: 3.4, lenBase: 27, lenTip: 15, spreadTop: 0.65}),
-  micro: (color, fg = C.white) => ({box: [0, 0, 100, 100], body: `<circle cx="50" cy="50" r="50" fill="${color}"/>${microSprig(fg)}`}),
+  full: color => branchMark(color, {ring: 9, nodes: [0.12, 0.33, 0.53, 0.71, 0.86], lenBase: 25, lenTip: 13.5, spreadBase: 58, spreadTip: 52, stem: 2.2, tip: 0.02, scale: 1.06}),
+  reduced: color => branchMark(color, {ring: 10, nodes: [0.14, 0.45, 0.75], lenBase: 32, lenTip: 21, spreadBase: 52, spreadTip: 51, stem: 3.4, tip: 0.03, scale: 1.02}),
+  micro: (color, fg = C.white) => ({box: [0, 0, 100, 100], body: `<circle cx="50" cy="50" r="50" fill="${color}"/>${leafOnly(fg, 28.5, 81, 40, 82, 1.2)}`}),
 };
-
-// One olive leaf, slim and pointed like the master's, symmetric about its midrib (base at 0,0,
-// tip at 0,-1), so every copy is identical whichever side of the stem it sits on. Every
-// simplified mark and icon uses only this leaf.
-const UNIT_LEAF = [[0, 0], [[0.1, -0.07], [0.18, -0.22], [0.18, -0.4]], [[0.18, -0.58], [0.07, -0.82], [0, -1]],
-  [[-0.07, -0.82], [-0.18, -0.58], [-0.18, -0.4]], [[-0.18, -0.22], [-0.1, -0.07], [0, 0]]];
-function leafPath(x, y, deg, len, mirror = false) {
-  const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
-  const T = ([u, v]) => { u *= len * (mirror ? -1 : 1); v *= len; return `${n(x + u * c - v * s)} ${n(y + u * s + v * c)}`; };
-  return "M" + T(UNIT_LEAF[0]) + UNIT_LEAF.slice(1).map(seg => "C" + seg.map(T).join(" ")).join("") + "Z";
-}
-
-// Simplified sprig on a 100 x 100 grid: one leaf drawing, never mirrored and all the same size, in pairs on a curved stem, every leaf
-// rooted on the stem's centre line. The stem keeps the master's curve (diagonal below, bending
-// upright at the tip): the apostrophe of O'Leary.
-const STEM = [[32, 78.5], [47, 63], [60, 40], [54, 20]];
-// Micro mark (19 px and below): the same leaf alone, no stem, leaning like the stem's top half.
-const LEAF_D = leafPath(40, 77, 28, 68);
-// Micro: that leaf, large, on a short stem that curves the opposite way to the leaf's lean.
-const microSprig = fg => `<path d="M43 72Q33 76 30 88" fill="none" stroke="${fg}" stroke-width="5.5" stroke-linecap="round"/><path fill="${fg}" d="${LEAF_D}"/>`;
-function simplified(color, o) {
+// One leaf, with a hairline outline that keeps its stalk visible at small sizes.
+const leafOnly = (fg, x, y, deg, len, line) =>
+  `<path fill="${fg}" stroke="${fg}" stroke-width="${line}" stroke-linejoin="round" d="${leafPath(x, y, deg, len)}"/>`;
+const STEM = [[31, 79], [47, 64], [61, 41], [54.5, 18]];
+function branchMark(color, o) {
   const [P0, P1, P2, P3] = STEM;
   const at = t => [0, 1].map(k => (1 - t) ** 3 * P0[k] + 3 * (1 - t) ** 2 * t * P1[k] + 3 * (1 - t) * t * t * P2[k] + t ** 3 * P3[k]);
   const angle = t => {
     const [dx, dy] = [0, 1].map(k => 3 * (1 - t) ** 2 * (P1[k] - P0[k]) + 6 * (1 - t) * t * (P2[k] - P1[k]) + 3 * t * t * (P3[k] - P2[k]));
     return Math.atan2(dx, -dy) * 180 / Math.PI;
   };
-  const tipT = o.tipAt || 0.86;
-  let d = "";
+  let leaves = "";
   o.nodes.forEach((t, i) => {
-    const [x, y] = at(t), a = angle(t), len = o.lenBase + (o.lenTip - o.lenBase) * (i / (o.nodes.length - 1 || 1));
-    const k = 1 - (1 - (o.spreadTop || 1)) * (i / (o.nodes.length - 1 || 1));   // pairs close up towards the tip
-    d += leafPath(x, y, a + (o.spreadR || 60) * k, len) + leafPath(x, y, a - (o.spreadL || 45) * k, len);
+    const k = i / (o.nodes.length - 1), [x, y] = at(t), a = angle(t);
+    const len = o.lenBase + (o.lenTip - o.lenBase) * k, spread = o.spreadBase + (o.spreadTip - o.spreadBase) * k;
+    leaves += leafPath(x, y, a + spread, len) + leafPath(x, y, a - spread, len, true);
   });
-  if (o.tipLen) d += leafPath(...at(tipT), angle(tipT), o.tipLen);
-  const fg = o.disc || o.bare ? (o.fg || color) : color;
-  const stemD = "M" + Array.from({length: 21}, (_, i) => at(i * tipT / 20).map(n).join(" ")).join("L");
-  const sprig = `<path d="${stemD}" fill="none" stroke="${fg}" stroke-width="${o.sw}" stroke-linecap="round" stroke-linejoin="round"/><path fill="${fg}" d="${d}"/>`;
-  const sprigG = o.scale ? `<g transform="translate(50 50) scale(${o.scale}) translate(-50 -50)">${sprig}</g>` : sprig;
-  if (o.bare) return {box: [0, 0, 100, 100], body: sprigG};
-  const base = o.disc ? `<circle cx="50" cy="50" r="50" fill="${color}"/>`
-    : `<circle cx="50" cy="50" r="${50 - (o.ring || 13) / 2}" fill="none" stroke="${color}" stroke-width="${o.ring || 13}"/>`;
-  return {box: [0, 0, 100, 100], body: base + sprigG};
+  const end = o.nodes.at(-1) + o.tip;
+  const stem = "M" + Array.from({length: 25}, (_, i) => at(i * end / 24).map(n).join(" ")).join("L");
+  return {box: [0, 0, 100, 100], body: `<circle cx="50" cy="50" r="${50 - o.ring / 2}" fill="none" stroke="${color}" stroke-width="${o.ring}"/>` +
+    `<g transform="translate(50 50) scale(${o.scale}) translate(-50 -50)"><path d="${stem}" fill="none" stroke="${color}" stroke-width="${o.stem}" stroke-linecap="round" stroke-linejoin="round"/><path fill="${color}" d="${leaves}"/></g>`};
+}
+
+// Filing Receipt Logger app icon: a torn-off receipt on a Kolslaw Green square, ticked with the
+// brand leaf. The tick's short arm is the leaf's stem. 32 px and below drop the text lines and sit
+// on whole pixels.
+function filingApp(px) {
+  const small = px <= 32;
+  const [x, y, w, h, teeth, cut] = small ? [18.75, 6.25, 62.5, 81.25, 3, 11] : [22, 12, 56, 76, 4, 8];
+  let paper = `M${x} ${y + 3}Q${x} ${y} ${x + 3} ${y}H${x + w - 3}Q${x + w} ${y} ${x + w} ${y + 3}V${y + h}`;
+  for (let i = 1; i <= teeth * 2; i++) paper += `L${n(x + w - i * w / teeth / 2)} ${y + h - (i % 2 ? cut : 0)}`;
+  const [tx, ty, arm, len, sw] = small ? [42, 66, 12, 53, 8.5] : [43, 74, 11, 43, 5];
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="16" fill="${C.green}"/><path fill="${C.white}" d="${paper}Z"/>` +
+    (small ? "" : `<path d="M33 25H67M33 36H52" stroke="${tokens.color.green["400"]}" stroke-width="5" stroke-linecap="round"/>`) +
+    `<path d="M${n(tx - arm)} ${n(ty - arm)}Q${n(tx - arm * 0.3)} ${n(ty - arm * 0.75)} ${tx} ${ty}" fill="none" stroke="${C.green}" stroke-width="${sw}" stroke-linecap="round"/>` +
+    `<path fill="${C.green}" d="${leafPath(tx, ty + sw * 0.1, 44, len)}"/></svg>\n`;
+}
+
+// Filing Checklist app icon: a clipboard whose last row is ticked with the brand leaf. 32 px and
+// below keep only the clipboard and the leaf tick.
+function checklistApp(px) {
+  const small = px <= 32, [x, y, w, h] = small ? [18.75, 12.5, 62.5, 81.25] : [22, 17, 56, 71];
+  const [tx, ty, arm, len, sw] = small ? [42, 80, 12, 53, 8.5] : [44, 81.5, 10, 39.5, 5];
+  const row = y => `M31 ${y}l3.5 3.5l6-7M48 ${y}H${y > 40 ? 56 : 69}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="16" fill="${C.green}"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" fill="${C.white}"/>` +
+    `<rect x="${small ? 34.375 : 37}" y="${small ? 6.25 : 10}" width="${small ? 31.25 : 26}" height="${small ? 12.5 : 14}" rx="4" fill="${tokens.color.green["300"]}" stroke="${C.green}" stroke-width="${small ? 0 : 3}"/>` +
+    (small ? "" : `<path d="${row(36)}${row(49)}" fill="none" stroke="${tokens.color.green["400"]}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`) +
+    `<path d="M${n(tx - arm)} ${n(ty - arm)}Q${n(tx - arm * 0.3)} ${n(ty - arm * 0.75)} ${tx} ${ty}" fill="none" stroke="${C.green}" stroke-width="${sw}" stroke-linecap="round"/>` +
+    `<path fill="${C.green}" d="${leafPath(tx, ty + sw * 0.1, 44, len)}"/></svg>\n`;
 }
 
 // ---- Wordmark ----------------------------------------------------------
@@ -192,9 +197,21 @@ for (const [name, c] of Object.entries(schemes)) {
 }
 files["logo/kolslaw-k-icon.svg"] = kIcon();
 files["logo/kolslaw-k-icon-round.svg"] = kIcon(true);
+files["logo/filing-logger-icon.svg"] = filingApp(128);
+files["logo/filing-checklist-icon.svg"] = checklistApp(128);
 mkdirSync(join(out, "logo"), {recursive: true});
 for (const [f, s] of Object.entries(files)) writeFileSync(join(out, f), s);
 writeFileSync(join(root, "site/favicon.svg"), files["logo/kolslaw-mark-reduced-green.svg"]); // SVG favicon = reduced mark
+// The website's header and footer mark: the full mark with a margin around the ring.
+const siteMark = mark.full(C.green);
+writeFileSync(join(root, "site/assets/img/kolslaw_mark.svg"), svg([-17.57, -17.15, 134.3, 134.3], siteMark.body));
+const extensions = [["filing-logger", filingApp], ["filing-checklist", checklistApp]];
+for (const [dir, icon] of extensions) {
+  const extension = join(root, dir, "extension");
+  writeFileSync(join(extension, "img/icon.svg"), icon(128));
+  writeFileSync(join(extension, "img/kolslaw.svg"), files["logo/kolslaw-horizontal-green.svg"]);
+  writeFileSync(join(extension, "tokens.css"), tokensCss(tokens)); // an extension cannot load the site's copy
+}
 console.log(`Wrote ${Object.keys(files).length} SVGs to site/assets/brand/logo/`);
 
 if (process.argv.includes("--png")) {
@@ -254,16 +271,12 @@ if (process.argv.includes("--png")) {
     await pg.screenshot({path: file, omitBackground: true, clip: {x: 0, y: 0, width: px, height: px}});
     await pg.context().browser().close();
   };
-  // TC Converter app icon: the sprig between double brackets [[ ]], on a Kolslaw Green square.
+  // TC Converter app icon: the leaf between double brackets [[ ]], on a Kolslaw Green square.
   const tcApp = px => {
-    const sprigOpts = px <= 19 ? {nodes: [0.4], sw: 10, lenBase: 30, lenTip: 30, tipLen: 28, wide: 0.62, spreadR: 60, spreadL: 38}
-      : {nodes: [0.2, 0.5, 0.78], tipAt: 0.82, sw: 5, lenBase: 32, lenTip: 20, spreadTop: 0.65};
-    const sprig = simplified(C.white, {bare: true, fg: C.white, ...sprigOpts}).body;
     const w = px <= 19 ? 1 : 0.75; // bracket stroke on the 16 grid
     const br = `M3 3H1.5V13H3M5 3H3.5V13H5M11 3H12.5V13H11M13 3H14.5V13H13`;
     return iconSvg(`<rect width="16" height="16" rx="2.5" fill="${C.green}"/>` +
-      `<path d="${br}" fill="none" stroke="${C.white}" stroke-width="${w}" stroke-linecap="square"/>` +
-      (px <= 19 ? `<g transform="translate(2.4 2.4) scale(0.112)">${microSprig(C.white)}</g>` : `<g transform="translate(1.6 1.9) scale(0.135)">${sprig}</g>`));
+      `<path d="${br}" fill="none" stroke="${C.white}" stroke-width="${w}" stroke-linecap="square"/>` + leafOnly(C.white, 6.2, 12, 24, 8.7, 0.18));
   };
   const word = join(root, "word");
   for (const px of [16, 32, 80]) {
@@ -271,6 +284,7 @@ if (process.argv.includes("--png")) {
     await rasterTo(pick(px), px, join(word, `icon-${px}.png`));
     await rasterTo(tcApp(px), px, join(word, `icon-tcapp-${px}.png`));
   }
+  for (const [dir, icon] of extensions) for (const px of [16, 32, 48, 128]) await rasterTo(icon(px), px, join(root, dir, `extension/img/icon-${px}.png`));
   for (const px of [64, 128]) await rasterTo(tcApp(px), px, join(out, `png/tc-converter-icon-${px}.png`));
   writeFileSync(join(out, "logo/tc-converter-icon.svg"), tcApp(32) + "\n");
   console.log("Wrote Word ribbon icons to word/");

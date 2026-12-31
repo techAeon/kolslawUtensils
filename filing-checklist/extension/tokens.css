@@ -1,0 +1,74 @@
+/* Kolslaw design tokens. GENERATED from tokens.json by `npm run brand`: edit tokens.json, not this file.
+   Use the semantic names (--kl-brand, --kl-text, ...) in components; the scale is for building them. */
+:root {
+  --kl-green-50: #f3f9f1;
+  --kl-green-100: #eaf1e8;
+  --kl-green-200: #d5e3d0;
+  --kl-green-300: #b4cdac;
+  --kl-green-400: #8bb17f;
+  --kl-green-500: #669555;
+  --kl-green-600: #497738;
+  --kl-green-700: #2d5a1b;
+  --kl-green-800: #1c4906;
+  --kl-green-900: #0f3201;
+  --kl-ink: #1a1a16;
+  --kl-slate: #3d3d38;
+  --kl-warm: #e8e5de;
+  --kl-mist: #f4f2ed;
+  --kl-base: #faf9f6;
+  --kl-white: #ffffff;
+  --kl-error: #8e2c29;
+  --kl-error-bg: #fdf1ef;
+  --kl-error-border: #c66058;
+  --kl-warning: #704405;
+  --kl-warning-bg: #fff0c8;
+  --kl-warning-border: #e6d1a2;
+  --kl-success: #175639;
+  --kl-success-bg: #dff2e1;
+  --kl-info: #2d5a1b;
+  --kl-info-bg: #eaf1e8;
+  --kl-font-serif: 'Cormorant Garamond', Garamond, Georgia, 'Times New Roman', serif;
+  --kl-font-sans: 'Jost', 'Segoe UI', system-ui, -apple-system, Arial, sans-serif;
+  --kl-font-ui: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --kl-font-mono: ui-monospace, 'Cascadia Mono', Consolas, 'SFMono-Regular', monospace;
+  --kl-size-display: clamp(38px, 5vw, 56px);
+  --kl-size-h1: clamp(32px, 4vw, 48px);
+  --kl-size-h2: clamp(24px, 3vw, 32px);
+  --kl-size-h3: 20px;
+  --kl-size-body: 16px;
+  --kl-size-small: 14px;
+  --kl-size-label: 11px;
+  --kl-size-pane-body: 13px;
+  --kl-size-pane-small: 12px;
+  --kl-tracking-wordmark: 0.2em;
+  --kl-tracking-label: 0.12em;
+  --kl-tracking-button: 0.1em;
+  --kl-tracking-display: -0.01em;
+  --kl-radius-site: 3px;
+  --kl-radius-pane: 6px;
+  --kl-radius-pill: 999px;
+  --kl-space-1: 4px;
+  --kl-space-2: 8px;
+  --kl-space-3: 12px;
+  --kl-space-4: 16px;
+  --kl-space-5: 24px;
+  --kl-space-6: 32px;
+  --kl-space-7: 48px;
+  --kl-space-8: 64px;
+  --kl-space-9: 80px;
+  --kl-max-width: 900px;
+
+  /* Semantic roles */
+  --kl-brand: var(--kl-green-700);
+  --kl-brand-hover: var(--kl-green-800);
+  --kl-brand-soft: var(--kl-green-100);
+  --kl-accent: var(--kl-green-600);
+  --kl-text: var(--kl-ink);
+  --kl-text-muted: var(--kl-slate);
+  --kl-surface: var(--kl-base);
+  --kl-surface-alt: var(--kl-mist);
+  --kl-border: rgba(45, 90, 27, 0.14);
+  --kl-border-warm: rgba(30, 28, 20, 0.1);
+  --kl-focus: var(--kl-green-600);
+  --kl-on-brand: var(--kl-white);
+}
