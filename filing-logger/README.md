@@ -28,7 +28,7 @@ Each work type's short name and kind, set in Settings, fill the **Type of Work**
 - Rows added in Excel are read back into the log. Edits to rows the extension wrote are not: change those in the log.
 - The whole file is rewritten each time, so extra columns, sheets and formatting are lost. The About sheet says so.
 - If Chrome withholds permission or the file is open in Excel, the entry is still logged and the popup offers a retry.
-- The log page shows whether the file can be reached. Chrome does not give extensions a file's path, so the status opens a file window in its folder, or the workbook itself if the user saves its OneDrive or SharePoint address.
+- The log page shows whether the file can be reached. Chrome does not give extensions a file's path or let them open its folder, so the status opens the workbook only if the user saves its OneDrive or SharePoint address. Otherwise it leads to the ledger settings, never to a file window.
 - v0.4 ledgers are imported but never written to.
 
 ## Moving from USPTO Automator (v0.3 or v0.4)

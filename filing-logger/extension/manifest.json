@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Kolslaw Filing Receipt Logger",
   "short_name": "Filing Logger",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "Turn a Patent Center filing receipt into a report email and an Excel filing log. Free from Kolslaw. Not affiliated with the USPTO.",
   "homepage_url": "https://utensils.kolslaw.com/filing-logger/",
   "minimum_chrome_version": "103",
