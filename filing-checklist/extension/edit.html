@@ -28,8 +28,17 @@
         <p id="firmState"></p>
         <p class="message error" id="firmError" hidden></p>
         <div class="row"><button class="btn" id="check">Check for changes</button><button class="btn quiet" id="unlink">Unlink</button></div>
-        <label class="or"><input type="checkbox" id="reminders"> Under each firm checklist, also list what the built-in one has and the firm&rsquo;s does not</label>
+        <label class="or"><input type="checkbox" id="reminders"> Under each firm checklist, also list what the standard one has and the firm&rsquo;s does not</label>
       </div>
+    </section>
+
+    <section class="firm">
+      <h2>Standard checklists from Kolslaw</h2>
+      <p id="stdState"></p>
+      <p class="message error" id="stdError" hidden></p>
+      <label class="or"><input type="checkbox" id="offer"> Offer them when I file</label>
+      <label class="or"><input type="checkbox" id="follow"> Get updates to them from utensils.kolslaw.com when the rules change</label>
+      <p class="hint">Updates never replace a checklist you edited. The extension only downloads the list and sends nothing about you or your filings.</p>
     </section>
 
     <div class="split">
@@ -42,7 +51,7 @@
         <label>Pick this checklist when a file name, description or heading says<input id="words" placeholder="Never picked automatically"></label>
         <p class="hint" id="wordsHint">Separate phrases with commas. If several checklists fit, the highest in the list wins.</p>
         <label>Note<input id="note"></label>
-        <div class="row" id="tools"><button class="btn" id="up">Move up</button><button class="btn" id="copy">Duplicate</button><button class="btn" id="restore">Restore original</button><button class="btn quiet" id="delete">Delete</button></div>
+        <div class="row" id="tools"><button class="btn" id="up">Move up</button><button class="btn" id="copy">Duplicate</button><button class="btn" id="restore">Restore standard</button><button class="btn quiet" id="delete">Delete</button></div>
         <div id="items"></div>
       </div>
     </div>

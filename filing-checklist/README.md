@@ -4,6 +4,7 @@ A Chrome extension that checks what is being uploaded in Patent Center against a
 
 - `extension/` is the whole extension, with no build step. Load it unpacked from `chrome://extensions`.
 - `extension/lists.js` holds the built-in checklists. Check the rules it cites when USPTO practice changes.
+- `npm run build` also publishes those as `/filing-checklist/standard.json`, a Word file and a readable list on the site page. Set `UPDATED` in `lists.js` when you change them: people who follow the standard checklists only take a newer date. `extension/standard.js` fetches it, off until the user turns it on.
 - `extension/core.js` holds the logic (word matching, detection, import) and is tested by `tests/filing-checklist.test.mjs`.
 - `extension/master.js` reads checklists out of a firm's Word file and writes the Word file to start from. `extension/firm.js` links that file and keeps it up to date.
 - `extension/page.js` runs in Patent Center. If uploads stop being noticed after a USPTO redesign, this is the file to fix.

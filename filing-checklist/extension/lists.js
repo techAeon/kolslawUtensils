@@ -1,6 +1,11 @@
 // The checklists people start with. Every one can be edited, so keep these short and general.
 // Order matters: when a filing fits several lists, the highest one is suggested.
-// Fee amounts are left out on purpose, because they change. Rules checked 2026-12-31.
+// Fee amounts are left out on purpose, because they change.
+//
+// This file is also what utensils.kolslaw.com publishes (npm run build): people who follow the standard checklists
+// get a change here without a new version of the extension. When you change a list, set UPDATED to the date.
+export const UPDATED = "2026-12-31"; // rules last checked
+//
 //
 // Item: [id, level, text, words, extra]
 //   words  what a file's name or description says when it covers this item; empty = tick by hand

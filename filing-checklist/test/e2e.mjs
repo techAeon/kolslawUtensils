@@ -8,6 +8,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {fileURLToPath} from "node:url";
 import {writeMaster} from "../extension/master.js";
+import {DEFAULT_LISTS, publishLists} from "../extension/core.js";
 const {chromium} = createRequire(import.meta.url)("playwright");
 
 const shots = process.argv[2], dir = mkdtempSync(join(tmpdir(), "filing-checklist-")), ext = fileURLToPath(new URL("../extension", import.meta.url));
@@ -42,8 +43,9 @@ const ctx = await chromium.launchPersistentContext(join(dir, "profile"), {channe
   viewport: {width: 1000, height: 760}, args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`]});
 const errors = [];
 ctx.on("page", p => { p.on("pageerror", e => errors.push(e.message)); p.on("console", m => m.type() === "error" && errors.push(m.text())); });
+let standard = null;
 let master = null; // what the firm's web address serves
-await ctx.route(/^https?:/, r => new URL(r.request().url()).hostname === "files.example.com" ? r.fulfill(master ? {body: Buffer.from(master), headers: {"access-control-allow-origin": `chrome-extension://${new URL(worker.url()).hostname}`, "access-control-allow-credentials": "true"}} : {status: 404, body: ""}) : r.fulfill({contentType: "text/html", body: new URL(r.request().url()).hostname === "patentcenter.uspto.gov" ? APP : ""}));
+await ctx.route(/^https?:/, r => r.request().url().endsWith("/standard.json") ? r.fulfill(standard ? {body: standard, headers: {"access-control-allow-origin": "*"}} : {status: 404, body: ""}) : new URL(r.request().url()).hostname === "files.example.com" ? r.fulfill(master ? {body: Buffer.from(master), headers: {"access-control-allow-origin": `chrome-extension://${new URL(worker.url()).hostname}`, "access-control-allow-credentials": "true"}} : {status: 404, body: ""}) : r.fulfill({contentType: "text/html", body: new URL(r.request().url()).hostname === "patentcenter.uspto.gov" ? APP : ""}));
 const worker = ctx.serviceWorkers()[0] || await ctx.waitForEvent("serviceworker"), url = f => `chrome-extension://${new URL(worker.url()).hostname}/${f}`;
 const shot = async (p, name, full = true) => shots && p.screenshot({path: join(shots, name + ".png"), fullPage: full});
 
@@ -164,6 +166,20 @@ await until(async () => /must start with https/.test(await w.textContent("#statu
 await w.fill("#url", "https://files.example.com/Firm%20master.docx"); await w.click("#urlForm button"); await until(async () => /did not send the file \(404\)/.test(await w.textContent("#status")), "404");
 errors.splice(0, errors.length, ...errors.filter(x => !/404/.test(x)));
 master = writeMaster(firmLists()); await w.click("#urlForm button"); await until(async () => /Linked Firm master\.docx/.test(await w.textContent("#status")), "linked by address");
+
+await w.click("#unlink"); await until(() => w.isVisible("#unlinked"), "unlinked");
+
+// 13. The standard checklists: off by default, a failed fetch, an update that spares an edited list, and not offering them.
+assert.equal(await w.isChecked("#follow"), false); await shot(w, "standard");
+await w.check("#follow"); await until(async () => /could not be fetched/.test(await w.textContent("#stdError")), "fetch failed");
+errors.splice(0, errors.length, ...errors.filter(x => !/404/.test(x))); await w.uncheck("#follow");
+await w.locator("#lists button", {hasText: "Issue fee payment"}).click(); await w.fill("#name", "Issue fee, my way"); await w.waitForTimeout(500);
+const next = JSON.parse(publishLists()); next.updated = "2099-01-01"; for (const l of next.lists) if (/^(issue|design)$/.test(l.id)) l.items[0].text = "Changed by Kolslaw";
+standard = JSON.stringify(next); await w.check("#follow");
+await until(async () => /Updated: Issue fee payment, New design application/.test(await w.textContent("#status")), "standard update");
+await until(async () => /left alone/.test(await w.textContent("#origin")), "edited list spared"); assert.equal(await w.inputValue("#name"), "Issue fee, my way"); await shot(w, "standard-changed");
+await w.locator("#lists button", {hasText: "New design application"}).click(); assert.equal(await w.locator(".card input").first().inputValue(), "Changed by Kolslaw");
+await w.uncheck("#offer"); await until(async () => !/New design/.test(await q.textContent("#choices")) && /Issue fee, my way/.test(await q.textContent("#choices")) && /Appeal brief/.test(await q.textContent("#choices")), "only the user's own offered");
 
 assert.deepEqual(errors, []);
 await ctx.close();

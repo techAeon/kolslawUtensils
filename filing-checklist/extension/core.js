@@ -1,6 +1,6 @@
 // Pure logic for the Filing Checklist: no chrome.* calls and no DOM, so Node can test it.
-import {DEFAULT_LISTS} from "./lists.js";
-export {DEFAULT_LISTS};
+import {DEFAULT_LISTS, UPDATED} from "./lists.js";
+export {DEFAULT_LISTS, UPDATED};
 export const LEVELS = [["must", "Must have"], ["if", "If it applies"]];
 export const newId = () => Math.random().toString(36).slice(2, 10);
 
@@ -55,14 +55,15 @@ const KINDS = new Set(DEFAULT_LISTS.map(l => l.id));
 // Everything that makes a list what it is. Spelled out, because chrome.storage changes the order of an object's keys.
 const content = l => JSON.stringify([l.name, l.words, l.note || "", l.items.map(i => [i.id, i.level, i.text, i.words, i.note, i.or, !!i.docx])]);
 const same = (a, b) => content(a) === content(b);
-export const untouched = l => DEFAULT_LISTS.some(d => d.id === l.id && same(d, l));
+// list.std is the fingerprint of the standard checklist it started from, so an unedited one can be told from an edited one.
+export const untouched = l => l.std ? print(l) === l.std : DEFAULT_LISTS.some(d => d.id === l.id && same(d, l));
 const str = (v, max) => (typeof v === "string" ? v : "").trim().slice(0, max);
 export function cleanLists(input) {
   const ids = new Set(), fresh = (id, seen) => { const x = str(id, 200); const ok = x && !seen.has(x) ? x : newId(); seen.add(ok); return ok; };
   return (Array.isArray(input) ? input : []).filter(l => l && str(l.name, 120)).map(l => {
     const seen = new Set();
     const from = l.from && str(l.from.id, 200) ? {from: {id: str(l.from.id, 200), print: str(l.from.print, 40)}} : {};
-    return {id: fresh(l.id, ids), kind: KINDS.has(l.kind) ? l.kind : KINDS.has(l.id) ? l.id : "", name: str(l.name, 120), words: str(l.words, 1000), note: str(l.note, 600), ...from,
+    return {id: fresh(l.id, ids), kind: KINDS.has(l.kind) ? l.kind : KINDS.has(l.id) ? l.id : "", name: str(l.name, 120), words: str(l.words, 1000), note: str(l.note, 600), ...from, ...(str(l.std, 40) ? {std: str(l.std, 40)} : {}),
       items: (Array.isArray(l.items) ? l.items : []).filter(i => i && str(i.text, 300)).map(i => ({
         id: fresh(i.id, seen), level: i.level === "must" ? "must" : "if", text: str(i.text, 300), words: str(i.words, 1000),
         note: str(i.note, 600), or: str(i.or, 300), ...(i.docx === true ? {docx: true} : {})}))};
@@ -106,26 +107,51 @@ export function print(list) {
 }
 // The lists to offer, in the order they are tried. Each firm list takes the place of the built-in one of its
 // kind, unless the user edited that one, in which case both stay. A user's own copy of a firm list stands in for it.
+// With offer off, standard checklists the user has not edited are left out.
 // With reminders on, whatever the built-in list has and the firm's lacks is added under "Also consider".
-export function combine(mine, firm, reminders = true) {
+export function combine(mine, firm, reminders = true, standard = DEFAULT_LISTS, offer = true) {
   const copied = new Set(mine.map(m => m.from?.id).filter(Boolean)), left = new Set(firm.filter(f => !copied.has(f.id)));
-  const offer = f => {
+  const show = f => {
     left.delete(f);
-    const base = reminders && DEFAULT_LISTS.find(d => d.id === f.kind);
+    const base = reminders && standard.find(d => d.id === f.kind);
     if (!base) return {...f, firm: true};
     const have = new Set(f.items.flatMap(i => i.like || [i.id])), texts = new Set(f.items.map(i => plain(i.text)));
     return {...f, firm: true, items: [...f.items, ...base.items.filter(i => !have.has(i.id) && !texts.has(plain(i.text))).map(i => ({...i, id: "also-" + i.id, level: "also"}))]};
   };
   const out = [];
   for (const m of mine) {
+    const plainOne = untouched(m);
     const own = [...left].filter(f => f.kind && f.kind === m.kind && m.id === m.kind);
-    out.push(...own.map(offer));
-    if (!own.length && !(m.id === m.kind && untouched(m) && firm.some(f => f.kind === m.kind)) || own.length && !untouched(m)) out.push(m);
+    out.push(...own.map(show));
+    const replaced = m.id === m.kind && firm.some(f => f.kind === m.kind);
+    if (!plainOne || offer && !replaced) out.push(m);
   }
-  return [...[...left].map(offer), ...out];
+  return [...[...left].map(show), ...out];
 }
 export function compareLists(before, after) {
   const old = new Map(before.map(l => [l.id, l])), now = new Set(after.map(l => l.id));
   return {added: after.filter(l => !old.has(l.id)).map(l => l.name), changed: after.filter(l => old.has(l.id) && print(old.get(l.id)) !== print(l)).map(l => l.name),
     removed: before.filter(l => !now.has(l.id)).map(l => l.name)};
+}
+
+// ---- Kolslaw's standard checklists ----
+// The user's saved lists against the current standard ones. Unedited lists follow the standard, edited ones stay as
+// they are, new standard ones are added, and one the user deleted stays away. known = standard ids seen before.
+export function followStandard(saved, known, standard = DEFAULT_LISTS) {
+  const std = new Map(standard.map(s => [s.id, {...structuredClone(s), std: print(s)}]));
+  if (!saved) return {lists: [...std.values()], known: [...std.keys()]};
+  const builtIn = new Map(DEFAULT_LISTS.map(d => [d.id, print(d)])), seen = new Set(known || builtIn.keys());
+  const lists = saved.map(l => {
+    const now = std.get(l.id), mark = l.std || (now || builtIn.has(l.id) ? builtIn.get(l.id) : "");
+    if (!mark) return l;
+    return now && print(l) === mark ? now : {...l, std: mark};
+  });
+  return {lists: [...lists, ...[...std.values()].filter(s => !seen.has(s.id) && !lists.some(l => l.id === s.id))], known: [...new Set([...seen, ...std.keys()])]};
+}
+export const standardChanged = (list, standard) => { const s = list.std && standard.find(x => x.id === list.id); return !!s && !untouched(list) && print(s) !== list.std; };
+export const publishLists = () => JSON.stringify({tool: "kolslaw-filing-checklist", version: 1, updated: UPDATED, lists: DEFAULT_LISTS}, null, 1);
+export function readStandard(text) {
+  const lists = importLists(text), updated = JSON.parse(text).updated;
+  if (!/^\d{4}-\d\d-\d\d$/.test(updated)) throw new Error("The standard checklists could not be read.");
+  return {lists, updated};
 }

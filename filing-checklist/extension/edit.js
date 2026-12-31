@@ -1,9 +1,10 @@
-import {cleanLists, DEFAULT_LISTS, exportLists, importLists, itemsFromText, LEVELS, mergeLists, newId, print} from "./core.js";
+import {cleanLists, exportLists, importLists, itemsFromText, LEVELS, mergeLists, newId, print, standardChanged, untouched} from "./core.js";
 import {firmChanged, linkFile, linkUrl, loadFirm, newsText, refresh, setFirm, unlink} from "./firm.js";
 import {readMaster, writeMaster} from "./master.js";
+import {loadStandard, refreshStandard, setStandard} from "./standard.js";
 import {$, el, loadLists, saveLists} from "./store.js";
 
-let lists = await loadLists(), firm = await loadFirm(), current = decodeURIComponent(location.hash.slice(1)), timer = 0;
+let lists = await loadLists(), firm = await loadFirm(), standard = await loadStandard(), current = decodeURIComponent(location.hash.slice(1)), timer = 0;
 const mine = () => lists.find(l => l.id === current), theirs = () => firm?.lists.find(l => l.id === current);
 // Blank rows stay on screen while they are being written; storage only ever gets complete ones.
 const save = () => { clearTimeout(timer); timer = 0; return saveLists(cleanLists(lists)); };
@@ -50,16 +51,21 @@ function draw() {
   for (const k of ["name", "words", "note"]) { $(k).value = now[k] || ""; $(k).readOnly = !own; $(k).parentElement.hidden = !own && k !== "name" && !now[k]; }
   $("tools").hidden = $("wordsHint").hidden = !own;
   $("up").disabled = lists[0] === own;
-  $("restore").hidden = !DEFAULT_LISTS.some(l => l.id === now.id);
+  const std = own && standard.lists.find(l => l.id === own.id);
+  $("restore").hidden = !std || untouched(own);
 
   const origin = $("origin"), source = own?.from && firm?.lists.find(l => l.id === own.from.id), copy = !own && lists.find(l => l.from?.id === now.id);
-  origin.hidden = !!own && !source;
+  const stale = own && standardChanged(own, standard.lists);
+  origin.hidden = !!own && !source && !stale;
   if (copy) origin.replaceChildren("You use your own copy of this checklist. ", el("button", {className: "link", textContent: "Open my copy", onclick: () => { current = copy.id; draw(); }}));
   else if (!own) origin.replaceChildren(`This comes from ${firm.name}. Edit that file to change it for everyone, or `, el("button", {className: "link", textContent: "make my own copy", onclick: copyFirm}), " to change it only here.");
   else if (source) origin.replaceChildren(firmChanged(own, firm) ? "The firm has changed this checklist since you copied it. " : "This is your own copy of a firm checklist, used in its place. ",
     el("button", {className: "link", textContent: "See the firm\u2019s", onclick: () => { current = source.id; draw(); }}), " ",
     ...(firmChanged(own, firm) ? [el("button", {className: "link", textContent: "Keep mine", onclick: () => { own.from.print = print(source); save(); draw(); }}), " "] : []),
     el("button", {className: "link", textContent: "Go back to the firm\u2019s", onclick: () => { const undo = undoTo(); lists = lists.filter(l => l !== own); current = source.id; save(); draw(); say("Your copy was removed.", false, undo); }}));
+
+  else if (stale) origin.replaceChildren("Kolslaw has changed this standard checklist since you edited it. Yours was left alone. ",
+    el("button", {className: "link", textContent: "Keep mine", onclick: () => { own.std = print(std); save(); draw(); }}), " ", el("button", {className: "link", textContent: "Use the standard one", onclick: restore}));
 
   $("items").replaceChildren(...LEVELS.flatMap(([level, title]) => {
     const items = now.items.filter(i => i.level === level);
@@ -75,14 +81,18 @@ $("name").oninput = () => { if (!mine()) return; mine().name = $("name").value; 
 for (const k of ["words", "note"]) $(k).oninput = () => { if (mine()) { mine()[k] = $(k).value; later(); } };
 function insert(l) { lists.unshift(l); current = l.id; save(); draw(); }
 function copyFirm() {
-  const f = theirs();
+  const {std, ...f} = theirs();
   insert({...structuredClone(f), id: newId(), items: f.items.map(({like, ...i}) => ({...i, id: i.id})), from: {id: f.id, print: print(f)}});
   $("name").focus();
 }
-$("copy").onclick = () => { const {from, ...l} = structuredClone(mine()); insert({...l, id: newId(), name: l.name + " (copy)"}); $("name").select(); };
+$("copy").onclick = () => { const {from, std, ...l} = structuredClone(mine()); insert({...l, id: newId(), name: l.name + " (copy)"}); $("name").select(); };
 $("up").onclick = () => { const i = lists.indexOf(mine()); lists.splice(i - 1, 0, ...lists.splice(i, 1)); save(); draw(); };
 $("delete").onclick = () => { const undo = undoTo(), name = mine().name; lists = lists.filter(l => l.id !== current); save(); draw(); say(`Deleted \u201c${name}\u201d.`, false, undo); };
-$("restore").onclick = () => { const undo = undoTo(); lists[lists.indexOf(mine())] = structuredClone(DEFAULT_LISTS.find(l => l.id === current)); save(); draw(); say("Restored the original checklist.", false, undo); };
+function restore() {
+  const undo = undoTo(), s = standard.lists.find(l => l.id === current);
+  lists[lists.indexOf(mine())] = {...structuredClone(s), std: print(s)}; save(); draw(); say("Restored the standard checklist.", false, undo);
+}
+$("restore").onclick = restore;
 
 // ---- Add ----
 function openNew() { $("new").querySelector("form").reset(); $("new").returnValue = ""; $("new").showModal(); }
@@ -109,7 +119,7 @@ $("file").onchange = async () => {
   if (!file) return;
   try {
     // From Word, the lists come in as the user's own, beside the ones already here.
-    const got = /\.docx$/i.test(file.name) ? (await readMaster(new Uint8Array(await file.arrayBuffer()))).map(({kind, ...l}) => ({...l, id: newId(), items: l.items.map(({like, ...i}) => i)})) : importLists(await file.text());
+    const got = /\.docx$/i.test(file.name) ? (await readMaster(new Uint8Array(await file.arrayBuffer()))).map(({kind, std, ...l}) => ({...l, id: newId(), items: l.items.map(({like, ...i}) => i)})) : importLists(await file.text());
     const undo = undoTo(), merged = mergeLists(cleanLists(lists), got), n = (count, verb) => count ? [`${verb} ${plural(count, "checklist")}.`] : [];
     lists = merged.lists; save(); draw();
     const done = [...n(merged.updated, "Updated"), ...n(merged.added, "Added")];
@@ -125,6 +135,23 @@ function drawFirm() {
   $("firmError").hidden = !firm.error; $("firmError").textContent = firm.error ? firm.error + " The copy read before is still in use." : "";
   $("reminders").checked = firm.reminders !== false;
 }
+// ---- Kolslaw's standard checklists ----
+function drawStandard() {
+  $("stdState").replaceChildren(`${plural(standard.lists.length, "checklist")} for common U.S. and PCT filings, last revised ${new Date(standard.updated + "T12:00").toLocaleDateString([], {dateStyle: "long"})}. `, el("a", {href: "https://utensils.kolslaw.com/filing-checklist/#standard", target: "_blank", textContent: "Read them on the Kolslaw site"}));
+  $("stdError").hidden = !(standard.follow && standard.error); $("stdError").textContent = standard.error;
+  $("offer").checked = standard.offer; $("follow").checked = standard.follow;
+}
+async function newStandard() { if (timer) await save(); standard = await loadStandard(); lists = await loadLists(); drawStandard(); draw(); }
+$("offer").onchange = () => setStandard({offer: $("offer").checked});
+$("follow").onchange = async () => {
+  await setStandard({follow: $("follow").checked});
+  if ($("follow").checked) {
+    const got = await refreshStandard(true);
+    if (!got.error) say(got.news ? newsText(got.news, "The standard checklists") : "You have the latest standard checklists, and will get updates.");
+    if (got.news) await setStandard({news: null});
+  }
+};
+
 async function link(work) {
   try {
     firm = await work(); current = firm.lists[0].id; draw();
@@ -144,7 +171,10 @@ $("check").onclick = async () => {
 $("unlink").onclick = async () => { await unlink(); firm = null; draw(); say("The firm file is no longer linked. The file itself was not touched."); };
 $("reminders").onchange = () => setFirm({reminders: $("reminders").checked});
 
-chrome.storage.onChanged.addListener(async c => { if (c.firm) { firm = c.firm.newValue || null; if (!mine()) draw(); else drawFirm(); } });
+drawStandard();
+chrome.storage.onChanged.addListener(async c => {
+  if (c.standard) await newStandard();
+  if (c.firm) { firm = c.firm.newValue || null; if (!mine()) draw(); else drawFirm(); } });
 $("button").checked = (await chrome.storage.local.get({button: true})).button;
 $("button").onchange = () => chrome.storage.local.set({button: $("button").checked});
 draw();

@@ -102,6 +102,30 @@ test("Access stays at Patent Center and every file named exists", () => {
   assert.equal(read("tokens.css"), readFileSync(new URL("../site/assets/brand/tokens.css", import.meta.url), "utf8"));
 });
 
+test("Standard checklists: unedited ones follow, edited and deleted ones are left alone, new ones arrive", () => {
+  const next = structuredClone(L); next[0].items[0].text = "New rule"; next[1].name = "Renamed"; next.push({id: "appeal", kind: "", name: "Appeal", words: "", note: "", items: next[0].items});
+  const start = c.followStandard(undefined, undefined, L);
+  assert.deepEqual(c.cleanLists(start.lists), start.lists);
+  const saved = structuredClone(start.lists); saved[1].items[0].text = "Mine"; saved.splice(2, 1);
+  const got = c.followStandard(saved, start.known, next), at = id => got.lists.find(l => l.id === id);
+  assert.equal(at(L[0].id).items[0].text, "New rule");
+  assert.equal(at(L[1].id).items[0].text, "Mine");
+  assert.ok(c.standardChanged(at(L[1].id), next) && !c.standardChanged(at(L[0].id), next) && !c.standardChanged(saved[1], L));
+  assert.equal(at(L[2].id), undefined);
+  assert.ok(at("appeal") && !c.followStandard(got.lists.filter(l => l.id !== "appeal"), got.known, next).lists.some(l => l.id === "appeal"));
+  // Lists saved before fingerprints were kept.
+  const old = structuredClone(L); old[1].items[0].text = "Mine";
+  assert.deepEqual(c.followStandard(old, undefined, next).lists.slice(0, 2).map(l => l.items[0].text), ["New rule", "Mine"]);
+  // Not offered: only what the user edited is left.
+  assert.deepEqual(c.combine(saved, [], true, L, false).map(l => l.id), [L[1].id]);
+});
+
+test("What the site publishes is what the extension reads", () => {
+  const got = c.readStandard(c.publishLists());
+  assert.deepEqual([got.lists, got.updated], [L, c.UPDATED]);
+  assert.throws(() => c.readStandard(c.exportLists(L)), /could not be read/);
+});
+
 // ---- The firm's Word file ----
 // [level, text] = numbered outline entry; ["h1", text] = heading; ["p", text] = plain paragraph.
 const doc = lines => new Uint8Array(zip([{name: "word/styles.xml", data: Buffer.from('<w:styles><w:style w:type="paragraph" w:styleId="H1"><w:name w:val="heading 1"/></w:style><w:style w:type="paragraph" w:styleId="H2"><w:name w:val="heading 2"/></w:style></w:styles>')},

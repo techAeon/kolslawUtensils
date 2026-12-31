@@ -3,6 +3,7 @@
 // again later. An address is fetched straight from the firm's server. Nothing passes through Kolslaw.
 import {combine, compareLists, print} from "./core.js";
 import {readMaster} from "./master.js";
+import {loadStandard} from "./standard.js";
 import {loadLists} from "./store.js";
 
 const db = (mode, work) => new Promise((done, fail) => {
@@ -21,8 +22,8 @@ export const loadFirm = async () => (await chrome.storage.local.get("firm")).fir
 const saveFirm = firm => chrome.storage.local.set({firm});
 // Everything the panel offers: the user's lists and the firm's, in the order they are tried.
 export async function loadAll() {
-  const [mine, firm] = await Promise.all([loadLists(), loadFirm()]);
-  return {mine, firm, lists: combine(mine, firm?.lists || [], firm?.reminders !== false)};
+  const [mine, firm, standard] = await Promise.all([loadLists(), loadFirm(), loadStandard()]);
+  return {firm, standard, lists: combine(mine, firm?.lists || [], firm?.reminders !== false, standard.lists, standard.offer)};
 }
 
 async function take(firm, bytes, modified) {
@@ -102,8 +103,8 @@ async function read(ask) {
 }
 export async function setFirm(part) { const firm = await loadFirm(); if (firm) await saveFirm({...firm, ...part}); }
 
-export function newsText(news) {
+export function newsText(news, who = "Your firm\u2019s checklists") {
   const say = (names, verb) => names.length ? [`${verb}: ${names.join(", ")}.`] : [];
-  return news ? ["Your firm\u2019s checklists changed.", ...say(news.changed, "Updated"), ...say(news.added, "Added"), ...say(news.removed, "Removed")].join(" ") : "";
+  return news ? [who + " changed.", ...say(news.changed, "Updated"), ...say(news.added, "Added"), ...say(news.removed, "Removed")].join(" ") : "";
 }
 export const firmChanged = (copy, firm) => { const f = firm?.lists.find(l => l.id === copy.from?.id); return !!f && print(f) !== copy.from.print; };

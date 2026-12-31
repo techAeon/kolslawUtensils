@@ -1,10 +1,11 @@
 import {detect, LEVELS, review} from "./core.js";
 import {loadAll, newsText, refresh, setFirm} from "./firm.js";
+import {refreshStandard, setStandard} from "./standard.js";
 import {$, el} from "./store.js";
 
 const NO_PAGE = {filing: false, visit: 0, heads: [], application: "", files: []};
 const NEW_RUN = {listId: "", auto: true, why: "", ticks: {}, visit: 0, application: ""};
-let {lists, firm} = await loadAll(), page = NO_PAGE, run = {...NEW_RUN}, port = null, tabId = 0, turn = 0;
+let {lists, firm, standard} = await loadAll(), page = NO_PAGE, run = {...NEW_RUN}, port = null, tabId = 0, turn = 0;
 
 const key = () => "run:" + tabId;
 const keep = () => chrome.storage.session.set({[key()]: run});
@@ -77,6 +78,7 @@ function draw() {
   $("again").hidden = !moved && !back;
   $("againText").textContent = moved ? `Patent Center now shows application ${page.application}, not ${run.application}.` : "You left the filing pages and came back. Is this a different filing?";
   $("news").hidden = !firm?.news; $("newsText").textContent = newsText(firm?.news);
+  $("stdNews").hidden = !standard.news; $("stdNewsText").textContent = newsText(standard.news, "Kolslaw\u2019s standard checklists") + (standard.news?.changed.length ? " Any you edited were left alone." : "");
   $("stale").hidden = !firm || !(firm.paused || firm.error);
   $("staleText").textContent = firm?.error ? `${firm.error} Using the firm\u2019s checklists as last read on ${new Date(firm.checked).toLocaleDateString()}.`
     : "Chrome needs a click before it can look for changes in the firm\u2019s checklist file.";
@@ -103,11 +105,12 @@ $("reset").onclick = $("restart").onclick = restart;
 chrome.tabs.onActivated.addListener(follow);
 chrome.tabs.onUpdated.addListener((id, info) => { if (id === tabId && info.status === "complete") follow(); });
 chrome.tabs.onRemoved.addListener(id => chrome.storage.session.remove("run:" + id));
-chrome.storage.onChanged.addListener(async c => { if (c.lists || c.firm) { ({lists, firm} = await loadAll()); draw(); } });
+chrome.storage.onChanged.addListener(async c => { if (c.lists || c.firm || c.standard) { ({lists, firm, standard} = await loadAll()); draw(); } });
 $("seen").onclick = () => setFirm({news: null});
+$("stdSeen").onclick = () => setStandard({news: null});
 $("recheck").onclick = () => refresh(true);
 // Look for changes when the panel opens, and when the user comes back to it after ten minutes or more.
-const recheck = () => { if (firm && document.visibilityState === "visible" && Date.now() - looked > 6e5) { looked = Date.now(); refresh(); } };
+const recheck = () => { if (document.visibilityState === "visible" && Date.now() - looked > 6e5) { looked = Date.now(); if (firm) refresh(); refreshStandard(); } };
 let looked = 0;
 document.addEventListener("visibilitychange", recheck); addEventListener("focus", recheck);
 follow(); recheck();
