@@ -7,6 +7,7 @@ import {createRequire} from "node:module";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {fileURLToPath} from "node:url";
+import {writeMaster} from "../extension/master.js";
 const {chromium} = createRequire(import.meta.url)("playwright");
 
 const shots = process.argv[2], dir = mkdtempSync(join(tmpdir(), "filing-checklist-")), ext = fileURLToPath(new URL("../extension", import.meta.url));
@@ -41,7 +42,8 @@ const ctx = await chromium.launchPersistentContext(join(dir, "profile"), {channe
   viewport: {width: 1000, height: 760}, args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`]});
 const errors = [];
 ctx.on("page", p => { p.on("pageerror", e => errors.push(e.message)); p.on("console", m => m.type() === "error" && errors.push(m.text())); });
-await ctx.route(/^https?:/, r => r.fulfill({contentType: "text/html", body: new URL(r.request().url()).hostname === "patentcenter.uspto.gov" ? APP : ""}));
+let master = null; // what the firm's web address serves
+await ctx.route(/^https?:/, r => new URL(r.request().url()).hostname === "files.example.com" ? r.fulfill(master ? {body: Buffer.from(master), headers: {"access-control-allow-origin": `chrome-extension://${new URL(worker.url()).hostname}`, "access-control-allow-credentials": "true"}} : {status: 404, body: ""}) : r.fulfill({contentType: "text/html", body: new URL(r.request().url()).hostname === "patentcenter.uspto.gov" ? APP : ""}));
 const worker = ctx.serviceWorkers()[0] || await ctx.waitForEvent("serviceworker"), url = f => `chrome-extension://${new URL(worker.url()).hostname}/${f}`;
 const shot = async (p, name, full = true) => shots && p.screenshot({path: join(shots, name + ".png"), fullPage: full});
 
@@ -124,6 +126,44 @@ await e.check("#button"); await until(button, "button back");
 // 9. The button really opens Chrome's side panel.
 const spot = site.viewportSize(); await site.mouse.click(spot.width - 150, spot.height - 42);
 await until(() => worker.evaluate(async () => (await chrome.runtime.getContexts({contextTypes: ["SIDE_PANEL"]})).length === 1), "side panel");
+
+// 10. A new checklist from pasted lines.
+const w = await ctx.newPage(); await w.setViewportSize({width: 1180, height: 900}); await w.goto(url("edit.html#new")); await w.waitForSelector("#new[open]");
+await w.fill("#newName", "Appeal brief"); await w.fill("#newItems", "Appeal brief\nClaims appendix\nOptional: Hearing request"); await w.fill("#newWords", "appeal brief");
+await shot(w, "add", false); await w.getByRole("button", {name: "Add checklist"}).click();
+await until(async () => await w.inputValue("#name") === "Appeal brief" && await w.locator(".card").count() === 3, "new checklist");
+
+// 11. A firm file: picked, copied, changed, lost. The file sits in the browser's private storage, which gives a real handle.
+const firmLists = (extra = []) => [{name: "Utility application", words: "", note: "", items: [{text: "ADS", level: "must", words: "", or: "", note: "Firm number 111"}, {text: "Partner sign-off", level: "must", words: "", or: "", note: ""}, ...extra]},
+  {name: "Assignments", words: "", note: "", items: [{text: "Names checked", level: "must", words: "", or: "", note: ""}]}];
+const put = lists => w.evaluate(async b => {
+  const f = await (await navigator.storage.getDirectory()).getFileHandle("Firm master.docx", {create: true}), s = await f.createWritable();
+  await s.write(new Uint8Array(b)); await s.close(); window.showOpenFilePicker = async () => [f];
+}, [...writeMaster(lists)]);
+await put(firmLists()); await w.click("#pick");
+await until(async () => /Linked Firm master\.docx: 2 checklists/.test(await w.textContent("#status")), "linked"); await shot(w, "firm-linked");
+const q = await ctx.newPage(); await q.setViewportSize({width: 380, height: 900});
+await q.addInitScript(() => { const query = chrome.tabs.query.bind(chrome.tabs); chrome.tabs.query = async () => (await query({})).filter(t => t.url?.startsWith("https://patentcenter")); chrome.tabs.onActivated.addListener = () => {}; });
+await q.goto(url("panel.html")); await until(async () => await q.isVisible("#picker") || await q.isVisible("#work"), "panel"); if (await q.isVisible("#work")) await q.click("#change");
+await until(async () => /Utility applicationFirm/.test(await q.textContent("#choices")), "firm list offered"); assert.doesNotMatch(await q.textContent("#choices"), /New nonprovisional/); await shot(q, "firm-pick");
+await q.getByRole("button", {name: "Utility application"}).click(); assert.match(await q.textContent("#items"), /Firm number 111[^]*Also consider[^]*Internet communications/); assert.match(await q.textContent("#count"), /of 2/); await shot(q, "firm-panel");
+await w.getByRole("button", {name: "make my own copy"}).click(); await w.locator(".card input").first().fill("My ADS item");
+await until(async () => /My ADS item/.test(await (await w.evaluate(() => chrome.storage.local.get("lists").then(s => JSON.stringify(s.lists))))), "own copy saved");
+await new Promise(r => setTimeout(r, 1100)); await put(firmLists([{text: "Docketing told", level: "must", words: "", or: "", note: ""}])); await w.click("#check");
+await until(async () => /Updated: Utility application\.$/.test(await w.textContent("#status")), "change noticed");
+await until(async () => /has changed this checklist since you copied/.test(await w.textContent("#origin")), "copy told of the change"); await shot(w, "firm-changed");
+assert.equal(await w.locator(".card input").first().inputValue(), "My ADS item");
+await w.getByRole("button", {name: "Go back to the firm\u2019s"}).click(); assert.match(await w.textContent("#items"), /Docketing told/);
+await w.evaluate(async () => (await navigator.storage.getDirectory()).removeEntry("Firm master.docx")); await w.click("#check");
+await until(async () => /not found[^]*still in use/.test(await w.textContent("#firmError")), "missing file"); assert.match(await w.textContent("#lists"), /Assignments/);
+await until(async () => /Using the firm\u2019s checklists as last read/.test(await q.textContent("#staleText")), "panel says so");
+await w.click("#unlink"); await until(async () => /New nonprovisional/.test(await q.textContent("#picker")) , "built-in list back");
+// 12. The same by web address. Chrome's own permission question cannot be answered from here, so it is skipped.
+await w.evaluate(() => { chrome.permissions.request = async () => true; }); await w.click("#showUrl"); await w.fill("#url", "http://files.example.com/x.docx"); await w.click("#urlForm button");
+await until(async () => /must start with https/.test(await w.textContent("#status")), "http refused");
+await w.fill("#url", "https://files.example.com/Firm%20master.docx"); await w.click("#urlForm button"); await until(async () => /did not send the file \(404\)/.test(await w.textContent("#status")), "404");
+errors.splice(0, errors.length, ...errors.filter(x => !/404/.test(x)));
+master = writeMaster(firmLists()); await w.click("#urlForm button"); await until(async () => /Linked Firm master\.docx/.test(await w.textContent("#status")), "linked by address");
 
 assert.deepEqual(errors, []);
 await ctx.close();

@@ -5,7 +5,8 @@
 // Item: [id, level, text, words, extra]
 //   words  what a file's name or description says when it covers this item; empty = tick by hand
 //   extra  note: why it matters. or: another way to satisfy it. docx: true = warn when only a PDF is there
-const must = "must", maybe = "if", W = {
+const must = "must", maybe = "if";
+export const W = {
   spec: "specification, spec", claims: "claims, claim set", abstract: "abstract", drawings: "drawings, drawing, figures, figs",
   ads: "application data sheet, ads, aia 14", oath: "oath, declaration, substitute statement, aia 01, aia 02, aia 08",
   ids: "information disclosure statement, information disclosure, ids, sb 08, sb 0008", poa: "power of attorney, poa, aia 80, aia 82",
@@ -83,8 +84,8 @@ const LISTS = [
     ["due", must, "Within 30 months of the priority date", "", {note: "The basic national fee, and a copy of the application if WIPO has not sent it, are due by then. 37 CFR 1.495."}],
     I.ads, ["oath", must, "Inventor declaration for each inventor", W.oath, {or: "Filing it later, with the late surcharge included", note: "37 CFR 1.495(c)."}], I.fees,
     ["request", maybe, "Transmittal (PTO-1390)", "pto 1390, transmittal"],
-    ["copy", must, "Published PCT application, with the search report", "international application, published application, pct publication, wo publication, specification, spec", {or: "Already sent to the USPTO by the International Bureau", note: "Includes the specification, claims, abstract and drawings."}],
-    ["translation", maybe, "English translation, including text in the drawings", "translation, english translation", {note: "Only if the application is not in English."}],
+    ["copy", must, "Published PCT application, with the search report", "international application, published application, published pct application, pct publication, wo publication, specification, spec", {or: "Already sent to the USPTO by the International Bureau", note: "Includes the specification, claims, abstract and drawings."}],
+    ["translation", maybe, "English translation, including text in the drawings", "translation, translations, english translation", {note: "Only if the application is not in English."}],
     ["prelim", maybe, "Preliminary amendment", W.prelim, {note: "Puts the claims in U.S. form."}],
     ["ids", must, "IDS citing at least the search report references", W.ids, {or: "Filing it later", note: "Free of the timing fee within 3 months of entry or before the first action. 37 CFR 1.97(b)."}],
     I.applicant, I.priority, I.assign, I.seq, I.poa, I.micro, I.email, I.defer]],
@@ -120,11 +121,11 @@ const LISTS = [
     I.signed,
     ["foreign", maybe, "Copies of every non-U.S. reference", "foreign reference, foreign references, foreign patent", {note: "U.S. patents and publications do not need copies."}],
     ["npl", maybe, "Copies of non-patent literature", "npl, non patent literature"],
-    ["translation", maybe, "English abstract or translation of anything not in English", "translation, english abstract, concise explanation"],
+    ["translation", maybe, "English abstract or translation of anything not in English", "translation, translations, english abstract, concise explanation"],
     ["statement", maybe, "1.97(e) statement", "97 e, certification statement"],
     ["idsfee", maybe, "Late IDS fee or size fee", "", {note: "The size fee starts above 50 items in total, counted over the whole application. 37 CFR 1.17(p) and (v)."}],
     ["qpids", maybe, "After the issue fee is paid: QPIDS papers (SB/09)", "qpids, sb 09, sb 0009", {note: "Lets the examiner consider an IDS after the issue fee without always reopening the case."}]]],
 ];
 
-export const DEFAULT_LISTS = LISTS.map(([id, name, words, items]) => ({id, name, words,
+export const DEFAULT_LISTS = LISTS.map(([id, name, words, items]) => ({id, kind: id, name, words, note: "",
   items: items.map(([id, level, text, words = "", extra = {}]) => ({id, level, text, words, note: "", or: "", ...extra}))}));

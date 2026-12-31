@@ -30,7 +30,7 @@ export function detect(page, lists) {
     if (word) return {id: list.id, why: text.length > 70 ? word : text};
   }
   let best = null, most = 2;
-  for (const list of lists) {
+  for (const list of lists) if (list.words) { // a list with no words is never picked automatically
     const n = list.items.filter(i => i.level === "must" && page.files.some(f => covers(f, i))).length;
     if (n >= most) { most = n; best = {id: list.id, why: `${n} of its must-haves among your files`}; }
   }
@@ -51,12 +51,18 @@ export function review(list, files, ticks = {}) {
 }
 
 // ---- Edited and shared checklists ----
+const KINDS = new Set(DEFAULT_LISTS.map(l => l.id));
+// Everything that makes a list what it is. Spelled out, because chrome.storage changes the order of an object's keys.
+const content = l => JSON.stringify([l.name, l.words, l.note || "", l.items.map(i => [i.id, i.level, i.text, i.words, i.note, i.or, !!i.docx])]);
+const same = (a, b) => content(a) === content(b);
+export const untouched = l => DEFAULT_LISTS.some(d => d.id === l.id && same(d, l));
 const str = (v, max) => (typeof v === "string" ? v : "").trim().slice(0, max);
 export function cleanLists(input) {
-  const ids = new Set(), fresh = (id, seen) => { const x = str(id, 40); const ok = x && !seen.has(x) ? x : newId(); seen.add(ok); return ok; };
+  const ids = new Set(), fresh = (id, seen) => { const x = str(id, 200); const ok = x && !seen.has(x) ? x : newId(); seen.add(ok); return ok; };
   return (Array.isArray(input) ? input : []).filter(l => l && str(l.name, 120)).map(l => {
     const seen = new Set();
-    return {id: fresh(l.id, ids), name: str(l.name, 120), words: str(l.words, 1000),
+    const from = l.from && str(l.from.id, 200) ? {from: {id: str(l.from.id, 200), print: str(l.from.print, 40)}} : {};
+    return {id: fresh(l.id, ids), kind: KINDS.has(l.kind) ? l.kind : KINDS.has(l.id) ? l.id : "", name: str(l.name, 120), words: str(l.words, 1000), note: str(l.note, 600), ...from,
       items: (Array.isArray(l.items) ? l.items : []).filter(i => i && str(i.text, 300)).map(i => ({
         id: fresh(i.id, seen), level: i.level === "must" ? "must" : "if", text: str(i.text, 300), words: str(i.words, 1000),
         note: str(i.note, 600), or: str(i.or, 300), ...(i.docx === true ? {docx: true} : {})}))};
@@ -73,13 +79,53 @@ export function importLists(text) {
 // Loads a colleague's checklists. An identical one is skipped. A changed version of a built-in one replaces
 // yours if you never edited it; otherwise it arrives beside yours, so nothing you wrote is lost.
 export function mergeLists(mine, theirs) {
-  const same = (a, b) => JSON.stringify([a.name, a.words, a.items]) === JSON.stringify([b.name, b.words, b.items]);
   const changed = theirs.filter(t => !mine.some(m => same(m, t)));
-  const untouched = new Set(mine.filter(m => DEFAULT_LISTS.some(d => d.id === m.id && same(d, m))).map(m => m.id));
-  const swap = new Map(changed.filter(t => untouched.has(t.id)).map(t => [t.id, t]));
-  const add = changed.filter(t => !untouched.has(t.id)).map(t => {
+  const plainIds = new Set(mine.filter(untouched).map(m => m.id));
+  const swap = new Map(changed.filter(t => plainIds.has(t.id)).map(t => [t.id, t]));
+  const add = changed.filter(t => !plainIds.has(t.id)).map(t => {
     const clash = mine.some(m => m.name === t.name);
     return {...t, id: mine.some(m => m.id === t.id) ? newId() : t.id, name: clash ? t.name + " (imported)" : t.name};
   });
   return {lists: [...mine.map(m => swap.get(m.id) || m), ...add], added: add.length, updated: swap.size};
+}
+
+// Items typed or pasted one per line. "Optional: ..." or "... (if needed)" lands under "If it applies".
+export const itemsFromText = text => String(text).split(/\r?\n/).map(t => t.replace(/^\s*(?:[-*\u2022\u2610\u25a1]|\[ ?\]|\d+[.)])\s*/, "").trim()).filter(Boolean)
+  .map(t => ({id: newId(), ...readLevel(t), words: "", note: "", or: ""}));
+export function readLevel(text) {
+  const t = text.replace(/^\s*optional\s*[:\-\u2013]\s*/i, "");
+  return {level: t !== text || /^if\b|\(\s*(?:only\s+)?if\b|\boptional\b|\bif (?:necessary|needed|applicable|any|required|available|possible)\b/i.test(t) ? "if" : "must", text: t.trim()};
+}
+
+// ---- The firm's checklists together with the user's own ----
+// A short fingerprint, to notice that a list changed.
+export function print(list) {
+  let h = 5381;
+  for (const c of content(list)) h = (h * 33 ^ c.codePointAt(0)) >>> 0;
+  return h.toString(36);
+}
+// The lists to offer, in the order they are tried. Each firm list takes the place of the built-in one of its
+// kind, unless the user edited that one, in which case both stay. A user's own copy of a firm list stands in for it.
+// With reminders on, whatever the built-in list has and the firm's lacks is added under "Also consider".
+export function combine(mine, firm, reminders = true) {
+  const copied = new Set(mine.map(m => m.from?.id).filter(Boolean)), left = new Set(firm.filter(f => !copied.has(f.id)));
+  const offer = f => {
+    left.delete(f);
+    const base = reminders && DEFAULT_LISTS.find(d => d.id === f.kind);
+    if (!base) return {...f, firm: true};
+    const have = new Set(f.items.flatMap(i => i.like || [i.id])), texts = new Set(f.items.map(i => plain(i.text)));
+    return {...f, firm: true, items: [...f.items, ...base.items.filter(i => !have.has(i.id) && !texts.has(plain(i.text))).map(i => ({...i, id: "also-" + i.id, level: "also"}))]};
+  };
+  const out = [];
+  for (const m of mine) {
+    const own = [...left].filter(f => f.kind && f.kind === m.kind && m.id === m.kind);
+    out.push(...own.map(offer));
+    if (!own.length && !(m.id === m.kind && untouched(m) && firm.some(f => f.kind === m.kind)) || own.length && !untouched(m)) out.push(m);
+  }
+  return [...[...left].map(offer), ...out];
+}
+export function compareLists(before, after) {
+  const old = new Map(before.map(l => [l.id, l])), now = new Set(after.map(l => l.id));
+  return {added: after.filter(l => !old.has(l.id)).map(l => l.name), changed: after.filter(l => old.has(l.id) && print(old.get(l.id)) !== print(l)).map(l => l.name),
+    removed: before.filter(l => !now.has(l.id)).map(l => l.name)};
 }

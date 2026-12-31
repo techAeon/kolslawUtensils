@@ -13,14 +13,19 @@
     <p class="message" id="offline" hidden></p>
     <p class="message" id="again" hidden><span id="againText"></span> <button class="link" id="restart">Start a new checklist</button></p>
 
+    <p class="message" id="news" hidden><span id="newsText"></span> <button class="link" id="seen">OK</button></p>
+    <p class="message" id="stale" hidden><span id="staleText"></span> <button class="link" id="recheck">Check now</button></p>
+
     <section id="picker" hidden>
       <h2>What are you filing?</h2>
       <p class="hint">Pick one, or start uploading and it will be picked for you when the files make it clear.</p>
       <ul class="choices" id="choices"></ul>
+      <a class="btn" href="edit.html#new" target="_blank">Add your own checklist</a>
+      <p class="hint" id="source"></p>
     </section>
 
     <section id="work" hidden>
-      <div><h2 id="name"></h2>
+      <div><h2 id="name"></h2><p class="hint" id="about" hidden></p>
         <p class="hint"><span id="why"></span> <button class="link" id="change">Change</button></p></div>
       <div><p class="count" id="count" role="status"></p><progress id="bar" aria-labelledby="count"></progress></div>
       <div id="items"></div>

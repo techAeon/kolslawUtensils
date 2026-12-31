@@ -1,9 +1,10 @@
 import {detect, LEVELS, review} from "./core.js";
-import {$, el, loadLists} from "./store.js";
+import {loadAll, newsText, refresh, setFirm} from "./firm.js";
+import {$, el} from "./store.js";
 
 const NO_PAGE = {filing: false, visit: 0, heads: [], application: "", files: []};
 const NEW_RUN = {listId: "", auto: true, why: "", ticks: {}, visit: 0, application: ""};
-let lists = await loadLists(), page = NO_PAGE, run = {...NEW_RUN}, port = null, tabId = 0, turn = 0;
+let {lists, firm} = await loadAll(), page = NO_PAGE, run = {...NEW_RUN}, port = null, tabId = 0, turn = 0;
 
 const key = () => "run:" + tabId;
 const keep = () => chrome.storage.session.set({[key()]: run});
@@ -70,19 +71,25 @@ function draw() {
   const now = list();
   $("picker").hidden = !!now; $("work").hidden = !now;
   $("edit").href = "edit.html" + (now ? "#" + encodeURIComponent(now.id) : "");
-  $("choices").replaceChildren(...lists.map(l => el("li", {}, el("button", {textContent: l.name, onclick: () => choose(l.id)}))));
+  $("choices").replaceChildren(...lists.map(l => el("li", {}, el("button", {onclick: () => choose(l.id)}, l.name, l.firm ? el("small", {textContent: "Firm"}) : null))));
   const moved = now && page.application && run.application && page.application !== run.application;
   const back = now && run.visit && page.visit > run.visit;
   $("again").hidden = !moved && !back;
   $("againText").textContent = moved ? `Patent Center now shows application ${page.application}, not ${run.application}.` : "You left the filing pages and came back. Is this a different filing?";
+  $("news").hidden = !firm?.news; $("newsText").textContent = newsText(firm?.news);
+  $("stale").hidden = !firm || !(firm.paused || firm.error);
+  $("staleText").textContent = firm?.error ? `${firm.error} Using the firm\u2019s checklists as last read on ${new Date(firm.checked).toLocaleDateString()}.`
+    : "Chrome needs a click before it can look for changes in the firm\u2019s checklist file.";
+  $("source").replaceChildren(...(firm ? [`Firm checklists come from ${firm.name}.`] : ["Does your firm keep a checklist in Word? ", el("a", {href: "edit.html#firm", target: "_blank", textContent: "Link the file"})]));
   if (!now) return;
 
   const r = review(now, page.files, run.ticks), focus = document.activeElement?.id;
   $("name").textContent = now.name;
+  $("about").textContent = [now.firm ? "Firm checklist." : "", now.note].filter(Boolean).join(" "); $("about").hidden = !$("about").textContent;
   $("why").textContent = run.auto && run.why ? `Picked for you from \u201c${run.why}\u201d.` : "Picked by you.";
   $("count").textContent = r.missing.length ? `${r.done} of ${r.total} must-haves` : "All must-haves are ticked";
   $("bar").max = r.total || 1; $("bar").value = r.total ? r.done : 1;
-  $("items").replaceChildren(...LEVELS.flatMap(([level, title]) => {
+  $("items").replaceChildren(...[...LEVELS, ["also", "Also consider, not in the firm\u2019s list"]].flatMap(([level, title]) => {
     const items = r.items.filter(i => i.level === level);
     return items.length ? [el("h3", {textContent: title}), el("ul", {className: "items"}, ...items.map(itemRow))] : [];
   }));
@@ -96,5 +103,11 @@ $("reset").onclick = $("restart").onclick = restart;
 chrome.tabs.onActivated.addListener(follow);
 chrome.tabs.onUpdated.addListener((id, info) => { if (id === tabId && info.status === "complete") follow(); });
 chrome.tabs.onRemoved.addListener(id => chrome.storage.session.remove("run:" + id));
-chrome.storage.onChanged.addListener(async c => { if (c.lists) { lists = await loadLists(); draw(); } });
-follow();
+chrome.storage.onChanged.addListener(async c => { if (c.lists || c.firm) { ({lists, firm} = await loadAll()); draw(); } });
+$("seen").onclick = () => setFirm({news: null});
+$("recheck").onclick = () => refresh(true);
+// Look for changes when the panel opens, and when the user comes back to it after ten minutes or more.
+const recheck = () => { if (firm && document.visibilityState === "visible" && Date.now() - looked > 6e5) { looked = Date.now(); refresh(); } };
+let looked = 0;
+document.addEventListener("visibilitychange", recheck); addEventListener("focus", recheck);
+follow(); recheck();

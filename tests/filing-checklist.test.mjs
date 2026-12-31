@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {existsSync, readFileSync} from "node:fs";
 import * as c from "../filing-checklist/extension/core.js";
+import {readMaster, writeMaster} from "../filing-checklist/extension/master.js";
+import {zip} from "../scripts/zip.mjs";
 
 const ext = new URL("../filing-checklist/extension/", import.meta.url);
 const read = f => readFileSync(new URL(f, ext), "utf8");
@@ -91,10 +93,86 @@ test("Access stays at Patent Center and every file named exists", () => {
   assert.deepEqual(m.permissions, ["sidePanel", "storage"]);
   assert.deepEqual(m.host_permissions, ["https://patentcenter.uspto.gov/*"]);
   assert.deepEqual(m.content_scripts[0].matches, m.host_permissions);
+  assert.deepEqual(m.optional_host_permissions, ["https://*/*"]); // asked for one site at a time, when a firm file is linked by address
   assert.ok(m.description.length <= 132);
   const named = [m.background.service_worker, m.side_panel.default_path, m.options_page, ...m.content_scripts[0].js, ...Object.values(m.icons)];
   for (const p of ["panel.html", "edit.html"]) named.push(...[...read(p).matchAll(/(?:src|href)="(?!http)([^"]+)"/g)].map(x => x[1]));
   named.push(...[...read("ui.css").matchAll(/url\(([^)]+)\)/g)].map(x => x[1]));
   for (const f of named) assert.ok(existsSync(new URL(f, ext)), f);
   assert.equal(read("tokens.css"), readFileSync(new URL("../site/assets/brand/tokens.css", import.meta.url), "utf8"));
+});
+
+// ---- The firm's Word file ----
+// [level, text] = numbered outline entry; ["h1", text] = heading; ["p", text] = plain paragraph.
+const doc = lines => new Uint8Array(zip([{name: "word/styles.xml", data: Buffer.from('<w:styles><w:style w:type="paragraph" w:styleId="H1"><w:name w:val="heading 1"/></w:style><w:style w:type="paragraph" w:styleId="H2"><w:name w:val="heading 2"/></w:style></w:styles>')},
+  {name: "word/document.xml", data: Buffer.from("<w:document><w:body>" + lines.map(([k, t]) => `<w:p w:rsidR="1"><w:pPr>${k === "h1" ? '<w:pStyle w:val="H1"/>' : k === "h2" ? '<w:pStyle w:val="H2"/>' : k === "p" ? "" : `<w:numPr><w:ilvl w:val="${k}"/><w:numId w:val="1"/></w:numPr>`}</w:pPr>${t.startsWith("<") ? t : `<w:r><w:t>${t}</w:t></w:r>`}</w:p>`).join("") + "</w:body></w:document>")}]));
+const firmOutline = [[0, "Filings"], [1, "Utility application"], [2, "MPEP 600"], [2, "ADS"], [2, "Spec, claims, abstract"], [2, "IDS (if necessary)"], [2, "NO FEES by check"], [2, "Declaration"],
+  [2, "Client number"], [3, "111 &#x2013; Acme"], [3, "222 &amp; others"], [0, "Office Actions"], [1, "Non-Final"], [2, "Partner sign-off"], [1, "Final"], [2, "Partner sign-off"], [0, "Assignments"], [1, "Names checked"]];
+
+test("An outlined Word document becomes checklists", async () => {
+  const got = await readMaster(doc(firmOutline));
+  assert.deepEqual(got.map(l => [l.kind, l.name]), [["utility", "Utility application"], ["oa", "Office Actions: Non-Final"], ["final", "Office Actions: Final"], ["", "Assignments"]]);
+  const u = got[0], item = t => u.items.find(i => i.text === t);
+  assert.deepEqual(u.items.map(i => i.text), ["ADS", "Spec", "Claims", "Abstract", "IDS (if necessary)", "NO FEES by check", "Declaration", "Client number"]);
+  assert.equal(u.note, "See MPEP 600.");
+  assert.deepEqual([item("ADS").level, item("IDS (if necessary)").level], ["must", "if"]);
+  assert.equal(item("Client number").note, "111 \u2013 Acme; 222 & others");
+  assert.match(item("Declaration").or, /surcharge/);
+  assert.equal(item("NO FEES by check").words, "");
+  assert.equal(got[3].words, "");
+});
+
+test("Headings, labels, plain lines and tracked deletions are read", async () => {
+  const [a, b] = await readMaster(doc([["p", "Intro"], ["h1", "Responses"], ["h2", "Restriction"], [0, "Pick when: groups letter"], [0, "Must have"], [1, "Reply"], [2, "Files named: our reply"], [2, "Or: Sent by fax"], [2, "Note: Two copies"],
+    [0, "If it applies"], [1, "Traverse"], ["h1", "Closing"], ["p", '<w:r><w:t>File </w:t></w:r><w:del><w:r><w:delText>old</w:delText></w:r></w:del><w:ins><w:r><w:t>closed</w:t></w:r></w:ins>'], ["p", "\u2610 Client told"]]));
+  assert.deepEqual([a.name, a.kind, a.words, a.items.length], ["Responses: Restriction", "restriction", "groups letter", 2]);
+  assert.deepEqual([a.items[0].words, a.items[0].or, a.items[0].note, a.items[1].level], ["our reply", "Sent by fax", "Two copies", "if"]);
+  assert.deepEqual(b.items.map(i => i.text), ["File closed", "Client told"]);
+});
+
+test("The Word file to start from reads back the same", async () => {
+  const order = l => [...l.items.filter(i => i.level === "must"), ...l.items.filter(i => i.level !== "must")].map(i => [i.level, i.text, c.splitWords(i.words), i.or, i.note, !!i.docx]);
+  const back = await readMaster(writeMaster(L));
+  assert.deepEqual(back.map(l => [l.kind, l.name, c.splitWords(l.words), order(l)]), L.map(l => [l.id, l.name, c.splitWords(l.words), order(l)]));
+});
+
+test("Files that are not checklists are refused with a reason", async () => {
+  const bytes = s => new TextEncoder().encode(s);
+  await assert.rejects(readMaster(bytes("<!DOCTYPE html>")), /web page/);
+  await assert.rejects(readMaster(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0])), /older \.doc/);
+  await assert.rejects(readMaster(doc([["p", "Just a letter"]])), /No checklists were found/);
+  assert.equal((await readMaster(bytes(c.exportLists(L)))).length, L.length);
+});
+
+test("Firm checklists stand in for unedited built-in ones only, and add what the firm left out as reminders", async () => {
+  const firm = await readMaster(doc(firmOutline)), names = (mine, f = firm, r = true) => c.combine(mine, f, r).map(l => l.name);
+  let all = c.combine(L, firm);
+  assert.equal(all.length, L.length + 1); // three replaced, one extra
+  assert.ok(!all.some(l => l.id === "utility"));
+  const also = all.find(l => l.name === "Utility application").items.filter(i => i.level === "also").map(i => i.id);
+  assert.ok(also.includes("also-email") && also.includes("also-defer") && !also.includes("also-oath") && !also.includes("also-spec"));
+  assert.equal(c.review(all.find(l => l.name === "Utility application"), []).total, 7);
+  assert.ok(!c.combine(L, firm, false).some(l => l.items.some(i => i.level === "also")));
+  assert.equal(c.detect({heads: [], files: files("Spec.docx", "Claims.docx", "Abstract.docx")}, all).id, "firm:utility-application");
+  // An edited built-in list stays, after the firm's.
+  const mine = structuredClone(L); mine.find(l => l.id === "utility").items[0].text = "Mine";
+  const both = names(mine); assert.ok(both.indexOf("Utility application") < both.indexOf("New nonprovisional application") && both.includes("New nonprovisional application"));
+  // The user's copy of a firm list is used in its place.
+  const copy = {...structuredClone(firm[0]), id: "x", name: "My copy", from: {id: firm[0].id, print: c.print(firm[0])}};
+  const mixed = names([copy, ...L]); assert.ok(mixed.includes("My copy") && !mixed.includes("Utility application") && !mixed.includes("New nonprovisional application"));
+  assert.deepEqual(c.cleanLists([copy])[0].from, copy.from);
+  assert.deepEqual(names(L, []), L.map(l => l.name));
+});
+
+test("Changes in the firm's file are named", async () => {
+  const a = await readMaster(doc(firmOutline)), b = await readMaster(doc([...firmOutline.slice(0, -2), [2, "Docketing told"], [0, "Interviews"], [1, "Agenda"]]));
+  assert.deepEqual(c.compareLists(a, b), {added: ["Interviews"], changed: ["Office Actions: Final"], removed: ["Assignments"]});
+  const stored = a.map(l => ({...l, items: l.items.map(i => Object.fromEntries(Object.entries(i).sort()))})); // as chrome.storage gives it back
+  assert.deepEqual(c.compareLists(stored, a), {added: [], changed: [], removed: []});
+  assert.deepEqual(c.compareLists(a, a), {added: [], changed: [], removed: []});
+});
+
+test("Pasted lines become items", () => {
+  assert.deepEqual(c.itemsFromText("\u2022 Brief\n\n2. Appendix\nOptional: Hearing request\nFee (if needed)\n[ ] Signed").map(i => [i.level, i.text]),
+    [["must", "Brief"], ["must", "Appendix"], ["if", "Hearing request"], ["if", "Fee (if needed)"], ["must", "Signed"]]);
 });
