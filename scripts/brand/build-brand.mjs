@@ -8,6 +8,7 @@ import {createRequire} from "node:module";
 import {dirname, join} from "node:path";
 import {fileURLToPath} from "node:url";
 import opentype from "opentype.js";
+import {leafK} from "./leaf-k.mjs";
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -126,6 +127,26 @@ function stacked({markColor, textColor, descriptor}) {
   if (sub) { y += F * 0.5 + CAP * F * 0.62; parts += text("UTENSILS", {size: F * 0.62, weight: 400, track: 0.35, x: (W - sub.width) / 2, baseline: y, color: descriptor}).svg; }
   return svg([0, 0, n(W), n(y)], parts);
 }
+// ---- Leaf K (secondary logo) -------------------------------------------
+// On its own the K has serifs. In the wordmark it has none, and its stem matches the Jost letters.
+const kMark = color => {
+  const k = leafK();
+  return {box: [n(k.left), 0, n(k.right - k.left), 100], body: `<path fill="${color}" d="${k.d}"/>`};
+};
+function kWordmark({markColor, textColor}) {
+  const F = 100, s = CAP * F / 100, k = leafK({stem: 16.9, serif: 0});
+  const oLeft = jost[500].charToGlyph("O").getPath(0, 0, F).getBoundingBox().x1;
+  const rest = text("OLSLAW", {size: F, x: (k.right + 29.5) * s - oLeft, baseline: CAP * F, color: textColor});
+  const box = opentype.Path.prototype.getBoundingBox.call({commands: jost[500].getPath("OSAW", 0, CAP * F, F).commands});
+  const top = Math.min(0, box.y1), bottom = Math.max(CAP * F, box.y2);
+  return svg([0, n(top), n((k.right + 29.5) * s - oLeft + rest.width), n(bottom - top)],
+    `<path fill="${markColor}" transform="scale(${+s.toFixed(4)})" d="${k.d}"/>${rest.svg}`);
+}
+const kIcon = (round = false) => {
+  const k = leafK(), s = 0.64;
+  return svg([0, 0, 100, 100], (round ? `<circle cx="50" cy="50" r="50" fill="${C.green}"/>` : `<rect width="100" height="100" rx="16" fill="${C.green}"/>`)
+    + `<path fill="${C.white}" transform="translate(${n(50 - (k.left + k.right) / 2 * s)} ${n(50 - 50 * s)}) scale(${s})" d="${k.d}"/>`);
+};
 const svg = (box, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box.join(" ")}">${body}</svg>\n`;
 const markSvg = m => svg(m.box, m.body);
 
@@ -171,12 +192,16 @@ for (const [name, c] of Object.entries(schemes)) {
   files[`logo/kolslaw-mark-${name}.svg`] = markSvg(mark.full(fill));
   files[`logo/kolslaw-mark-reduced-${name}.svg`] = markSvg(mark.reduced(fill));
   files[`logo/kolslaw-mark-micro-${name}.svg`] = markSvg(mark.micro(fill, name === "white" ? C.green : C.white));
+  files[`logo/kolslaw-k-${name}.svg`] = markSvg(kMark(fill));
+  files[`logo/kolslaw-k-wordmark-${name}.svg`] = kWordmark(c);
   files[`logo/kolslaw-horizontal-${name}.svg`] = horizontal({...c, pc: undefined, descriptor: undefined});
   files[`logo/kolslaw-pc-horizontal-${name}.svg`] = horizontal({...c, descriptor: undefined});
   files[`logo/kolslaw-utensils-horizontal-${name}.svg`] = horizontal({...c, pc: undefined});
   files[`logo/kolslaw-stacked-${name}.svg`] = stacked({...c, descriptor: undefined});
   files[`logo/kolslaw-utensils-stacked-${name}.svg`] = stacked(c);
 }
+files["logo/kolslaw-k-icon.svg"] = kIcon();
+files["logo/kolslaw-k-icon-round.svg"] = kIcon(true);
 mkdirSync(join(out, "logo"), {recursive: true});
 for (const [f, s] of Object.entries(files)) writeFileSync(join(out, f), s);
 writeFileSync(join(root, "site/favicon.svg"), files["logo/kolslaw-mark-reduced-green.svg"]); // SVG favicon = reduced mark
@@ -199,6 +224,9 @@ if (process.argv.includes("--png")) {
   for (const px of [16, 32, 48]) icoParts.push([px, await raster(pick(px), px, px, `png/favicon-${px}.png`)]);
   await raster(markSvg(mark.full(C.green)), 180, 180, "png/apple-touch-icon.png", tokens.color.neutral.base, 18);
   await raster(markSvg(mark.full(C.green)), 512, 512, "png/kolslaw-mark-512.png");
+  await raster(files["logo/kolslaw-k-green.svg"], 512, 512, "png/kolslaw-k-512.png");
+  await raster(files["logo/kolslaw-k-icon.svg"], 512, 512, "png/kolslaw-k-icon-512.png");
+  await raster(files["logo/kolslaw-k-wordmark-green.svg"], 1200, 300, "png/kolslaw-k-wordmark-1200.png", "transparent", 20);
   // Office add-in icons (manifest IconUrl / HighResolutionIconUrl and ribbon 16/32/80).
   for (const px of [16, 32, 64, 80, 128]) await raster(pick(px), px, px, `png/addin-icon-${px}.png`);
   await raster(files["logo/kolslaw-horizontal-green.svg"], 1200, 300, "png/kolslaw-horizontal-1200.png", "transparent", 20);
