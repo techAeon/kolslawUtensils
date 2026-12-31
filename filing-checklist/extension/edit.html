@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Edit filing checklists</title>
+  <link rel="icon" href="img/icon-32.png">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="ui.css">
+</head>
+<body class="page">
+  <header class="bar"><img src="img/icon.svg" alt="" width="28" height="28"><span class="name">Filing Checklist</span></header>
+  <main>
+    <h1>Your checklists</h1>
+    <p>Change these to match how your office files. Changes are saved as you type.</p>
+    <p class="message" id="status" role="status" hidden></p>
+    <div class="split">
+      <div class="side"><ul class="picker" id="lists"></ul>
+        <button class="btn" id="add">Add a checklist</button>
+        <h2>Share</h2>
+        <p class="hint">Send your checklists to a colleague, or load theirs.</p>
+        <div class="row"><button class="btn" id="export">Export</button><button class="btn" id="import">Import</button><input type="file" id="file" accept=".json,application/json" hidden></div>
+        <label class="or"><input type="checkbox" id="button"> Show the checklist button on Patent Center</label>
+      </div>
+      <div id="editor">
+        <label>Checklist name<input id="name"></label>
+        <label>Pick this checklist when a file name, description or heading says<input id="words" placeholder="Never picked automatically"></label>
+        <p class="hint">Separate phrases with commas. If several checklists fit, the highest in the list wins.</p>
+        <div class="row"><button class="btn" id="up">Move up</button><button class="btn" id="copy">Duplicate</button><button class="btn" id="restore">Restore original</button><button class="btn quiet" id="delete">Delete</button></div>
+        <div id="items"></div>
+      </div>
+    </div>
+  </main>
+  <footer><a href="https://utensils.kolslaw.com/" target="_blank"><img src="img/kolslaw.svg" alt="Kolslaw" height="18"></a>
+    <span><a data-feedback="bug" target="_blank">Report a problem</a> &middot; <a data-feedback="idea" target="_blank">Send feedback</a></span></footer>
+  <script type="module" src="edit.js"></script>
+</body>
+</html>

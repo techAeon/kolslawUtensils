@@ -24,6 +24,9 @@
 /filing-logger/kolslaw-filing-logger.zip
   Content-Disposition: attachment; filename="kolslaw-filing-logger.zip"
   Cache-Control: no-cache
+/filing-checklist/kolslaw-filing-checklist.zip
+  Content-Disposition: attachment; filename="kolslaw-filing-checklist.zip"
+  Cache-Control: no-cache
 /snippets/*
   Access-Control-Allow-Origin: *
   Cache-Control: no-cache

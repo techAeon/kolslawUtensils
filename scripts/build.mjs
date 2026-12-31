@@ -51,8 +51,9 @@ function build() {
   mkdirSync(out);
   for (const dir of ["word", "engine"]) cpSync(join(root, dir), join(out, dir), {recursive: true});
   cpSync(join(root, "site"), out, {recursive: true, filter: src => !/manifest\.template\.xml$|modules\.json$/.test(src)});
-  // The Chrome extension is offered as a download: one folder to unzip and load.
-  writeFileSync(join(out, "filing-logger/kolslaw-filing-logger.zip"), zip(filesIn(join(root, "filing-logger/extension"), "kolslaw-filing-logger/")));
+  // The Chrome extensions are offered as downloads: one folder each to unzip and load.
+  for (const name of ["filing-logger", "filing-checklist"])
+    writeFileSync(join(out, `${name}/kolslaw-${name}.zip`), zip(filesIn(join(root, name, "extension"), `kolslaw-${name}/`)));
   const template = readFileSync(join(root, "site/manifest.template.xml"), "utf8");
   const list = JSON.parse(readFileSync(join(root, "site/modules.json"), "utf8"));
   const where = target();

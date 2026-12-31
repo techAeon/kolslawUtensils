@@ -21,6 +21,8 @@ Other utensils outside Word: the **USPTO Form Status Checker**, a folder-level s
 
 The **Filing Receipt Logger** is a Chrome extension in `filing-logger/`. It reads a Patent Center filing receipt when clicked, logs the filing (hours optional, always starting at 0) and fills a report email from the user's templates. It has no backend and no webhook, asks for no standing site access, and is served as a zip from `/filing-logger/`.
 
+The **Filing Checklist** is a second Chrome extension, in `filing-checklist/`. A side panel suggests a checklist from what is being uploaded in Patent Center and ticks items as matching files appear. It may be combined with the Filing Receipt Logger later.
+
 Snippet Inserter later: SharePoint and OneDrive team folders through Microsoft Graph (needs an Entra app registration and each firm's IT consent).
 
 Parked: application skeleton and LLM prompt pack, and drag-to-merge in the claim tree.
@@ -58,5 +60,6 @@ tests/           node --test suites (*.test.cjs, *.test.mjs) and the vitest pars
 legacy/          v1 converter, v1 shared core and v1 roadmap
 uspto-form-checker/  Acrobat / PDF-XChange form checker (separate utensil; see its README)
 filing-logger/       Filing Receipt Logger, a Chrome extension (see its README)
+filing-checklist/    Filing Checklist, a Chrome extension (see its README)
 site/uspto-forms/    checker plugin, installer and weekly form list, as served
 ```
