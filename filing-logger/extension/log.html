@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Filing log</title>
+  <link rel="icon" href="img/icon-32.png">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="ui.css">
+</head>
+<body class="page">
+  <header class="bar"><img src="img/icon.svg" alt="" width="28" height="28"><span class="name">Filing Receipt Logger</span>
+    <nav><a href="log.html" aria-current="page">Log</a><a href="settings.html">Settings</a></nav></header>
+  <main>
+    <div class="title"><h1>Filing log</h1><a href="settings.html#log">Log settings</a><span id="excel"></span></div>
+    <p class="message warn" id="ledgerError" role="status" hidden></p>
+    <section class="quarter" aria-labelledby="quarterTitle">
+      <div class="quarter-head"><h2 id="quarterTitle">Quarter</h2><select id="quarter" aria-labelledby="quarterTitle"></select>
+        <label for="target">Target hours</label><input id="target" type="number" min="0" step="any" placeholder="None"></div>
+      <dl class="tiles" id="tiles"></dl>
+      <div id="progress" hidden><div class="meter"><div id="fill"></div><i id="mark"></i></div>
+        <p class="meter-key"><span id="fillText"></span><span id="markText"></span></p></div>
+    </section>
+    <h2 class="entries">Entries</h2>
+    <div class="tools">
+      <input type="search" id="search" aria-label="Search the log" placeholder="Search docket, application, title, notes">
+      <select id="month" aria-label="Month"></select>
+      <select id="type" aria-label="Work type"></select>
+      <select id="claimed" aria-label="Hours"><option value="">With or without hours</option><option value="yes">With hours</option><option value="no">No hours claimed</option><option value="void" hidden>Voided in USPTO Automator</option></select>
+      <button class="btn primary" id="csv">Export CSV</button>
+    </div>
+    <p class="stats" id="stats"></p>
+    <p class="message" id="undoBar" role="status" hidden></p>
+    <div class="table"><table>
+      <thead><tr><th>Date</th><th>Docket</th><th>Application</th><th>Work type</th><th class="num">Hours</th><th>Notes</th><th><span class="sr">Actions</span></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table><p class="empty" id="empty" hidden></p></div>
+  </main>
+  <dialog id="edit"><form method="dialog" id="editForm">
+    <h2>Edit entry</h2>
+    <div class="grid">
+      <label>Docket<input id="e-attorneyDocketNumber"></label><label>Application no.<input id="e-applicationNumber"></label>
+      <label class="full">Title<input id="e-title"></label>
+      <label class="full">Work type<select id="e-taskType"></select></label>
+      <label class="full">Payment reference<input id="e-paymentReference"></label>
+      <label>Date filed or sent<input id="e-date" type="date" required></label><label>Hours<input id="e-hours" type="number" min="0" step="any" required></label>
+      <label class="full">Notes<textarea id="e-notes" rows="3"></textarea></label>
+    </div>
+    <div class="row"><button class="btn primary" value="save">Save</button><button class="btn quiet" value="cancel" formnovalidate>Cancel</button></div>
+  </form></dialog>
+  <footer><a href="https://utensils.kolslaw.com/" target="_blank"><img src="img/kolslaw.svg" alt="Kolslaw" height="18"></a>
+    <span><a data-feedback="bug" target="_blank">Report a problem</a> &middot; <a data-feedback="idea" target="_blank">Send feedback</a></span></footer>
+  <script type="module" src="log.js"></script>
+</body>
+</html>

@@ -3,6 +3,7 @@
 import {cpSync, mkdirSync, readFileSync, rmSync, writeFileSync} from "node:fs";
 import {dirname, join} from "node:path";
 import {fileURLToPath} from "node:url";
+import {filesIn, zip} from "./zip.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(root, "dist");
@@ -50,6 +51,8 @@ function build() {
   mkdirSync(out);
   for (const dir of ["word", "engine"]) cpSync(join(root, dir), join(out, dir), {recursive: true});
   cpSync(join(root, "site"), out, {recursive: true, filter: src => !/manifest\.template\.xml$|modules\.json$/.test(src)});
+  // The Chrome extension is offered as a download: one folder to unzip and load.
+  writeFileSync(join(out, "filing-logger/kolslaw-filing-logger.zip"), zip(filesIn(join(root, "filing-logger/extension"), "kolslaw-filing-logger/")));
   const template = readFileSync(join(root, "site/manifest.template.xml"), "utf8");
   const list = JSON.parse(readFileSync(join(root, "site/modules.json"), "utf8"));
   const where = target();
