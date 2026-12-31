@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Kolslaw Filing Checklist",
+  "short_name": "Filing Checklist",
+  "version": "0.3.0",
+  "description": "Checks what you upload in Patent Center against an editable filing checklist. Free from Kolslaw. Not affiliated with the USPTO.",
+  "homepage_url": "https://utensils.kolslaw.com/filing-checklist/",
+  "minimum_chrome_version": "116",
+  "permissions": ["sidePanel", "storage"],
+  "host_permissions": ["https://patentcenter.uspto.gov/*"],
+  "optional_host_permissions": ["https://*/*"],
+  "background": {"service_worker": "background.js"},
+  "content_scripts": [{"matches": ["https://patentcenter.uspto.gov/*"], "js": ["page.js"], "run_at": "document_idle"}],
+  "side_panel": {"default_path": "panel.html"},
+  "action": {
+    "default_title": "Open the filing checklist",
+    "default_icon": {"16": "img/icon-16.png", "32": "img/icon-32.png", "48": "img/icon-48.png"}
+  },
+  "options_page": "edit.html",
+  "icons": {"16": "img/icon-16.png", "32": "img/icon-32.png", "48": "img/icon-48.png", "128": "img/icon-128.png"}
+}
