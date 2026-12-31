@@ -43,3 +43,20 @@ export function leafK({stem = 15, serif = 8.12} = {}) {
   ].join("");
   return {d, left: -serif, right: RIGHT + dx};
 }
+
+// The K's top leaf on its own, with its tapered stalk: the motif on every other mark and icon.
+const LEAF_FOOT = [29.2, 45.4], LEAF_TIP = [75.8, 0];
+const LEAF_START = [27, 46];
+const LEAF_CURVES = [[[30.6, 40.5], [31.2, 34], [29.9, 27.4]], ...curves(UPPER).map(q => q.slice(1)), [[35.2, 33.6], [33.4, 40], [30.6, 47.4]]];
+const LEAF_VECTOR = [LEAF_TIP[0] - LEAF_FOOT[0], LEAF_TIP[1] - LEAF_FOOT[1]];
+
+/** Path of one leaf: the stalk's foot at (x, y), the tip len away at deg clockwise from up. Mirrored for the other side of a branch. */
+export function leafPath(x, y, deg, len, mirror = false) {
+  const own = Math.atan2(LEAF_VECTOR[0], -LEAF_VECTOR[1]), k = len / Math.hypot(...LEAF_VECTOR), a = deg * Math.PI / 180;
+  const T = ([u, v]) => {
+    u -= LEAF_FOOT[0]; v -= LEAF_FOOT[1];
+    const p = (u * Math.cos(own) + v * Math.sin(own)) * (mirror ? -1 : 1), q = -u * Math.sin(own) + v * Math.cos(own);
+    return `${n(x + (p * Math.cos(a) - q * Math.sin(a)) * k)} ${n(y + (p * Math.sin(a) + q * Math.cos(a)) * k)}`;
+  };
+  return "M" + T(LEAF_START) + LEAF_CURVES.map(c => "C" + c.map(T).join(" ")).join("") + "Z";
+}
