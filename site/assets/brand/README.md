@@ -11,6 +11,8 @@ Kolslaw brand identity guide.
 | `logo/kolslaw-mark-*.svg` | Full mark (64 px and up, 12 mm and up) |
 | `logo/kolslaw-mark-reduced-*.svg` | Reduced mark (20-63 px, 6-12 mm, emboss 15-70 mm) |
 | `logo/kolslaw-mark-micro-*.svg` | Micro mark, solid disc (19 px and below) |
+| `logo/kolslaw-k-*.svg` | Leaf K, the secondary logo |
+| `logo/kolslaw-k-icon.svg`, `kolslaw-k-icon-round.svg` | White leaf K on green |
 | `logo/kolslaw-horizontal-*.svg` | Primary lockup |
 | `logo/kolslaw-pc-horizontal-*.svg` | Law-firm lockup with P.C. |
 | `logo/kolslaw-utensils-*.svg` | Utensils lockups (horizontal and stacked) |
