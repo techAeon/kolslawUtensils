@@ -1,4 +1,4 @@
-import {cleanEntry, detectType, entryDate, fillTemplate, localDate, mailtoUrl, newId, parseHours, sumHours, toIsoDate} from "./core.js";
+import {cleanEntry, detectType, entryDate, fillTemplate, isVoid, localDate, mailtoUrl, newId, parseHours, sumHours, toIsoDate} from "./core.js";
 import {$, changeEntries, el, load, options, save} from "./store.js";
 import {readReceipt} from "./receipt.js";
 
@@ -11,7 +11,7 @@ const show = id => { for (const s of ["start", "form", "done"]) $(s).hidden = s 
 const message = (id, text) => { $(id).textContent = text; $(id).hidden = !text; };
 
 function showStart(error = "") {
-  const month = localDate(new Date()).slice(0, 7), now = state.entries.filter(e => entryDate(e).startsWith(month));
+  const month = localDate(new Date()).slice(0, 7), now = state.entries.filter(e => !isVoid(e) && entryDate(e).startsWith(month));
   $("stats").replaceChildren(el("b", {textContent: now.length}), " logged this month", " \u00b7 ", el("b", {textContent: sumHours(now)}), " hours");
   message("startError", error);
   show("start");

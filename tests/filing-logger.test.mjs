@@ -4,6 +4,8 @@ import {readFileSync, existsSync} from "node:fs";
 import * as c from "../filing-logger/extension/core.js";
 import {filesIn, zip} from "../scripts/zip.mjs";
 import {inflateRawSync} from "node:zlib";
+import {DOMParser} from "@xmldom/xmldom";
+import {readSheet} from "../filing-logger/extension/xlsx.js";
 
 const ext = new URL("../filing-logger/extension/", import.meta.url);
 const read = f => readFileSync(new URL(f, ext), "utf8");
@@ -88,6 +90,56 @@ test("A v0.3 export imports once, keeping hours and unknown work types", () => {
   assert.equal(c.mergeBackup(one.state, b).added, 0);
   assert.throws(() => c.readBackup("{}"), /no filing log/);
   assert.throws(() => c.readBackup("nope"), /not a JSON/);
+});
+
+const now = () => ({entries: [entry], types: c.DEFAULT_TYPES, templates: c.DEFAULT_TEMPLATES});
+const ledger = async (name, sheet = "Work Log") => c.readLedger(await readSheet(readFileSync(new URL(`fixtures/${name}.xlsx`, import.meta.url)), sheet,
+  x => new DOMParser().parseFromString(x, "application/xml")));
+
+test("A v0.4 backup keeps actual hours, old details and voided status", () => {
+  const old = {id: "entry-x", timestamp: "2026-08-12T15:00:00.000Z", updatedAt: "2026-08-12T15:00:00.000Z", taskType: "IDS", applicationNumber: "18/1",
+    status: "active", actualHours: 2, hours: 2, creditValue: 5, paymentReference: "PAY-1", complexity: "formality"};
+  const b = c.readBackup(JSON.stringify({schemaVersion: 4, entries: [old, {...old, id: "entry-y", status: "void", voidedAt: "2026-08-13T15:00:00.000Z"}], quarterlyTargets: [], auditEvents: []}));
+  assert.deepEqual([b.entries[0].hours, b.entries[0].creditValue, b.entries[0].paymentReference, b.entries[0].status], [2, 5, "PAY-1", undefined]);
+  assert.deepEqual(b.entries.map(c.isVoid), [false, true]);
+  // Imported by a version that ignored voiding: importing again corrects it and keeps later edits.
+  const {status, voidedAt, creditValue, ...early} = b.entries[1];
+  const again = c.mergeBackup({...now(), entries: [{...early, notes: "Mine", hours: 1}]}, b);
+  assert.equal(again.added, 1);
+  assert.ok(c.isVoid(again.state.entries[0]));
+  assert.deepEqual([again.state.entries[0].notes, again.state.entries[0].hours], ["Mine", 1]);
+  // Nothing is lost through this tool's own backup.
+  assert.deepEqual(c.readBackup(JSON.stringify(c.makeBackup({...now(), entries: b.entries}))).entries, b.entries);
+});
+
+test("The v0.4 Excel ledger imports every row", async () => {
+  const b = await ledger("automator-v04-ledger");
+  assert.deepEqual([b.entries.length, b.skipped], [3, 0]);
+  assert.deepEqual(b.entries.map(e => [e.id, e.hours, c.isVoid(e)]), [["entry-a", 3.25, false], ["entry-b", 0.5, true], ["entry-c", 1, false]]);
+  const a = b.entries[0];
+  assert.deepEqual([a.title, a.confirmationNumber, a.notes, a.applicationNumber, a.filingDate, a.creditValue, a.paymentReference],
+    ["Shredder & <Slaw> \u201cPro\u201d", "0123", "Two lines\nof notes", "18/123,456", "08/12/2026", 5, "PAY-77"]);
+  const m = c.mergeBackup(now(), b);
+  assert.equal(m.added, 3);
+  assert.ok(m.state.types.some(t => t.name === "Reissue"));
+  await assert.rejects(ledger("automator-v04-ledger", "Nope"), /no Work Log/);
+  await assert.rejects(readSheet(Buffer.from("not a zip, just some text here"), "Work Log"), /not an Excel workbook/);
+});
+
+test("A ledger edited by hand still imports, once", async () => {
+  const b = await ledger("automator-v04-ledger-edited");
+  assert.deepEqual([b.entries.length, b.skipped], [4, 1]); // the row with no date is reported, not guessed
+  assert.equal(c.entryDate(b.entries[0]), "2026-08-12");
+  assert.equal(b.entries[0].filingDate, "2026-08-12");
+  assert.deepEqual([b.entries[3].attorneyDocketNumber, b.entries[3].hours, c.entryDate(b.entries[3])], ["ACME-0050-US", 0.75, "2026-11-05"]);
+  const once = c.mergeBackup(now(), b).state;
+  assert.equal(c.mergeBackup(once, await ledger("automator-v04-ledger-edited")).added, 0);
+});
+
+test("Templates saved in v0.4 still fill in, without bonus credit", () => {
+  const t = {subject: "{docket} ({actualHours}h)", body: "Actual Hours: {actualHours}\nBonus Credit: {creditValue}\nPayment Reference: {paymentReference}\nTask: {taskType}"};
+  assert.deepEqual(c.fillTemplate(t, {...entry, hours: 2, creditValue: 5}).body, "Actual Hours: 2\nTask: IDS");
+  assert.equal(c.fillTemplate(t, entry).body, "Task: IDS");
 });
 
 test("A backup round trip adds nothing, and an edited template arrives beside the current one", () => {

@@ -1,11 +1,11 @@
 // Everything lives in chrome.storage.local, in this browser only.
-import {migrateSettings} from "./core.js";
+import {cleanEntry, migrateSettings} from "./core.js";
 
 export async function load() {
   const got = await chrome.storage.local.get(["entries", "types", "templates", "templateId"]);
-  const entries = got.entries || [];
+  const entries = (got.entries || []).map(e => cleanEntry(e) || e); // entries left by USPTO Automator
   if (got.types && got.templates) return {templateId: "", ...got, entries};
-  // First run. v0.3 kept its email settings in sync storage; they are copied, not removed.
+  // First run. USPTO Automator kept its email settings in sync storage; they are copied, not removed.
   const old = await chrome.storage.sync.get(["emailTo", "emailCc", "emailSubjectTemplate", "emailBodyTemplate"]).catch(() => ({}));
   const first = migrateSettings(old, entries);
   await chrome.storage.local.set(first);

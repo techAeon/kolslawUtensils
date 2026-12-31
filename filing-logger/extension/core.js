@@ -103,7 +103,9 @@ export function templateValues(entry) {
     docket: entry.attorneyDocketNumber, appNumber: entry.applicationNumber, title: entry.title,
     workType: entry.taskType, taskType: entry.taskType, date: longDate(entryDate(entry)),
     filingDate: entry.filingDate, confirmation: entry.confirmationNumber,
-    hours: String(entry.hours || 0), notes: entry.notes, complexity: entry.complexity,
+    hours: String(entry.hours || 0), notes: entry.notes,
+    // Placeholders from USPTO Automator, so templates saved there still work.
+    actualHours: String(entry.hours || 0), complexity: entry.complexity, paymentReference: entry.paymentReference, creditValue: "",
   };
 }
 const TOKEN = /\{(\w+)\}/g;
@@ -114,7 +116,7 @@ export function fillTemplate(template, entry) {
   const v = templateValues(entry);
   const known = k => Object.hasOwn(v, k);
   const fill = s => s.replace(TOKEN, (m, k) => known(k) ? String(v[k] ?? "") : m);
-  const empty = k => !v[k] || (k === "hours" && !entry.hours);
+  const empty = k => !v[k] || (/^(hours|actualHours)$/.test(k) && !entry.hours);
   const body = String(template.body || "").split(/\r?\n/).filter(line => {
     const keys = [...line.matchAll(TOKEN)].map(m => m[1]).filter(known);
     return !keys.length || !keys.every(empty);
@@ -141,15 +143,28 @@ const TEXT_FIELDS = ["applicationNumber", "attorneyDocketNumber", "title", "conf
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 const text = v => { const s = String(v ?? "").trim(); return s === "Not Found" ? "" : s; };
+// Details only USPTO Automator recorded. They are kept with the entry and in backups, but not shown or edited.
+const OLD_FIELDS = ["complexity", "paymentReference", "acknowledgementFile", "paymentFile", "sourcePageType", "voidedAt"];
+// v0.4 voided entries instead of deleting them. They must never count as filings or hours.
+export const isVoid = e => e.status === "void";
+
+// The same row always gets the same ID, so importing a file twice does not double it.
+function rowId(raw) {
+  let h = 5381;
+  for (const c of JSON.stringify([raw.timestamp, ...TEXT_FIELDS.map(f => raw[f]), raw.actualHours ?? raw.hours])) h = (h * 33 ^ c.charCodeAt(0)) >>> 0;
+  return "row-" + h.toString(36);
+}
 export function cleanEntry(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const time = new Date(raw.timestamp);
-  if (isNaN(time)) return null;
-  const e = {id: text(raw.id) || newId(), timestamp: time.toISOString()};
+  const time = [raw.timestamp, raw.updatedAt].filter(Boolean).map(t => new Date(t)).find(t => !isNaN(t));
+  if (!time) return null;
+  const e = {id: text(raw.id) || rowId(raw), timestamp: time.toISOString()};
   if (toIsoDate(raw.date)) e.date = toIsoDate(raw.date);
   for (const f of TEXT_FIELDS) e[f] = text(raw[f]);
-  e.hours = parseHours(raw.hours) ?? 0;
-  if (raw.complexity) e.complexity = text(raw.complexity); // v0.3 only: kept, never shown
+  e.hours = parseHours(raw.actualHours ?? raw.hours) ?? 0; // v0.4 called them actualHours
+  for (const f of OLD_FIELDS) if (text(raw[f])) e[f] = text(raw[f]);
+  if (Number(raw.creditValue)) e.creditValue = Number(raw.creditValue);
+  if (text(raw.status).toLowerCase() === "void") e.status = "void";
   return e;
 }
 
@@ -182,7 +197,7 @@ export const cleanTemplates = list => (Array.isArray(list) ? list : []).filter(t
 export const makeBackup = ({entries, types, templates}) =>
   ({app: "kolslaw-filing-logger", version: 1, exportedAt: new Date().toISOString(), entries, types, templates});
 
-// Accepts this tool's backup or the v0.3 export (a bare array of entries).
+// Accepts this tool's backup, the v0.4 backup, or the v0.3 export (a bare array of entries).
 export function readBackup(json) {
   let data;
   try { data = JSON.parse(json); } catch { throw Error("That file is not a JSON backup."); }
@@ -192,23 +207,45 @@ export function readBackup(json) {
   return {entries, skipped: list.length - entries.length, types: cleanTypes(data.types), templates: cleanTemplates(data.templates)};
 }
 
-// Adds what is missing and never overwrites what is already here.
+// Rows of the "Work Log" sheet in v0.4's Excel ledger. Excel turns a date someone retypes into a day count.
+const LEDGER = {id: "Entry ID", timestamp: "Logged At", updatedAt: "Updated At", status: "Status", voidedAt: "Voided At", sourcePageType: "Source Page",
+  applicationNumber: "Application Number", attorneyDocketNumber: "Attorney Docket Number", title: "Title", confirmationNumber: "Confirmation Number",
+  filingDate: "Filing Date", paymentReference: "Payment Reference", taskType: "Task Type", complexity: "Complexity", actualHours: "Actual Hours",
+  creditValue: "Bonus Credit", acknowledgementFile: "Acknowledgement File", paymentFile: "Payment File", notes: "Notes"};
+const excelDate = v => { const d = new Date(1899, 11, 30 + Math.floor(v)); d.setSeconds(Math.round(v % 1 * 86400)); return d; };
+export function readLedger(rows) {
+  if (!rows) throw Error("That workbook has no Work Log sheet.");
+  const entries = rows.map(row => {
+    const raw = Object.fromEntries(Object.entries(LEDGER).map(([k, h]) => [k, row[h]]));
+    for (const k of ["timestamp", "updatedAt", "voidedAt"]) if (typeof raw[k] === "number") raw[k] = excelDate(raw[k]).toISOString();
+    if (typeof raw.filingDate === "number") raw.filingDate = localDate(excelDate(raw.filingDate));
+    return cleanEntry(raw);
+  }).filter(Boolean);
+  return {entries, skipped: rows.length - entries.length, types: [], templates: []};
+}
+
+// Adds what is missing and never overwrites what is already here. An entry already here only
+// gains old details it lacks, such as having been voided.
 export function mergeBackup(current, backup) {
-  const ids = new Set(current.entries.map(e => e.id)), added = [];
-  for (const e of backup.entries) if (!ids.has(e.id)) { ids.add(e.id); added.push(e); }
+  const ids = new Map(current.entries.map((e, i) => [e.id, i])), entries = [...current.entries], added = [];
+  for (const e of backup.entries) {
+    if (!ids.has(e.id)) { ids.set(e.id, entries.length); entries.push(e); added.push(e); continue; }
+    const at = ids.get(e.id), old = Object.fromEntries([...OLD_FIELDS, "creditValue", "status"].filter(f => e[f] !== undefined).map(f => [f, e[f]]));
+    entries[at] = {...old, ...entries[at]};
+  }
   const usedTypes = added.map(e => ({name: e.taskType, keywords: []}));
   const templateIds = new Set(current.templates.map(t => t.id));
   // A built-in template edited in the backup arrives as a copy beside the one here.
   const same = t => current.templates.some(c => ["name", "to", "cc", "subject", "body"].every(k => c[k] === t[k]));
   const templates = backup.templates.filter(t => !same(t)).map(t => templateIds.has(t.id) ? {...t, id: newId(), name: t.name + " (imported)"} : t);
   return {added: added.length, state: {
-    entries: [...current.entries, ...added],
+    entries,
     types: cleanTypes([...current.types, ...backup.types, ...usedTypes]),
     templates: [...current.templates, ...templates],
   }};
 }
 
-// First run after v0.3 in the same folder: keep its email settings as templates.
+// First run after USPTO Automator in the same folder: keep its email settings as templates.
 export function migrateSettings(old = {}, entries = []) {
   const templates = DEFAULT_TEMPLATES.map(t => ({...t}));
   const hours = templates.find(t => t.id === "hours");
