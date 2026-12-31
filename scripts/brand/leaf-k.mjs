@@ -16,16 +16,16 @@ const split = ([a, b, c, d], t) => {
 };
 
 // Bottom leaf with its stalk, complete on its own: from the stem, over the leaf's back, to the tip and back.
-const LOWER = [[11, 21, 90, 0, 15], [25, 50.4, -4, 8, 9], [54.4, 77, 70, 17.5, 11], [77.3, 100, 22, 13, 7, 180],
-  [56, 100, 180, 7, 13], [30.4, 75, -101, 13, 6.5], [21.2, 59.6, -151, 6, 4.6], [11, 62.5, 90, 8]];
+const LOWER = [[11, 14, 90, 0, 15], [25, 42.8, -2, 8, 9], [51.8, 74.5, 69, 17.6, 12], [77.3, 100, 23, 14, 7, 180],
+  [58.4, 100, 180, 7, 13.2], [32.2, 70, -104, 15.6, 7], [20.8, 52.8, -150, 6.2, 4.6], [11, 55.8, 90, 8]];
 // Top leaf: base of its back, cap line, tip, underside, base.
-const UPPER = [[28.7, 27, -101, 8.5, 14.4], [54, 0, 0, 17.1, 7.4], [75.8, 0, 0, 6.9, 10.7, 163.7], [54.9, 18.6, 112, 10, 10.6], [38.5, 34, 178, 6.6, 4.4]];
+const UPPER = [[29.9, 27.4, -101, 8, 14], [55, 0, 0, 16.6, 7], [75.8, 0, 0, 6.9, 10.7, 163.7], [53.6, 18, 113, 9.6, 10.2], [38.4, 33.4, 176, 6.4, 2.8]];
 // Where the top stalk leaves the bottom one: [position on the curve, handle length].
-const FORK = {left: [0.66, 9], right: [0.25, 3.6]};
+const FORK = {left: [0.66, 6.5], right: [0.24, 3]};
 const RIGHT = 77.3;
 
 /** One closed outline. stem = stem width, serif = how far the serifs reach (0 = none). */
-export function leafK({stem = 12.63, serif = 8.12} = {}) {
+export function leafK({stem = 15, serif = 8.12} = {}) {
   const dx = stem - 11, h = 2.835, R = stem;
   const low = curves(LOWER), a = split(low[0], FORK.left[0]), b = split(low[1], FORK.right[0]);
   const branch = [a.before, ...curves([[...a.node, 0, FORK.left[1]], ...UPPER, [...b.node, FORK.right[1], 0]]), b.after, ...low.slice(2)];
