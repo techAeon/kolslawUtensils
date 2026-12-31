@@ -70,17 +70,17 @@ await p.goto(url("panel.html")); await p.waitForSelector("#picker:not([hidden])"
 assert.equal(await p.isVisible("#offline"), false);
 await until(async () => !await button(), "button gives way to the panel"); await shot(p, "panel-pick");
 await go("upload", "Utility Nonprovisional"); await named("New nonprovisional application");
-assert.equal(await count(), "0 of 6 must-haves");
+assert.equal(await count(), "0 of 7 must-haves");
 
 // 3. Uploads tick items; the declaration can be swapped for the surcharge.
 await upload("Specification.docx", "ACME-42_Claims.pdf", "Abstract.docx", "ADS_signed.pdf", "lost-drawings.pdf");
-await until(async () => await count() === "4 of 6 must-haves", "four must-haves");
+await until(async () => await count() === "5 of 7 must-haves", "five must-haves");
 assert.match(await row("Claims").textContent(), /ACME-42_Claims\.pdf.*non-DOCX/);
 await until(async () => !/not yet seen/.test(await row("Specification").textContent()), "listed by the page");
 assert.doesNotMatch(await row("Specification").textContent(), /non-DOCX/);
 assert.match(await row("Drawings").textContent(), /not yet seen in Patent Center/);
 assert.match(await row("Internet communications").getAttribute("class"), /^item$/); // unselected menu options do not count
-await p.getByLabel("Or: Filing it later").check(); await until(async () => await count() === "5 of 6 must-haves", "surcharge");
+await p.getByLabel("Or: Filing it later").check(); await until(async () => await count() === "6 of 7 must-haves", "surcharge");
 await shot(p, "panel-new-application");
 await p.getByLabel("Fees calculated").check(); await until(async () => /All must-haves/.test(await count()), "all");
 
@@ -89,12 +89,12 @@ await upload("form.pdf"); await until(() => p.isVisible("#loose"), "unmatched fi
 await site.locator("tr", {hasText: "form.pdf"}).locator("select").selectOption("Internet Communications Authorized");
 await until(async () => /form\.pdf/.test(await row("Internet communications").textContent()), "description");
 await site.locator("tr", {hasText: "Abstract.docx"}).getByText("Remove").click();
-await until(async () => await count() === "5 of 6 must-haves", "removed");
-await p.locator(".item input").first().uncheck(); await until(async () => await count() === "4 of 6 must-haves", "overruled");
+await until(async () => await count() === "6 of 7 must-haves", "removed");
+await p.locator(".item input").first().uncheck(); await until(async () => await count() === "5 of 7 must-haves", "overruled");
 
 // 5. Later steps without a file list keep the matches, and so does closing the panel.
-await go("fees", "Utility Nonprovisional"); await p.waitForTimeout(700); assert.equal(await count(), "4 of 6 must-haves");
-await p.reload(); await until(async () => await count() === "4 of 6 must-haves", "kept");
+await go("fees", "Utility Nonprovisional"); await p.waitForTimeout(700); assert.equal(await count(), "5 of 7 must-haves");
+await p.reload(); await until(async () => await count() === "5 of 7 must-haves", "kept");
 
 // 6. Coming back to file something else asks first.
 await go("home"); await p.waitForTimeout(700);

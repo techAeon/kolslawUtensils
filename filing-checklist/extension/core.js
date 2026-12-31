@@ -22,20 +22,17 @@ const covers = (file, item) => !!(findWord(file.name, item.words) || findWord(fi
 
 // Suggests a checklist: {id, why} or null. Lists are tried in order against headings, descriptions and
 // file names. Failing that, the list with the most must-haves among the files, if there are at least two;
-// on a tie, the one with the fewest left to find.
+// on a tie the lowest in the order wins, because the general lists come after the special ones.
 export function detect(page, lists) {
   const sources = [...page.heads, ...page.files.flatMap(f => [...f.desc.split(" | "), f.name])];
   for (const list of lists) for (const text of sources) {
     const word = findWord(text, list.words);
     if (word) return {id: list.id, why: text.length > 70 ? word : text};
   }
-  let best = null, most = 1, left = 0;
+  let best = null, most = 2;
   for (const list of lists) {
-    const musts = list.items.filter(i => i.level === "must"), n = musts.filter(i => page.files.some(f => covers(f, i))).length;
-    if (n > most || (best && n === most && musts.length - n < left)) {
-      most = n; left = musts.length - n;
-      best = {id: list.id, why: `${n} of its must-haves among your files`};
-    }
+    const n = list.items.filter(i => i.level === "must" && page.files.some(f => covers(f, i))).length;
+    if (n >= most) { most = n; best = {id: list.id, why: `${n} of its must-haves among your files`}; }
   }
   return best;
 }
@@ -73,12 +70,16 @@ export function importLists(text) {
   if (!lists.length) throw new Error("This file has no checklists in it.");
   return lists;
 }
-// Adds a colleague's checklists. An identical one is skipped; a changed one arrives beside yours.
+// Loads a colleague's checklists. An identical one is skipped. A changed version of a built-in one replaces
+// yours if you never edited it; otherwise it arrives beside yours, so nothing you wrote is lost.
 export function mergeLists(mine, theirs) {
   const same = (a, b) => JSON.stringify([a.name, a.words, a.items]) === JSON.stringify([b.name, b.words, b.items]);
-  const add = theirs.filter(t => !mine.some(m => same(m, t))).map(t => {
+  const changed = theirs.filter(t => !mine.some(m => same(m, t)));
+  const untouched = new Set(mine.filter(m => DEFAULT_LISTS.some(d => d.id === m.id && same(d, m))).map(m => m.id));
+  const swap = new Map(changed.filter(t => untouched.has(t.id)).map(t => [t.id, t]));
+  const add = changed.filter(t => !untouched.has(t.id)).map(t => {
     const clash = mine.some(m => m.name === t.name);
     return {...t, id: mine.some(m => m.id === t.id) ? newId() : t.id, name: clash ? t.name + " (imported)" : t.name};
   });
-  return {lists: [...mine, ...add], added: add.length};
+  return {lists: [...mine.map(m => swap.get(m.id) || m), ...add], added: add.length, updated: swap.size};
 }

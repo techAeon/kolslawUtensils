@@ -70,7 +70,8 @@ $("file").onchange = async () => {
   try {
     const undo = undoTo(), got = mergeLists(cleanLists(lists), importLists(await file.text()));
     lists = got.lists; save(); draw();
-    say(got.added ? `Added ${got.added} ${got.added === 1 ? "checklist" : "checklists"}.` : "You already have all of these.", false, got.added ? undo : null);
+    const n = (count, verb) => count ? [`${verb} ${count} ${count === 1 ? "checklist" : "checklists"}.`] : [], done = [...n(got.updated, "Updated"), ...n(got.added, "Added")];
+    say(done.join(" ") || "You already have all of these.", false, done.length ? undo : null);
   } catch (e) { say(e.message, true); }
 };
 $("button").checked = (await chrome.storage.local.get({button: true})).button;

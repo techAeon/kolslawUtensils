@@ -28,6 +28,8 @@ test("The filing is worked out from names, descriptions and headings", () => {
   assert.equal(pick(["Spec.docx"], ["Utility Provisional"]), "provisional");
   assert.equal(pick(["Spec.docx"], ["Design Nonprovisional"]), "design");
   assert.equal(pick(["Spec.docx"], ["National Stage under 35 USC 371"]), "national");
+  assert.equal(pick(["Description.pdf"], ["International PCT Application"]), "pct");
+  assert.equal(pick(["PCT_RO_101.pdf", "Claims.pdf"]), "pct");
 });
 
 test("A plain set of application files is recognised, and a final draft is not an after-final reply", () => {
@@ -39,10 +41,10 @@ test("A plain set of application files is recognised, and a final draft is not a
 test("Files tick items, and a declaration can be swapped for the surcharge", () => {
   const f = files("Spec.docx", "Claims.docx", "Abstract.docx", "ADS signed.pdf", "Smith thesis.pdf");
   let r = c.review(by("utility"), f);
-  assert.deepEqual(r.missing.map(i => i.id), ["oath", "fees"]);
+  assert.deepEqual(r.missing.map(i => i.id), ["drawings", "oath", "fees"]);
   assert.deepEqual(r.unmatched.map(x => x.name), ["Smith thesis.pdf"]);
-  r = c.review(by("utility"), f, {oath: "or", fees: true});
-  assert.deepEqual([r.missing.length, r.done, r.total], [0, 6, 6]);
+  r = c.review(by("utility"), f, {drawings: "or", oath: "or", fees: true});
+  assert.deepEqual([r.missing.length, r.done, r.total], [0, 7, 7]);
   assert.equal(c.review(by("utility"), [...f, ...files("Declaration.pdf")]).items.find(i => i.id === "oath").by, "file");
 });
 
@@ -71,8 +73,12 @@ test("Built-in checklists are well formed and carry no fee amounts", () => {
 test("Export, import and merge", () => {
   assert.deepEqual(c.mergeLists(L, c.importLists(c.exportLists(L))).added, 0);
   const theirs = structuredClone(L); theirs[0].items[0].text = "Ours differs";
-  const {lists, added} = c.mergeLists(L, theirs);
+  const swapped = c.mergeLists(L, theirs); // never edited here, so replaced in place
+  assert.deepEqual([swapped.added, swapped.updated, swapped.lists.length, swapped.lists[0].items[0].text], [0, 1, L.length, "Ours differs"]);
+  const mine = structuredClone(L); mine[0].items[0].text = "My own edit";
+  const {lists, added} = c.mergeLists(mine, theirs);
   assert.equal(added, 1);
+  assert.equal(lists[0].items[0].text, "My own edit");
   assert.equal(lists.at(-1).name, L[0].name + " (imported)");
   assert.equal(new Set(lists.map(l => l.id)).size, lists.length);
   assert.throws(() => c.importLists("nope"), /not a checklist file/);

@@ -8,6 +8,7 @@
   const KINDS = [
     [/\butility\W{0,3}non-?\s?provisional\b/i, "Utility Nonprovisional"], [/\butility\W{0,3}provisional\b/i, "Utility Provisional"],
     [/\bdesign\W{0,3}non-?\s?provisional\b/i, "Design Nonprovisional"], [/\bnational stage under\b/i, "National Stage under 35 USC 371"],
+    [/\binternational pct application\b/i, "International PCT Application"],
   ];
   const FILING = /^(upload documents|application data( sheet)?|calculate fees|review (and|&) submit|confirm (and|&) submit|new submissions?)$/i;
   const clean = s => (s || "").replace(/\s+/g, " ").trim();
