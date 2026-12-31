@@ -16,8 +16,9 @@ const split = ([a, b, c, d], t) => {
 };
 
 // Bottom leaf with its stalk, complete on its own: from the stem, over the leaf's back, to the tip and back.
+// The notch at [33.2, 58.6] is where the stalk ends and the leaf begins.
 const LOWER = [[11, 14, 90, 0, 15], [25, 42.8, -2, 8, 9], [51.8, 74.5, 69, 17.6, 12], [77.3, 100, 23, 14, 7, 180],
-  [58.4, 100, 180, 7, 13.2], [32.2, 70, -104, 15.6, 7], [20.8, 52.8, -150, 6.2, 4.6], [11, 55.8, 90, 8]];
+  [58.4, 100, 180, 7, 13], [29.8, 72, -94, 13, 8], [33.2, 58.6, -84, 3.6, 2.6], [27, 53.6, -154, 4, 6], [11, 55.6, 90, 8]];
 // Top leaf: base of its back, cap line, tip, underside, base.
 const UPPER = [[29.9, 27.4, -101, 8, 14], [55, 0, 0, 16.6, 7], [75.8, 0, 0, 6.9, 10.7, 163.7], [53.6, 18, 113, 9.6, 10.2], [38.4, 33.4, 176, 6.4, 2.8]];
 // Where the top stalk leaves the bottom one: [position on the curve, handle length].
