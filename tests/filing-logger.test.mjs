@@ -116,6 +116,7 @@ test("The v0.4 Excel ledger imports every row", async () => {
   const b = await ledger("automator-v04-ledger");
   assert.deepEqual([b.entries.length, b.skipped], [3, 0]);
   assert.deepEqual(b.entries.map(e => [e.id, e.hours, c.isVoid(e)]), [["entry-a", 3.25, false], ["entry-b", 0.5, true], ["entry-c", 1, false]]);
+  assert.deepEqual(b.targets, {"2026 Q3": 100});
   const a = b.entries[0];
   assert.deepEqual([a.title, a.confirmationNumber, a.notes, a.applicationNumber, a.filingDate, a.creditValue, a.paymentReference],
     ["Shredder & <Slaw> \u201cPro\u201d", "0123", "Two lines\nof notes", "18/123,456", "08/12/2026", 5, "PAY-77"]);
@@ -137,7 +138,7 @@ test("A ledger edited by hand still imports, once", async () => {
 });
 
 const types = c.cleanTypes([{name: "IDS", code: "Disc", kind: "S"}, {name: "Letter", kind: "F"}, {name: "Response to Non-Final OA"}]);
-const written = async (list, extra = x => x) => openWorkbook(Buffer.from(await (await writeWorkbook(extra(c.ledgerSheets(list, types)))).arrayBuffer()), parse);
+const written = async (list, extra = x => x) => openWorkbook(Buffer.from(await (await writeWorkbook(extra(c.ledgerSheets(list, types, {"2026 Q3": 100})))).arrayBuffer()), parse);
 test("The Excel ledger is a case list by quarter and reads back the same", async () => {
   const odd = {...entry, id: "odd", title: '=1+1 & <b> "q" _x0041_ \u2019', notes: "a\nb", hours: 0.25, paymentReference: "E2026AB1234567"};
   const list = [...(await ledger("automator-v04-ledger")).entries, c.cleanEntry(entry), c.cleanEntry(odd)], book = await written(list);
@@ -147,12 +148,28 @@ test("The Excel ledger is a case list by quarter and reads back the same", async
   assert.deepEqual(Object.keys(q4[0]).slice(0, 5), ["Case/Docket", "Date Filed", "Formal/Substantive", "Type of Work", "Hours"]);
   assert.deepEqual(Object.values(q4[1]).slice(0, 5), ["ACME-1", 46386, "S", "Disc", 0]);
   assert.ok(!Object.keys(q4[0]).some(k => /bonus/i.test(k)));
-  assert.deepEqual((await book.read("Totals")).find(r => r.Quarter === "2026 Q3"), {Quarter: "2026 Q3", Entries: 1, Hours: 3.25, Formal: 0, Substantive: 1});
+  assert.deepEqual((await book.read("Totals")).find(r => r.Quarter === "2026 Q3"), {Quarter: "2026 Q3", Entries: 1, Hours: 3.25, Formal: 0, Substantive: 1, "Target Hours": 100});
   const back = await c.readLedger(book, types), plain = l => Object.fromEntries(l.map(e => [e.id, {...e, date: c.entryDate(e)}]));
   assert.ok(back.own);
+  assert.deepEqual(back.targets, {"2026 Q3": 100});
   assert.deepEqual(plain(back.entries), plain(list));
   assert.equal(c.mergeBackup({...now(), entries: list}, back).added, 0);
   assert.ok(!c.ledgerSheets([entry], types).some(s => /Voided|Automator/.test(s.name)));
+});
+
+test("The quarter summary counts hours against the target and the weekdays gone", () => {
+  const e = (id, date, hours, more) => ({...entry, id, date, hours, ...more});
+  const list = [e("a", "2026-07-01", 10), e("b", "2026-08-14", 20, {taskType: "Issue Fee Payment"}), e("c", "2026-08-14", 0), e("d", "2026-08-14", 50, {status: "void"}), e("f", "2026-06-30", 5)];
+  const s = c.quarterStats(list, c.DEFAULT_TYPES, "2026 Q3", 66, "2026-08-14");
+  // Q3 2026 has 66 weekdays, 33 of them by August 14.
+  assert.deepEqual(s, {entries: 3, hours: 30, formal: 1, substantive: 2, unclaimed: 1, target: 66, elapsed: 0.5, current: true, over: false, ahead: -3, weekly: 5});
+  const past = c.quarterStats(list, c.DEFAULT_TYPES, "2026 Q2", 4, "2026-08-14");
+  assert.deepEqual([past.over, past.ahead, past.elapsed, past.weekly], [true, 1, 1, 0.4]);
+  assert.equal(c.quarterStats(list, [], "2026 Q4", 0, "2026-08-14").ahead, null);
+  assert.deepEqual(c.cleanTargets([{quarter: "2026-Q3", targetHours: 200, targetCredit: 9}, {quarter: "bad", targetHours: 1}, {quarter: "2026-Q4", targetHours: 0}]), {"2026 Q3": 200});
+  // A target removed here stays removed when an old file is imported.
+  const merged = c.mergeBackup({entries: [], types: [], templates: [], targets: {"2026 Q3": 0}}, {entries: [], types: [], templates: [], targets: {"2026 Q3": 200, "2026 Q2": 150}});
+  assert.deepEqual(merged.state.targets, {"2026 Q3": 0, "2026 Q2": 150});
 });
 
 test("A row typed into a quarter needs only a date, and may use the short work type", async () => {
@@ -203,7 +220,7 @@ test("Templates saved in v0.4 still fill in, without bonus credit", () => {
 });
 
 test("A backup round trip adds nothing, and an edited template arrives beside the current one", () => {
-  const now = {entries: [entry], types: c.DEFAULT_TYPES, templates: c.DEFAULT_TEMPLATES};
+  const now = {entries: [entry], types: c.DEFAULT_TYPES, templates: c.DEFAULT_TEMPLATES, targets: {"2026 Q4": 150}};
   const back = c.readBackup(JSON.stringify(c.makeBackup(now)));
   assert.deepEqual(c.mergeBackup(now, back).state, now);
   back.templates[0].body = "Edited";

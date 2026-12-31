@@ -44,10 +44,10 @@ export async function syncLedger({ask = false} = {}) {
         const found = await readWorkbook(file), {deleted = []} = await chrome.storage.local.get("deleted");
         found.entries = found.entries.filter(e => !deleted.includes(e.id));
         state = mergeBackup(state, found).state;
-        await chrome.storage.local.set({entries: state.entries, types: state.types});
+        await chrome.storage.local.set({entries: state.entries, types: state.types, targets: state.targets});
       }
       const out = await handle.createWritable();
-      await out.write(await writeWorkbook(ledgerSheets(state.entries, state.types)));
+      await out.write(await writeWorkbook(ledgerSheets(state.entries, state.types, state.targets)));
       await out.close();
       await setState({pending: false, error: "", written: Date.now(), modified: (await handle.getFile()).lastModified});
       return "ok";
@@ -73,7 +73,7 @@ export async function openLedger() {
   const [handle] = await showOpenFilePicker({types: TYPES}), file = await handle.getFile(), found = await readWorkbook(file);
   const added = await locked(async () => {
     const {added, state} = mergeBackup(await load(), found);
-    await chrome.storage.local.set({entries: state.entries, types: state.types});
+    await chrome.storage.local.set({entries: state.entries, types: state.types, targets: state.targets});
     return added;
   });
   if (found.own) await connect(handle, file.lastModified); else await syncLedger();

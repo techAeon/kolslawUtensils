@@ -219,8 +219,18 @@ export const cleanTypes = list => {
 export const cleanTemplates = list => (Array.isArray(list) ? list : []).filter(t => t && typeof t === "object" && text(t.name))
   .map(t => ({id: text(t.id) || newId(), name: text(t.name), to: text(t.to), cc: text(t.cc), subject: text(t.subject), body: String(t.body ?? "")}));
 
-export const makeBackup = ({entries, types, templates}) =>
-  ({app: "kolslaw-filing-logger", version: 1, exportedAt: new Date().toISOString(), entries, types, templates});
+// Hours to reach in each quarter, as {"2026 Q3": 200}. v0.4 kept a list and wrote 2026-Q3.
+export function cleanTargets(raw) {
+  const list = Array.isArray(raw) ? raw.map(t => [t?.quarter, t?.targetHours]) : Object.entries(raw || {}), out = {};
+  for (const [q, h] of list) {
+    const m = /^(\d{4})[- ]Q([1-4])$/.exec(text(q)), hours = parseHours(h);
+    if (m && hours > 0) out[`${m[1]} Q${m[2]}`] = hours;
+  }
+  return out;
+}
+
+export const makeBackup = ({entries, types, templates, targets}) =>
+  ({app: "kolslaw-filing-logger", version: 1, exportedAt: new Date().toISOString(), entries, types, templates, targets});
 
 // Accepts this tool's backup, the v0.4 backup, or the v0.3 export (a bare array of entries).
 export function readBackup(json) {
@@ -229,7 +239,7 @@ export function readBackup(json) {
   const list = Array.isArray(data) ? data : data?.entries;
   if (!Array.isArray(list)) throw Error("That file has no filing log in it.");
   const entries = list.map(cleanEntry).filter(Boolean);
-  return {entries, skipped: list.length - entries.length, types: cleanTypes(data.types), templates: cleanTemplates(data.templates)};
+  return {entries, skipped: list.length - entries.length, types: cleanTypes(data.types), templates: cleanTemplates(data.templates), targets: cleanTargets(data.targets || data.quarterlyTargets)};
 }
 
 // ---- Excel ledger ----
@@ -242,21 +252,42 @@ const OLD_COLUMNS = [["Entry ID", "id", 26], ["Bonus Credit", "creditValue", 14]
 const VOIDED = "Voided", OLD_DATA = "USPTO Automator data", LEDGER_NOTE = "Written by Kolslaw Filing Receipt Logger";
 export const quarterOf = iso => { const [y, m] = iso.split("-"); return y ? `${y} Q${Math.ceil(m / 3)}` : ""; };
 
-export function ledgerSheets(entries, types) {
+// v0.4 recorded the kind with each entry; it stands in for types that have none.
+const kindOf = (e, type) => type.get(e.taskType)?.kind || ({formality: "F", substantive: "S"})[e.complexity] || "";
+
+// How a quarter is going, as v0.4's dashboard showed it, but counted in hours.
+const DAY = 864e5, utc = iso => { const [y, m, d] = iso.split("-"); return Date.UTC(y, m - 1, d); };
+function weekdays(from, to) {
+  let n = 0;
+  for (let t = from; t <= to; t += DAY) if (new Date(t).getUTCDay() % 6) n++;
+  return n;
+}
+export function quarterStats(entries, types, quarter, target = 0, today = localDate(new Date())) {
+  const type = new Map(types.map(t => [t.name, t])), live = entries.filter(e => !isVoid(e)), list = live.filter(e => quarterOf(entryDate(e)) === quarter);
+  const [y, q] = quarter.split(" Q").map(Number), start = Date.UTC(y, q * 3 - 3, 1), end = Date.UTC(y, q * 3, 0), now = utc(today);
+  const elapsed = now < start ? 0 : weekdays(start, Math.min(now, end)) / weekdays(start, end);
+  const hours = sumHours(list), current = quarterOf(today) === quarter, round = n => Math.round(n * 10) / 10;
+  const recent = live.filter(e => { const t = utc(entryDate(e)); return t > now - 28 * DAY && t <= now; });
+  return {entries: list.length, hours, formal: list.filter(e => kindOf(e, type) === "F").length, substantive: list.filter(e => kindOf(e, type) === "S").length,
+    unclaimed: list.filter(e => !(e.hours > 0)).length, target, elapsed, current, over: now > end,
+    ahead: !target ? null : now > end ? Math.round((hours - target) * 100) / 100 : round(hours - target * elapsed), // against an even spread over the quarter's weekdays
+    weekly: round(current ? sumHours(recent) / 4 : hours / ((end - start + DAY) / DAY / 7))};
+}
+
+export function ledgerSheets(entries, types, targets = {}) {
   const type = new Map(types.map(t => [t.name, t])), day = iso => { const [y, m, d] = iso.split("-"); return y ? {date: Math.round(Date.UTC(y, m - 1, d) / 864e5) + 25569} : ""; };
-  // v0.4 recorded the kind with each entry; it stands in for types that have none.
-  const formal = e => type.get(e.taskType)?.kind || ({formality: "F", substantive: "S"})[e.complexity] || "";
+  const formal = e => kindOf(e, type);
   const value = (e, key) => key === "date" ? day(entryDate(e)) : key === "hours" ? Number(e.hours) || 0 : key === "formal" ? formal(e)
     : key === "short" ? type.get(e.taskType)?.code || e.taskType : e[key] ?? "";
   const sheet = (name, columns, list) => ({name, widths: columns.map(c => c[2]), rows: [columns.map(c => c[0]), ...list.map(e => columns.map(c => value(e, c[1])))]});
   const sorted = [...entries].sort((a, b) => entryDate(a).localeCompare(entryDate(b)) || String(a.timestamp).localeCompare(String(b.timestamp)));
   const live = sorted.filter(e => !isVoid(e)), voided = sorted.filter(isVoid), old = sorted.filter(e => OLD_COLUMNS.slice(1).some(c => e[c[1]]));
-  const quarters = [...new Set([quarterOf(localDate(new Date())), ...live.map(e => quarterOf(entryDate(e)))])].sort().reverse();
+  const quarters = [...new Set([quarterOf(localDate(new Date())), ...live.map(e => quarterOf(entryDate(e))), ...Object.keys(cleanTargets(targets))])].sort().reverse();
   const inQuarter = q => live.filter(e => quarterOf(entryDate(e)) === q);
   return [...quarters.map(q => sheet(q, COLUMNS, inQuarter(q))),
-    {name: "Totals", widths: [12, 10, 10, 10, 14], rows: [["Quarter", "Entries", "Hours", "Formal", "Substantive"], ...quarters.map(q => {
+    {name: "Totals", widths: [12, 10, 10, 10, 14, 14], rows: [["Quarter", "Entries", "Hours", "Formal", "Substantive", "Target Hours"], ...quarters.map(q => {
       const list = inQuarter(q), count = k => list.filter(e => formal(e) === k).length;
-      return [q, list.length, sumHours(list), count("F"), count("S")];
+      return [q, list.length, sumHours(list), count("F"), count("S"), targets[q] || ""];
     })]},
     {name: "Key", widths: [26, 32, 19], rows: [["Key", "Description", "Formal/Substantive"], ...types.map(t => [t.code || t.name, t.name, t.kind || ""])]},
     ...(voided.length ? [sheet(VOIDED, COLUMNS, voided)] : []), ...(old.length ? [sheet(OLD_DATA, OLD_COLUMNS, old)] : []),
@@ -296,7 +327,9 @@ export async function readLedger(book, types = []) {
     const e = cleanEntry(raw);
     if (e) entries.push(e); else skipped++;
   }
-  return {entries, skipped, own, types: [], templates: []};
+  const goals = own ? "Totals" : "Quarterly Targets";
+  const targets = cleanTargets(book.names.includes(goals) ? (await book.read(goals)).map(r => ({quarter: r.Quarter, targetHours: r["Target Hours"]})) : []);
+  return {entries, skipped, own, targets, types: [], templates: []};
 }
 
 // Adds what is missing and never overwrites what is already here. An entry already here only
@@ -322,6 +355,7 @@ export function mergeBackup(current, backup) {
     entries,
     types: cleanTypes([...current.types.map(fillType), ...backup.types, ...usedTypes]),
     templates: [...current.templates, ...templates],
+    targets: {...backup.targets, ...current.targets},
   }};
 }
 

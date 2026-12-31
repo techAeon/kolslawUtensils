@@ -91,7 +91,7 @@ $("file").onchange = async () => {
     const excel = /\.xlsx$/i.test(file.name);
     const backup = excel ? await readWorkbook(file) : readBackup(await file.text());
     const {added, state: next} = mergeBackup(await load(), backup);
-    await changeEntries(() => next.entries); await save({types: next.types, templates: next.templates}); await syncLedger({ask: true});
+    await changeEntries(() => next.entries); await save({types: next.types, templates: next.templates, targets: next.targets}); await syncLedger({ask: true});
     state = {...state, ...next}; showTemplates(); showTypes();
     const already = backup.entries.length - added, voided = backup.entries.filter(isVoid).length;
     say(`Imported ${added} ${added === 1 ? "entry" : "entries"}.` + (already ? ` ${already} already in the log.` : "") + (voided ? ` ${voided} had been voided, so ${voided === 1 ? "it is" : "they are"} kept out of your totals.` : "") + (backup.skipped ? ` ${backup.skipped} had no usable date and could not be read.` : ""));
